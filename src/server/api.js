@@ -25,6 +25,7 @@ import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
 import * as fun from './community-fun.js';
+import * as feel from './feeling.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
@@ -263,6 +264,23 @@ const ROUTES = [
   ['POST', '/api/admin/spotlights', 'staff', async (c) => json(await rw.chooseSpotlight(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
   // Kiosk, gift certificates, Printable Postage and email choices (src/server/kiosk-routes.js).
+  // More feeling: copy travel, thank-you notes, Wish Granted, Club Stories, Meet the Staff, Year in Books.
+  ['GET', '/api/copies/travel', 'public', async (c) => json(await feel.copyTravel(c.db, String(c.url.searchParams.get('ids') || '').split(',')), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', `/api/requests/${ID}/granted`, 'member', async (c) => json(await feel.grantedInfo(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['POST', `/api/requests/${ID}/thanks`, 'member', async (c) => json(await feel.sendThanks(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
+  ['GET', '/api/thanks', 'member', async (c) => json(await feel.myThanks(c.db, c.me.id))],
+  ['POST', '/api/thanks/read', 'member', async (c) => json(await feel.readThanks(c.db, c.me.id, c.now))],
+  ['POST', `/api/thanks/${ID}/report`, 'member', async (c) => json(await feel.reportThanks(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['GET', '/api/stories', 'public', async (c) => json(await feel.clubStories(c.db), 200, { 'cache-control': 'public, max-age=300' })],
+  ['POST', '/api/stories', 'member', async (c) => json(await feel.submitStory(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/staff-profiles', 'public', async (c) => json(await feel.staffProfiles(c.db), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/year-in-books', 'member', async (c) => json(await feel.yearInBooks(c.db, c.me.id, c.url.searchParams.get('year'), c.now))],
+  ['GET', '/api/admin/thanks', 'staff', async (c) => json(await feel.thanksQueue(c.db))],
+  ['POST', `/api/admin/thanks/${ID}`, 'staff', async (c) => json(await feel.decideThanks(c.db, c.me.id, num(c.m[1]), c.body.hide === true, c.body.note))],
+  ['GET', '/api/admin/stories', 'staff', async (c) => json(await feel.storyQueue(c.db))],
+  ['POST', `/api/admin/stories/${ID}`, 'staff', async (c) => json(await feel.decideStory(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note, c.now))],
+  ['GET', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.staffProfiles(c.db, true))],
+  ['POST', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.saveStaffProfile(c.db, c.me.id, c.body))],
   ...KIOSK_ROUTES(json),
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 

@@ -2,6 +2,7 @@
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
 import { bookwormSvg } from '../lib/bookworm.js';
+import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
 const btn = (id, to, label, book, cls = 'btn-primary') =>
@@ -119,6 +120,32 @@ async function render(m) {
   return true;
 }
 
+// Thank-you notes other members left me (kept apart from the request notes above: these come after a book arrives).
+async function thanks() {
+  const list = $('[data-thanks]');
+  if (!list) return;
+  const r = await api('thanks');
+  if (!r.ok) { list.innerHTML = ''; return; }
+  const { notes, unread } = r.data;
+  list.innerHTML = notes.length ? notes.map((n) => `<li class="thanks-note"><span class="tag-thanks">Thank you</span> from ${esc(n.from)} for <em>${esc(n.title)}</em>, ${when(n.on)}${n.unread ? ' <strong>(new)</strong>' : ''}<br>“${esc(n.body)}”
+    <br><button type="button" class="btn-link" data-report-thanks="${n.id}" aria-label="Report this note from ${esc(n.from)}">Report this note</button></li>`).join('')
+    : '<li>No notes yet. They’ll show here when a member you mailed a book to writes one.</li>';
+  const tag = $('[data-thanks-new]');
+  tag.hidden = !unread;
+  tag.textContent = unread ? `${unread} new` : '';
+  if (unread) api('thanks/read', { method: 'POST', body: {} });
+  if (!list.dataset.wired) {
+    list.dataset.wired = '1';
+    list.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-report-thanks]');
+      if (!b || !confirm('Report this note to the PaperBackSwap team? They’ll take a look and may remove it.')) return;
+      const out = await api(`thanks/${b.dataset.reportThanks}/report`, { method: 'POST', body: {} });
+      $('[data-thanks-msg]').textContent = out.ok ? 'Thank you. The team will take a look.' : say(out);
+      if (out.ok) b.remove();
+    });
+  }
+}
+
 function totals(m) {
   if (!m) return;
   $('[data-credits]').textContent = m.glance.credits;
@@ -144,6 +171,8 @@ me().then(async (m) => {
   }
   if (!(await render(m))) return;
   onMe(totals);
+  thanks();
+  wireThanksForm($('[data-live-msg]').parentElement);
   $('[data-live-requests]').addEventListener('click', async (e) => {
     const p = e.target.closest('[data-problem]');
     if (p) {
@@ -176,6 +205,12 @@ me().then(async (m) => {
       const at = document.querySelector(`[data-trk="${id}"]`)?.closest('li');
       at?.insertAdjacentHTML('afterbegin', `<p class="notice" role="status">${esc(DONE.accepted({ ...x, mailBy: rows.get(id)?.mailBy }))}</p>`);
       at?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else if (to === 'received') {
+      // A book from their Wish List gets the full Wish Granted moment; any other book, a thank-you form here.
+      const g = await api(`requests/${id}/granted`);
+      if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
+      say2(DONE.received(x));
+      $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
     } else say2(DONE[to](x));
   });
 });

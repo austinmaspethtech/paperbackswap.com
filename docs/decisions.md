@@ -89,6 +89,10 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - **Community fun** (Dec 16, Austin asked): 6 emoji reactions on posts and reviews; the club's own 12 animated smilies instead of an outside GIF service (privacy, family-friendly, no accounts); photos in forum posts, each held for staff approval; covers and Bookworms on the spotlights, staff pictures optional; a Member Blogs forum. Details: `docs/features/community-fun.md`. [Builder]
 - Photos are stored in Postgres (600 KB max each) until Cloudflare R2 is set up. [Builder]
 
+- **More feeling** (Dec 16, Austin asked "how can we make the website have more feeling?"): copy travel by state with a tile map, thank-you notes from receiver to sender, a bigger Wish Granted page, Club Stories on Home, a draft Our Story page, Meet the Staff on Help, seasonal bands and Your Year in Books. Details: `docs/features/more-feeling.md`. [Austin asked; Builder chose the details]
+- Copy travel shows **states only**, saved on the copy when it's posted, never a city or name. [Builder]
+- Thank-you notes show without staff review first and can be reported; the email says a note is waiting but doesn't include it. Our Story has placeholders only, no invented facts. [Builder]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

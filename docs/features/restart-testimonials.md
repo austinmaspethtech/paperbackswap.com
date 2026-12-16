@@ -1,6 +1,6 @@
 # Restart testimonials
 
-**Status: Proposed, not approved.**
+**Status: Covered by Club Stories (Dec 16), see [more-feeling.md](more-feeling.md).** Members send stories from Home; staff choose which to show. The prompt after a 10th swap is not built.
 
 **What it would do:** A simple prompt after a member's 10th swap.
 

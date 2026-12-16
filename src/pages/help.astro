@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import { HELP } from '../data/help.js';
 import { PROBLEMS } from '../data/troubleshoot.js';
 import { rootFor, linkFrom } from '../lib/link.js';
+import { SAMPLE_STAFF } from '../lib/sample.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="Help" current="/help/">
@@ -39,6 +40,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <h2>Your questions</h2>
     <ul class="req-list" data-mine-list></ul>
   </section>
+  <section class="panel" id="staff" aria-labelledby="staff-h" data-staff-section>
+    <h2 id="staff-h">Meet the Staff <span class="sample" data-sample-only>Sample</span></h2>
+    <p>The people who answer your questions, and the Tour Guides who volunteer to help new members find their way. <a href={L('/our-story/')}>Our story</a></p>
+    <ul class="staff-cards" data-sample-only>
+      {SAMPLE_STAFF.map((p) => <li><span class="initial" aria-hidden="true">{p.name[0]}</span><strong>{p.name}</strong><br /><span class="muted">{p.role}{p.since ? `, with the club since ${p.since}` : ''}</span><p style="clear:both">{p.blurb}</p>{p.favorite && <p class="muted">Favorite book: {p.favorite}</p>}<span class="sample">Sample</span></li>)}
+    </ul>
+    <ul class="staff-cards" data-live-only data-staff></ul>
+  </section>
   <form class="panel" data-ask>
     <h2>Ask the team</h2>
     <p>A real person at PaperBackSwap reads every question.</p>
@@ -71,6 +80,16 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     document.querySelector('[data-mine-list]').innerHTML = r.data.map((t) => `<li><strong>${esc(t.subject)}</strong> <span class="muted">${when(t.at)} · ${t.reply ? 'answered' : t.status === 'open' ? 'waiting for the team' : t.status}</span><br><span style="white-space:pre-line">${esc(t.body)}</span>${t.reply ? `<div class="notice" style="margin-top:8px"><strong>From the PaperBackSwap team, ${when(t.repliedAt)}:</strong><br><span style="white-space:pre-line">${esc(t.reply)}</span></div>` : ''}</li>`).join('');
   }
   me().then((m) => { if (m) { document.querySelector('[data-guest-email]').hidden = true; mine(); } });
+  import { isLive } from '../lib/api.js';
+  if (isLive()) {
+    api('staff-profiles').then((r) => {
+      const list = r.ok ? r.data : [];
+      const card = (p) => `<li><span class="initial" aria-hidden="true">${esc(p.name[0])}</span><strong>${esc(p.name)}</strong><br><span class="muted">${esc(p.role)}${p.since ? `, with the club since ${p.since}` : ''}</span><p style="clear:both">${esc(p.blurb)}</p>${p.favorite ? `<p class="muted">Favorite book: ${esc(p.favorite)}</p>` : ''}</li>`;
+      const staff = list.filter((p) => p.kind === 'staff'), guides = list.filter((p) => p.kind === 'tour_guide');
+      document.querySelector('[data-staff]').innerHTML = [...staff, ...guides].map(card).join('');
+      document.querySelector('[data-staff-section]').hidden = !list.length;
+    });
+  }
   ask.addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await api('help/ask', { method: 'POST', body: { subject: ask.querySelector('#ask-subject').value, body: ask.querySelector('#ask-body').value, email: ask.querySelector('#ask-email').value } });
