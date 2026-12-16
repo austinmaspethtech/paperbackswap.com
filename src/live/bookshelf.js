@@ -3,6 +3,7 @@ import { me, api, say, esc, when } from '../lib/api.js';
 import { isbnMessage } from '../lib/rules.js';
 
 const $ = (s) => document.querySelector(s);
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 async function render() {
   const r = await api('bookshelf');
@@ -31,7 +32,7 @@ me().then(async (m) => {
       const bad = isbnMessage(raw.replace(/-/g, ''));
       if (bad) { lines.push(`${raw}: ${bad}`); continue; }
       const r = await api('bookshelf', { method: 'POST', body: { isbn: raw, note, format } });
-      lines.push(r.ok ? `${r.data.title}: posted.${r.data.offered ? ' Someone on the Wish List has been offered it already.' : r.data.waiting ? ` ${r.data.waiting} members are waiting for it.` : ''}` : `${raw}: ${say(r)}`);
+      lines.push(r.ok ? `${r.data.title}: posted.${r.data.offered ? ' Someone on the Wish List has been offered it already.' : r.data.waiting ? ` ${r.data.waiting} members are waiting for it.` : ''}${r.data.homes > 1 ? ` This copy goes on to its ${ordinal(r.data.homes + 1)} home.` : ''}` : `${raw}: ${say(r)}`);
     }
     out.innerHTML = lines.map((x) => `<p>${esc(x)}</p>`).join('');
     $('#isbns').value = '';

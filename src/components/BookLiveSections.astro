@@ -6,9 +6,30 @@
   <button type="button" class="btn btn-plain" data-list="tbr">+ TBR Pile</button>
   <button type="button" class="btn btn-plain" data-list="read">I’ve read it</button>
 </p>
+<section class="panel" data-series hidden>
+  <h2 data-series-title></h2>
+  <p data-series-next></p>
+  <ol class="series-list" data-series-list></ol>
+</section>
 <section class="panel" data-holders hidden>
   <h2>On these members’ shelves</h2>
-  <ul></ul>
+  <p class="muted">Pick the copy you’d like, or use Order This Book for the first one free.</p>
+  <ul class="req-list"></ul>
+</section>
+<section class="panel" data-editions hidden>
+  <h2>Other editions</h2>
+  <ul data-edition-list></ul>
+  <form data-formats hidden>
+    <fieldset>
+      <legend>Which editions will your wish take?</legend>
+      <p class="muted">We’ll only offer you copies you tick. If another edition is posted, we’ll email you so you can decide.</p>
+      <span><input type="checkbox" id="wf-paperback" name="f" value="paperback" /> <label for="wf-paperback">Paperback</label></span>
+      <span><input type="checkbox" id="wf-hardcover" name="f" value="hardcover" /> <label for="wf-hardcover">Hardcover</label></span>
+      <span><input type="checkbox" id="wf-audio_cd" name="f" value="audio_cd" /> <label for="wf-audio_cd">Audio book</label></span>
+      <span><input type="checkbox" id="wf-other" name="f" value="other" /> <label for="wf-other">Other</label></span>
+    </fieldset>
+    <p><button class="btn btn-plain" type="submit">Save my editions</button> <span data-formats-msg role="status" aria-live="polite"></span></p>
+  </form>
 </section>
 <section class="panel" data-reviews hidden>
   <h2>What members say</h2>

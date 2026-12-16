@@ -192,7 +192,7 @@ export async function offerCopy(db, copyId, now = new Date()) {
   for (let guard = 0; guard < 50; guard++) {
     const next = await db.tx(async (t) => {
       const copy = one(await t.query(
-        `SELECT pc.id, pc.member_id, e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+        `SELECT pc.id, pc.member_id, e.work_id, e.format FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
          WHERE pc.id = $1 AND pc.removed_at IS NULL AND ${SENDER_OK} FOR UPDATE OF pc`, [copyId]));
       if (!copy) return { done: 'gone' };
       const busy = one(await t.query(
@@ -202,11 +202,11 @@ export async function offerCopy(db, copyId, now = new Date()) {
       const w = one(await t.query(
         `SELECT w.id, w.member_id, w.auto_request FROM wishes w JOIN members m ON m.id = w.member_id
          WHERE w.work_id = $1 AND NOT w.on_hold AND m.status = 'active' AND (NOT m.vacation_hold OR w.auto_request)
-           AND w.member_id <> $2
+           AND w.member_id <> $2 AND (w.formats IS NULL OR $4::book_format = ANY (w.formats))
            AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = $3 AND o.member_id = w.member_id)
            AND NOT EXISTS (SELECT 1 FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
                            WHERE r.requester_id = w.member_id AND e.work_id = $1 AND r.status IN ${OPEN_SQL})
-         ORDER BY w.added_at, w.id LIMIT 1`, [copy.work_id, copy.member_id, copyId]));
+         ORDER BY w.added_at, w.id LIMIT 1`, [copy.work_id, copy.member_id, copyId, copy.format]));
       if (!w) return { done: 'nobody' };
       const offer = one(await t.query(
         `INSERT INTO wish_offers (copy_id, wish_id, member_id, offered_at, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,

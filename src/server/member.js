@@ -1,5 +1,6 @@
 // What a member sees and does on My Library Card, My Wish List and My Bookshelf.
 import { sendReminders } from './account.js';
+import { linkJourney, editionAlerts } from './editions.js';
 import { describeHome } from './messages.js';
 import { ClubError, one, num } from './db.js';
 import { DEADLINES } from '../lib/rules.js';
@@ -126,10 +127,12 @@ export async function postBook(db, memberId, raw, { note = null, format = 'paper
     [memberId, isbn, note ? String(note).slice(0, 300) : null, now]));
   const w = one(await db.query(`SELECT title FROM works WHERE id = $1`, [workId]));
   const waiting = one(await db.query(`SELECT count(*)::int AS n FROM wishes WHERE work_id = $1 AND member_id <> $2`, [workId, memberId])).n;
+  const homes = (await linkJourney(db, memberId, isbn, num(c.id))) + 1;
   const offered = await offerCopy(db, num(c.id), now);
+  if (offered.done === 'nobody') await editionAlerts(db, num(c.id));
   await sendReminders(db, workId, memberId, isbn);
   const welcome = await maybeGiveWelcomeCredits(db, memberId, now);
-  return { copyId: num(c.id), title: w.title, waiting, offered: offered.done === 'offered' || offered.done === 'auto_requested', ...(welcome.given ? { welcomeCredits: welcome.credits } : {}) };
+  return { copyId: num(c.id), title: w.title, waiting, homes, offered: offered.done === 'offered' || offered.done === 'auto_requested', ...(welcome.given ? { welcomeCredits: welcome.credits } : {}) };
 }
 
 /** Take a copy off the shelf (not while someone's request for it is open). */

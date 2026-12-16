@@ -29,6 +29,10 @@ for (const id of [rosa, sam]) await db.query(`INSERT INTO member_addresses (memb
 const [w] = await db.query(`INSERT INTO works (title, author) VALUES ('To Kill a Mockingbird', 'Harper Lee') RETURNING id`);
 await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9780061120084', $1, 'paperback')`, [w.id]);
 await h.post(sam, '9780061120084');
+// C23: a Sample series, so the book page shows "Book 1 in the series" and what comes next.
+await db.query(`UPDATE works SET series = 'Sample Maycomb', series_no = 1 WHERE id = $1`, [w.id]);
+const [wNext] = await db.query(`INSERT INTO works (title, author, series, series_no) VALUES ('Sample Maycomb Two', 'Sample Author', 'Sample Maycomb', 2) RETURNING id`);
+await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9790000009989', $1, 'paperback')`, [wNext.id]);
 await db.query(`INSERT INTO causes (slug, name, description) VALUES ('sample', 'Sample: School libraries', 'Sample cause.')`);
 // Stamps and the Honor Roll: both members have been in the club a while; Sam is on the Honor Roll,
 // has a review on the book and a forum topic that Rosa can mark helpful and thank.
@@ -106,6 +110,9 @@ try {
 
   await go('book/to-kill-a-mockingbird/');
   await page.waitForSelector('[data-order]:not([hidden])');
+  await page.waitForSelector('[data-series]:not([hidden])');
+  check('book page shows its place in the series', (await text('[data-series-title]')).includes('Book 1 in the Sample Maycomb series') && (await text('[data-series-next]')).includes('Sample Maycomb Two'));
+  check('each copy can be ordered by itself', await page.isVisible('[data-holders] [data-copy]'));
   await page.click('[data-order]');
   check('ordering asks first', (await text('[data-msg]')).includes('Request To Kill a Mockingbird for 1 Book Credit'));
   await page.click('[data-yes]');

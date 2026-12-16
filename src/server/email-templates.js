@@ -16,7 +16,7 @@ export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
 export const CATEGORY = {
   wish_offer: 'offer_email',
   book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email',
-  reminder_posted: 'reminder_email', saved_search_match: 'reminder_email',
+  reminder_posted: 'reminder_email', saved_search_match: 'reminder_email', edition_posted: 'offer_email',
   new_message: 'message_email',
   daily_digest: 'digest_email',
 };
@@ -190,6 +190,16 @@ export const TEMPLATES = {
       'Copies go fast. If you’d like one, request it soon, or add it to your Wish List to keep your place in line.',
     ],
     button: { label: 'See my saved searches', path: '/find/?saved=1' },
+  }),
+
+  // C23: a wish limited to some editions, and another edition was posted.
+  edition_posted: ({ data }) => ({
+    subject: `Another edition of ${data.title} was just posted`,
+    lines: [
+      `A member just posted a ${data.format} of ${data.title} by ${data.author}.`,
+      `Your Wish List asks only for ${(data.wanted || []).join(' or ') || 'other editions'}, so we haven’t offered it to you. If this one would do, you can request it now, or change which editions your wish will take.`,
+    ],
+    button: { label: 'See the book', path: `/book/?isbn=${data.isbn}` },
   }),
 
   // Staff only: the nightly ledger check found something (src/server/ledger-check.js).

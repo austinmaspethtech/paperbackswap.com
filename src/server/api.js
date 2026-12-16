@@ -3,6 +3,7 @@
 import { ClubError, num } from './db.js';
 import { recentChecks } from './ledger-check.js';
 import { homeSections } from './home.js';
+import * as ed from './editions.js';
 import * as browse from './browse.js';
 import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
@@ -100,6 +101,9 @@ const ROUTES = [
     return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=3600' });
   }],
   ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
+  ['GET', `/api/books/${ISBN}/more`, 'public', async (c) => json(await ed.bookExtras(c.db, isbnOr400(c.m[1]), c.me?.id ?? null))],
+  ['GET', '/api/most-traveled', 'public', async (c) => json(await ed.mostTraveled(c.db, c.url.searchParams.get('limit')), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', `/api/copies/${ID}/journey`, 'public', async (c) => json(await ed.journey(c.db, num(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'private, no-cache' })],
 
   ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit'), format: ['paperback', 'hardcover', 'audio_cd', 'other'].includes(c.url.searchParams.get('format')) ? c.url.searchParams.get('format') : null }), 200, { 'cache-control': 'public, max-age=60' })],
@@ -130,6 +134,7 @@ const ROUTES = [
 
   ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now))],
   ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
+  ['POST', `/api/works/${ID}/wish-formats`, 'member', async (c) => json(await ed.setWishFormats(c.db, c.me.id, num(c.m[1]), c.body.formats ?? null))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now))],
   ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details }))],

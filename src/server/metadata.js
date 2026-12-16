@@ -4,6 +4,7 @@
 // Member reviews are our own (table `reviews`); nothing here fetches reviews from other sites.
 import { isValidIsbn } from '../lib/rules.js';
 import { one } from './db.js';
+import { parseSeries } from '../lib/series.js';
 
 const UA = 'NewPaperBackSwap/0.1 (book cover lookup)';
 const FOUND_DAYS = 30;
@@ -47,6 +48,12 @@ async function getJson(fetchFn, url) {
   return res.json();
 }
 
+// Open Library lists a series on many editions, e.g. ["Outlander ; 3"].
+function seriesOf(list) {
+  const p = Array.isArray(list) && typeof list[0] === 'string' ? parseSeries(list[0]) : null;
+  return p ? { series: p.name, series_no: p.no } : {};
+}
+
 export const SOURCES = {
   async openlibrary(isbn, { fetch: f }) {
     const s = await getJson(f, `https://openlibrary.org/search.json?isbn=${isbn}&fields=key,title,author_name,cover_i,publisher,first_publish_year,number_of_pages_median&limit=1`);
@@ -67,6 +74,7 @@ export const SOURCES = {
       publisher: (Array.isArray(ed?.publishers) && ed.publishers[0]) || d.publisher?.[0] || null,
       published: (typeof ed?.publish_date === 'string' && ed.publish_date.slice(0, 40)) || (d.first_publish_year ? String(d.first_publish_year) : null),
       pages: (Number.isInteger(ed?.number_of_pages) && ed.number_of_pages) || d.number_of_pages_median || null,
+      ...seriesOf(ed?.series),
     };
   },
   async googlebooks(isbn, { fetch: f, env }) {
@@ -101,7 +109,7 @@ export const SOURCES = {
 };
 export const ORDER = ['openlibrary', 'googlebooks', 'isbndb'];
 
-const FIELDS = ['title', 'authors', 'publisher', 'published', 'pages'];
+const FIELDS = ['title', 'authors', 'publisher', 'published', 'pages', 'series', 'series_no'];
 
 /**
  * Book details for an ISBN, from the cache or the outside sources. Never throws for a source
@@ -117,7 +125,7 @@ export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = ne
     const fresh = new Date(cached.fetched_at) >= CACHE_SINCE || now < CACHE_SINCE;
     if (fresh && age < (cached.found ? FOUND_DAYS : MISSING_DAYS)) return shape(cached);
   }
-  const out = { isbn, found: false, title: null, authors: null, description: null, description_source: null, cover_url: null, cover_source: null, publisher: null, published: null, pages: null };
+  const out = { isbn, found: false, title: null, authors: null, description: null, description_source: null, cover_url: null, cover_source: null, publisher: null, published: null, pages: null, series: null, series_no: null };
   let errors = 0;
   for (const name of order) {
     let r = null;
@@ -131,12 +139,13 @@ export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = ne
   }
   if (!out.found && errors) return { ...shape(out), error: 'sources_unavailable' };
   await db.query(
-    `INSERT INTO book_metadata (isbn, found, title, authors, description, description_source, cover_url, cover_source, publisher, published, pages, fetched_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+    `INSERT INTO book_metadata (isbn, found, title, authors, description, description_source, cover_url, cover_source, publisher, published, pages, fetched_at, series, series_no)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
      ON CONFLICT (isbn) DO UPDATE SET found = EXCLUDED.found, title = EXCLUDED.title, authors = EXCLUDED.authors, description = EXCLUDED.description,
        description_source = EXCLUDED.description_source, cover_url = EXCLUDED.cover_url, cover_source = EXCLUDED.cover_source,
-       publisher = EXCLUDED.publisher, published = EXCLUDED.published, pages = EXCLUDED.pages, fetched_at = EXCLUDED.fetched_at`,
-    [isbn, out.found, out.title, out.authors, out.description, out.description_source, out.cover_url, out.cover_source, out.publisher, out.published, out.pages, now]);
+       publisher = EXCLUDED.publisher, published = EXCLUDED.published, pages = EXCLUDED.pages, fetched_at = EXCLUDED.fetched_at,
+       series = EXCLUDED.series, series_no = EXCLUDED.series_no`,
+    [isbn, out.found, out.title, out.authors, out.description, out.description_source, out.cover_url, out.cover_source, out.publisher, out.published, out.pages, now, out.series, out.series_no]);
   return shape(out);
 }
 
@@ -146,6 +155,7 @@ function shape(r) {
     isbn: r.isbn, found: !!r.found, title: r.title, authors: r.authors, publisher: r.publisher, published: r.published, pages: r.pages == null ? null : Number(r.pages),
     description: cleanText(r.description), descriptionCredit: CREDIT[r.description_source] || null,
     coverUrl: r.cover_url, coverCredit: CREDIT[r.cover_source] || null,
+    series: r.series || null, seriesNo: r.series_no == null ? null : Number(r.series_no),
   };
 }
 
