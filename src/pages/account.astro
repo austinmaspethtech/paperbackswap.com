@@ -33,7 +33,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><label for="a-line1">Street address</label><br /><input id="a-line1" name="line1" autocomplete="address-line1" maxlength="120" required style="width:100%" /></p>
       <p><label for="a-line2">Apartment, suite, unit (optional)</label><br /><input id="a-line2" name="line2" autocomplete="address-line2" maxlength="120" style="width:100%" /></p>
       <p style="display:flex;gap:16px;flex-wrap:wrap">
-        <span><label for="a-city">City</label><br /><input id="a-city" name="city" autocomplete="address-level2" maxlength="60" required /></span>
+        <span style="min-width:0;max-width:100%"><label for="a-city">City</label><br /><input id="a-city" name="city" autocomplete="address-level2" maxlength="60" required /></span>
         <span><label for="a-state">State</label><br /><input id="a-state" name="state" autocomplete="address-level1" maxlength="2" required style="width:5em;text-transform:uppercase" /></span>
         <span><label for="a-zip">ZIP code</label><br /><input id="a-zip" name="zip" autocomplete="postal-code" inputmode="numeric" maxlength="10" required style="width:8em" /></span>
       </p>

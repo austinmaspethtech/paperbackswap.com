@@ -20,7 +20,7 @@ const nav = [
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>{title} · PaperBackSwap</title>
-  <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
+  <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{if(document.documentElement.hasAttribute('data-live'))localStorage.removeItem('pbs-test-state-v1');var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
   <link rel="icon" href={L(`/brand/pbs-logo-stacked.svg`)} type="image/svg+xml" />
 </head>
 <body class={bodyClass}>

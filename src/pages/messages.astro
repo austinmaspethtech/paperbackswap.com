@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="My Messages" current="/library-card/">
+<Base title="My Messages">
   <h1>My Messages</h1>
   <p class="lead">Notes between members: a thank-you, a question about a book, a hello from the forums.</p>
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to read your messages.</p>

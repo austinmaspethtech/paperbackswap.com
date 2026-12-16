@@ -39,7 +39,10 @@ const server = http.createServer(async (req, res) => {
     for await (const c of req) chunks.push(c);
     const r = await handle(new Request(url, { method: req.method, headers: req.headers, body: req.method === 'POST' && chunks.length ? Buffer.concat(chunks) : undefined }),
       { db, mailer, fetch: async () => new Response('{}', { status: 404 }) });
-    res.writeHead(r.status, Object.fromEntries(r.headers));
+    const headers = Object.fromEntries(r.headers);
+    // This test server is plain http on 127.0.0.1; WebKit refuses Secure cookies there (the real site is https).
+    if (headers['set-cookie']) headers['set-cookie'] = headers['set-cookie'].replace(/; Secure/g, '');
+    res.writeHead(r.status, headers);
     res.end(Buffer.from(await r.arrayBuffer()));
     return;
   }
@@ -175,6 +178,16 @@ try {
     }
   }
   check('nothing wider than 320px (phones, 400% zoom)', wide.length === 0, wide.join(', '));
+  // Same at the largest text size (A++), where long select options and fixed-width inputs used to stick out.
+  await page.evaluate(() => localStorage.setItem('pbs-text-size', 'larger'));
+  const wideBig = [];
+  for (const path of ['account/', 'giving/', 'messages/', 'find/', 'library-card/', 'wish-list/', 'help/', 'staff/']) {
+    await go(path);
+    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) wideBig.push(path);
+  }
+  check('nothing wider than 320px at the largest text size', wideBig.length === 0, wideBig.join(', '));
+  await page.evaluate(() => localStorage.removeItem('pbs-text-size'));
+  check('the real site keeps no sample state', await page.evaluate(() => localStorage.getItem('pbs-test-state-v1') === null));
   await page.setViewportSize({ width: 375, height: 800 });
 
   await go('find/');

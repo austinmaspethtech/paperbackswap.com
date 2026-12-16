@@ -12,6 +12,8 @@ export function getState() {
 }
 
 export function saveState(s) {
+  // The real site never keeps sample clicks (and Base.astro clears any left from the prototype).
+  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-live')) return s;
   localStorage.setItem(KEY, JSON.stringify(s));
   return s;
 }
