@@ -265,3 +265,7 @@ details.travel summary { cursor: pointer; color: var(--link); }
 .testimonials blockquote, .carousel blockquote { margin: 0; }
 .testimonials .who, .carousel .who { font-weight: bold; margin-top: var(--s2); }
 .carousel-controls { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); }
+
+/* Grant a Special Wish (Find) */
+.shelf .special-wish { display: block; margin-top: 4px; }
+.shelf li > .btn { margin-top: 6px; font-size: .9rem; }

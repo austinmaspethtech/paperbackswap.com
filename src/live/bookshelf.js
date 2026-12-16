@@ -99,3 +99,10 @@ me().then(async (m) => {
     render();
   });
 });
+
+// Arriving from "Grant a Special Wish" (Find): the book's ISBN is ready to post.
+{
+  const isbn = new URLSearchParams(location.search).get('isbn');
+  const box = document.getElementById('isbns');
+  if (box && isbn && /^[0-9Xx-]{10,17}$/.test(isbn) && !box.value) { box.value = isbn; box.focus(); }
+}
