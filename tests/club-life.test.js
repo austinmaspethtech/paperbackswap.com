@@ -239,7 +239,8 @@ describe('the club map (Liese, Dec 16)', () => {
     const m = await clubMap(h.db, me);
     expect(m.sent.map((x) => x.state).sort()).toEqual(['AE', 'CA', 'NY', 'TX']);
     expect(m.sentStates).toBe(3);
-    expect(m.received).toEqual([{ state: 'MT', books: 1 }]);
+    expect(m.received).toEqual([{ state: 'MT', books: 1, list: [{ title: 'Sample Swap 5', isbn: expect.any(String) }] }]);
+    expect(m.home).toBe('OH');
     const mine = await myStamps(h.db, me, T0);
     expect(mine.stats.statesSent).toBe(3);
     expect(mine.stats.statesReceived).toBe(1);
@@ -255,5 +256,40 @@ describe('the club map (Liese, Dec 16)', () => {
     expect(s.place).toBe('Map Room');
     expect(s.on).toBe('2026-12-10');
     expect(mine.stamps.find((x) => x.id === 'states_sent_25')).toBeFalsy();
+  });
+});
+
+describe('swap photos, Happy Swaps and the Live Swap Map (Austin, Dec 16)', () => {
+  const setState = (id, st) => h.db.query(`UPDATE member_addresses SET state = $2 WHERE member_id = $1`, [id, st]);
+  it('lets the reader add "it arrived" and the sender "dropping it off", held for staff, shared only if chosen', async () => {
+    const sender = await member('snd'), reader = await member('rdr'), other = await member('oth');
+    const { requestId } = await swap(sender, reader);
+    const a = await life.addSwapPhoto(h.db, reader, requestId, { data: PNG, alt: 'Sample book on a porch', share: true }, T0);
+    expect(a.kind).toBe('arrived');
+    const d = await life.addSwapPhoto(h.db, sender, requestId, { data: PNG, alt: 'Sample package at the post office' }, T0);
+    expect(d.kind).toBe('dropoff');
+    await expect(life.addSwapPhoto(h.db, other, requestId, { data: PNG, alt: 'Not mine' }, T0)).rejects.toThrow(err('not_found'));
+    expect((await life.swapPhotos(h.db, sender, requestId)).photos.map((p) => p.kind)).toEqual(['dropoff']); // the reader's is still waiting
+    expect(await life.happySwaps(h.db)).toEqual([]);
+    await h.db.query(`UPDATE photos SET status = 'approved', reviewed_at = $1`, [T0]);
+    expect((await life.swapPhotos(h.db, sender, requestId)).photos).toHaveLength(2);
+    const feed = await life.happySwaps(h.db);
+    expect(feed.map((p) => p.kind)).toEqual(['arrived']); // the sender didn't choose to share
+    await life.setSwapMapChoice(h.db, sender, false);
+    expect(await life.happySwaps(h.db)).toEqual([]); // either member leaving the map hides it
+  });
+  it('shows swaps by state only, hours late, and leaves out members who said no', async () => {
+    const a = await member('ma'), b = await member('mb'), c = await member('mc');
+    await setState(a, 'MT'); await setState(b, 'NY'); await setState(c, 'TX');
+    const w1 = await h.work('Sample Live 1'), w2 = await h.work('Sample Live 2');
+    const c1 = await h.post(a, w1.isbn), c2 = await h.post(a, w2.isbn);
+    const at = new Date(T0.getTime() - 5 * 36e5), recent = new Date(T0.getTime() - 3600e3);
+    await h.db.query(`INSERT INTO requests (copy_id, requester_id, sender_id, status, credits_held, mailed_at) VALUES ($1, $2, $3, 'mailed', 1, $4)`, [c1, b, a, at]);
+    await h.db.query(`INSERT INTO requests (copy_id, requester_id, sender_id, status, credits_held, mailed_at) VALUES ($1, $2, $3, 'mailed', 1, $4)`, [c2, c, a, recent]);
+    const m = await life.liveSwapMap(h.db, T0);
+    expect(m.flows).toEqual([{ kind: 'mailed', from: 'MT', to: 'NY', books: 1 }]); // the last hour isn't shown yet
+    expect(JSON.stringify(m)).not.toMatch(/Sample(ma|mb)/);
+    await life.setSwapMapChoice(h.db, b, false);
+    expect((await life.liveSwapMap(h.db, T0)).flows).toEqual([]);
   });
 });

@@ -304,3 +304,41 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 /* Guestbook */
 .guestbook { list-style: none; padding: 0; margin: 0 0 var(--s3); }
 .guestbook li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+
+/* The pin-and-string map (Austin, Dec 16). */
+.map-frame { border: 6px solid var(--map-board); border-radius: var(--radius); background: var(--map-board); box-shadow: inset 0 0 0 1px var(--map-line), 0 2px 4px var(--shadow); }
+.pin-map { display: block; width: 100%; height: auto; }
+.pin-map .board { fill: var(--map-board); }
+.pin-map .land { fill: var(--map-land); stroke: var(--map-line); stroke-width: 1; }
+.pin-map .land.visited { fill: var(--map-visit); }
+.pin-map .land.home { stroke: var(--pin-home); stroke-width: 2; }
+.pin-map .string { fill: none; stroke-width: 2; stroke-linecap: round; opacity: .85; cursor: pointer; }
+.pin-map .string.sent { stroke: var(--pin-sent); }
+.pin-map .string.got { stroke: var(--pin-got); stroke-dasharray: 6 4; }
+.pin-map .string.lit { stroke-width: 4; opacity: 1; }
+.pin-map .pin { cursor: pointer; }
+.pin-map .pin .needle { stroke: var(--pin-plain); stroke-width: 2; }
+.pin-map .pin .head { stroke: var(--map-line); stroke-width: 1; }
+.pin-map .pin .shine { fill: var(--on-blue); opacity: .6; }
+.pin-map .pin.sent .head { fill: var(--pin-sent); }
+.pin-map .pin.got .head { fill: var(--pin-got); }
+.pin-map .pin.plain .head { fill: var(--pin-plain); }
+.pin-map .home-pin .head { fill: var(--pin-home); }
+.pin-map .home-pin .pin-n { fill: var(--map-land); font-size: 13px; }
+.pin-map .pin-n { fill: var(--on-blue); font: bold 10px var(--font); }
+.pin-map .pin.lit .head { stroke: var(--pin-home); stroke-width: 3; }
+.pin-map .beyond-label { fill: var(--ink-muted); font: 12px var(--font); }
+@media (prefers-reduced-motion: no-preference) {
+  .pin-map .pins .pin:not(.home-pin) { animation: pin-drop .45s ease-out both; animation-delay: calc(var(--i, 0) * 40ms); }
+  .pin-map .string { stroke-dashoffset: 0; animation: string-in .6s ease-out both; animation-delay: calc(var(--i, 0) * 40ms + .2s); }
+}
+@keyframes pin-drop { from { transform: translateY(-24px); opacity: 0; } 70% { transform: translateY(2px); opacity: 1; } to { transform: none; } }
+@keyframes string-in { from { opacity: 0; } to { opacity: .85; } }
+.map-tally { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.map-tally p { margin: 0 0 var(--s2); }
+.key { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; }
+.key-sent { background: var(--pin-sent); }
+.key-got { background: var(--pin-got); }
+.key-home { width: auto; height: auto; border-radius: 0; color: var(--pin-home); }
+.map-caption { min-height: 3em; margin-top: var(--s2); }
+.map-books { margin: var(--s1) 0 var(--s2); }

@@ -101,17 +101,3 @@ export function waitPhrase(days) {
   const y = Math.floor(months / 12), m = months % 12;
   return m ? `${p(y, 'year')} and ${p(m, 'month')}` : p(y, 'year');
 }
-
-// ---------- The club map (Liese, Dec 16) ----------
-const escMap = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const listStates = (list) => list.map((x) => `${escMap(stateName(x.state))} (${x.books})`).join(', ');
-
-/** Both maps, with the states written out (the maps themselves are decorative). */
-export function clubMapHtml({ sent = [], received = [], sentStates = 0, receivedStates = 0, of = 50 } = {}) {
-  const half = (title, list, count, verb, none) => `<div class="club-map-half"><h3>${title}</h3>
-    <p class="map-count"><strong>${count}</strong> of ${of} states</p>
-    ${usMapSvg(list.map((x) => x.state), { beyond: true, label: title })}
-    <p>${list.length ? `${verb}: ${listStates(list)}.` : none}</p></div>`;
-  return `<div class="club-map">${half('Where your books went', sent, sentStates, 'Books you mailed arrived in', 'Mail a book and its state lights up here.')}
-    ${half('Where your books came from', received, receivedStates, 'Books came to you from', 'When a book arrives from another member, their state lights up here.')}</div>`;
-}

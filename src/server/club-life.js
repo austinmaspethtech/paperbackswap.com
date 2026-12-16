@@ -191,9 +191,10 @@ async function addPhoto(t, memberId, purpose, body, now, extra = {}) {
   const today = one(await t.query(`SELECT count(*)::int AS n FROM photos WHERE member_id = $1 AND created_at > $2`, [memberId, new Date(now.getTime() - 864e5)])).n;
   if (today >= PHOTOS.perMemberPerDay) throw new ClubError('too_many_photos');
   const r = one(await t.query(
-    `INSERT INTO photos (member_id, purpose, mime, bytes, alt, caption, people_ok, haul_id, gathering_id, status, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10) RETURNING id`,
-    [memberId, purpose, mime, bytes, alt, cleanText(body.caption, 200) || null, body.peopleOk === true, extra.haulId ?? null, extra.gatheringId ?? null, now]));
+    `INSERT INTO photos (member_id, purpose, mime, bytes, alt, caption, people_ok, haul_id, gathering_id, request_id, share_feed, status, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending', $12) RETURNING id`,
+    [memberId, purpose, mime, bytes, alt, cleanText(body.caption, 200) || null, body.peopleOk === true, extra.haulId ?? null, extra.gatheringId ?? null,
+      extra.requestId ?? null, extra.share === true, now]));
   return num(r.id);
 }
 
@@ -476,4 +477,92 @@ export async function chooseHaulOfWeek(db, staffId, haulId, note, now = new Date
     await log(t, staffId, 'haul_week', num(h.member_id), `haul ${haulId}`, n);
     return { chosen: true };
   });
+}
+
+// ---------- Swap photos and Happy Swaps (Austin, Dec 16) ----------
+
+const SWAP_PHOTOS_EACH = 3;
+const MAILED_OR_DONE = `('mailed', 'received', 'received_with_problem')`;
+
+/** The two members on a swap, the book, and who this member is on it. */
+async function swapFor(db, memberId, requestId) {
+  const r = one(await db.query(
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, w.title, w.author, pc.isbn, ${name('s')} AS sender, ${name('q')} AS requester
+     FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+       JOIN members s ON s.id = r.sender_id JOIN members q ON q.id = r.requester_id WHERE r.id = $1`, [requestId]));
+  if (!r) throw new ClubError('not_found', 404);
+  const role = num(r.requester_id) === memberId ? 'reader' : num(r.sender_id) === memberId ? 'sender' : null;
+  if (!role) throw new ClubError('not_found', 404);
+  return { ...r, role };
+}
+
+/** "It arrived!" (the reader, once it's marked received) or "dropping it off" (the sender, once mailed). */
+export async function addSwapPhoto(db, memberId, requestId, body = {}, now = new Date()) {
+  const r = await swapFor(db, memberId, requestId);
+  const kind = r.role === 'reader' ? 'arrived' : 'dropoff';
+  if (kind === 'arrived' && !['received', 'received_with_problem'].includes(r.status)) throw new ClubError('not_arrived_yet');
+  if (kind === 'dropoff' && !['mailed', 'received', 'received_with_problem'].includes(r.status)) throw new ClubError('swap_not_mailed');
+  return db.tx(async (t) => {
+    const n = one(await t.query(`SELECT count(*)::int AS n FROM photos WHERE request_id = $1 AND member_id = $2 AND status <> 'removed'`, [requestId, memberId])).n;
+    if (n >= SWAP_PHOTOS_EACH) throw new ClubError('too_many_photos');
+    return { photoId: await addPhoto(t, memberId, kind, body, now, { requestId, share: body.share === true }), status: 'pending', kind };
+  });
+}
+
+/** Photos on one swap: approved ones for both members, plus your own waiting ones. */
+export async function swapPhotos(db, memberId, requestId) {
+  const r = await swapFor(db, memberId, requestId);
+  const rows = await db.query(
+    `SELECT id, purpose, alt, caption, status, member_id FROM photos WHERE request_id = $1 AND (status = 'approved' OR (status = 'pending' AND member_id = $2)) ORDER BY id`,
+    [requestId, memberId]);
+  const canAdd = r.role === 'reader' ? ['received', 'received_with_problem'].includes(r.status) : ['mailed', 'received', 'received_with_problem'].includes(r.status);
+  return {
+    requestId, role: r.role, title: r.title, author: r.author, isbn: r.isbn, status: r.status, other: r.role === 'reader' ? r.sender : r.requester, canAdd,
+    photos: rows.map((p) => ({ id: num(p.id), kind: p.purpose, alt: p.alt, caption: p.caption, status: p.status, mine: num(p.member_id) === memberId })),
+  };
+}
+
+/** Happy Swaps: approved swap photos the member chose to share, when neither member left the map. */
+export async function happySwaps(db, limit = 24) {
+  const rows = await db.query(
+    `SELECT ph.id, ph.purpose, ph.alt, ph.caption, ph.reviewed_at, w.title, pc.isbn, ${name()} AS by,
+            trim(pc.home_state) AS from_state, trim(r.ship_state) AS to_state
+     FROM photos ph JOIN requests r ON r.id = ph.request_id JOIN members m ON m.id = ph.member_id
+       JOIN members s ON s.id = r.sender_id JOIN members q ON q.id = r.requester_id
+       JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE ph.status = 'approved' AND ph.share_feed AND ph.purpose IN ('arrived', 'dropoff') AND NOT s.swap_map_hidden AND NOT q.swap_map_hidden
+     ORDER BY ph.id DESC LIMIT $1`, [Math.min(Number(limit) || 24, 60)]);
+  return rows.map((r) => ({ id: num(r.id), kind: r.purpose, alt: r.alt, caption: r.caption, title: r.title, isbn: r.isbn, by: r.by,
+    from: r.from_state || null, to: r.to_state || null, on: day(r.reviewed_at) }));
+}
+
+/**
+ * The Live Swap Map: books mailed and books that arrived across the club, by state only.
+ * Shown a few hours late and in blocks of time, never exact times, so nobody can be followed.
+ * Members who left the map are left out, on both ends.
+ */
+export async function liveSwapMap(db, now = new Date(), hours = 24) {
+  const h = Math.min(Math.max(Number(hours) || 24, 6), 168);
+  const until = new Date(Math.floor((now.getTime() - LIFE.swapMapDelayHours * 36e5) / 36e5) * 36e5); // whole hours, a few hours back
+  const since = new Date(until.getTime() - h * 36e5);
+  const rows = await db.query(
+    `SELECT kind, from_state, to_state, count(*)::int AS n FROM (
+       SELECT 'mailed' AS kind, trim(pc.home_state) AS from_state, trim(r.ship_state) AS to_state, r.sender_id, r.requester_id
+         FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.mailed_at >= $1 AND r.mailed_at < $2
+       UNION ALL
+       SELECT 'arrived', trim(pc.home_state), trim(r.ship_state), r.sender_id, r.requester_id
+         FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.status IN ${DONE} AND r.closed_at >= $1 AND r.closed_at < $2
+     ) x JOIN members s ON s.id = x.sender_id JOIN members q ON q.id = x.requester_id
+     WHERE NOT s.swap_map_hidden AND NOT q.swap_map_hidden AND from_state IS NOT NULL AND to_state IS NOT NULL
+     GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 400`, [since, until]);
+  const flows = rows.map((r) => ({ kind: r.kind, from: r.from_state, to: r.to_state, books: r.n }));
+  return { hours: h, until: until.toISOString(), mailed: flows.filter((f) => f.kind === 'mailed').reduce((a, f) => a + f.books, 0),
+    arrived: flows.filter((f) => f.kind === 'arrived').reduce((a, f) => a + f.books, 0), flows };
+}
+export async function swapMapChoice(db, memberId) {
+  return { shown: !one(await db.query(`SELECT swap_map_hidden FROM members WHERE id = $1`, [memberId]))?.swap_map_hidden };
+}
+export async function setSwapMapChoice(db, memberId, shown) {
+  await db.query(`UPDATE members SET swap_map_hidden = $2 WHERE id = $1`, [memberId, !shown]);
+  return { shown: !!shown };
 }

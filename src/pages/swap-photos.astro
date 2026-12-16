@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Swap photos" current="/member-card/">
+  <section class="panel">
+    <h1 data-sp-title>Photos from a swap</h1>
+    <p class="lead" data-sp-lead>An “it arrived!” photo from the reader, or a “dropping it off” photo from the sender. Both members see them on the swap.</p>
+  </section>
+  <p data-sample-only class="notice">Photos from your own swaps show here on the real site. <span class="sample">Sample</span></p>
+  <p data-live-only data-sp-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see this swap.</p>
+  <div data-live-only data-sp-body hidden>
+    <ul class="album" data-sp-photos></ul>
+    <form class="panel" data-sp-form hidden>
+      <h2 data-sp-form-h>Add a photo</h2>
+      <div data-sp-box></div>
+      <p><input type="checkbox" id="sp-share" /> <label for="sp-share">Also show it in Happy Swaps on the Live Swap Map page (with my nickname and our two states)</label></p>
+      <p><button class="btn btn-primary" type="submit">Send my photo</button> <span role="status" aria-live="polite" data-sp-msg></span></p>
+    </form>
+    <p><a href={L('/member-card/')}>Back to your Member Card</a> · <a href={L('/swap-map/')}>The Live Swap Map</a></p>
+  </div>
+</Base>
+<script>
+  import { isLive, say, esc } from '../lib/api.js';
+  import { api, photoBox, wirePhotoBox, readPhotoBox, photoSrc } from '../live/life.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const id = Number(new URLSearchParams(location.search).get('request'));
+    const load = async () => {
+      const r = await api(`requests/${id}/photos`);
+      if (!r.ok) { $('[data-sp-gate]').textContent = r.status === 401 ? $('[data-sp-gate]').textContent : say(r); return; }
+      const d = r.data;
+      $('[data-sp-gate]').hidden = true;
+      $('[data-sp-body]').hidden = false;
+      $('[data-sp-title]').textContent = `Photos from your swap of ${d.title}`;
+      $('[data-sp-lead]').textContent = d.role === 'reader' ? `You got this book from ${d.other}. Was it a happy arrival? Show them.` : `You mailed this book to ${d.other}. A photo of it heading out is always fun to see.`;
+      $('[data-sp-photos]').innerHTML = d.photos.length ? d.photos.map((p) => `<li class="album-photo"><figure><img src="${photoSrc(p.id)}" alt="${esc(p.alt || 'A swap photo')}" loading="lazy">
+        <figcaption><strong>${p.kind === 'arrived' ? 'It arrived!' : 'Dropping it off'}</strong>${p.caption ? `<br>${esc(p.caption)}` : ''}${p.status === 'pending' ? '<br><span class="muted">Waiting for the team to look at it. Only you and the team can see it for now.</span>' : ''}</figcaption></figure></li>`).join('')
+        : '<li>No photos on this swap yet.</li>';
+      if (d.canAdd && !$('[data-sp-box]').innerHTML) {
+        $('[data-sp-form-h]').textContent = d.role === 'reader' ? 'Add an “it arrived!” photo' : 'Add a “dropping it off” photo';
+        $('[data-sp-box]').innerHTML = photoBox('sp-photo');
+        wirePhotoBox('sp-photo');
+      }
+      $('[data-sp-form]').hidden = !d.canAdd;
+    };
+    if (id > 0) load();
+    $('[data-sp-form]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const [p] = await readPhotoBox('sp-photo', 1);
+      if (!p) { $('[data-sp-msg]').textContent = 'That photo couldn’t be read. Try a JPEG or PNG.'; return; }
+      const r = await api(`requests/${id}/photos`, { method: 'POST', body: { ...p, share: $('#sp-share').checked } });
+      $('[data-sp-msg]').textContent = r.ok ? 'Thank you. It will show once the team has had a look.' : say(r);
+      if (r.ok) { e.target.reset(); load(); }
+    });
+  }
+</script>

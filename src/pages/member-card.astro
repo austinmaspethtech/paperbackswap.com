@@ -5,7 +5,7 @@ import { MEMBERSHIPS, DEADLINES } from '../lib/rules.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 import { stampsFor } from '../lib/rewards.js';
 import { SAMPLE_STAMP_STATS, SAMPLE_MAP } from '../lib/sample.js';
-import { clubMapHtml } from '../lib/feeling.js';
+import { memberMapHtml } from '../lib/pinmap.js';
 import { stampHtml } from '../lib/passport.js';
 const sampleStamps = stampsFor(SAMPLE_STAMP_STATS).earned.map((s, i) => ({ ...s, on: `2025-${String((i % 12) + 1).padStart(2, '0')}-${String(3 + (i % 20)).padStart(2, '0')}` }));
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
@@ -35,8 +35,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
   <section class="panel" aria-labelledby="map-h">
     <h2 id="map-h">Your map of the club <span class="sample" data-sample-only>Sample</span></h2>
-    <p class="muted">Every state your books have gone to, and every state books have come to you from. States only, never an address.</p>
-    <div data-card-map set:html={clubMapHtml(SAMPLE_MAP)}></div>
+    <p class="muted">A pin for every state your books have gone to (red-orange, outgoing) and come to you from (blue, incoming), with string back to your home state. States only, never an address.</p>
+    <div data-card-map set:html={memberMapHtml(SAMPLE_MAP, { root: rootFor(Astro.url.pathname) })}></div>
   </section>
 
   <section class="panel">
@@ -102,7 +102,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   import '../live/member-card.js';
   import { isLive } from '../lib/api.js';
   import { stampsFor } from '../lib/rewards.js';
-  import { SAMPLE_STAMP_STATS } from '../lib/sample.js';
+  import { SAMPLE_STAMP_STATS, SAMPLE_MAP } from '../lib/sample.js';
+  import { wirePinMap } from '../lib/pinmap.js';
+  if (!isLive()) wirePinMap(document.querySelector('[data-card-map]'), SAMPLE_MAP, { root: document.documentElement.dataset.root });
   const SAMPLE_STAMP_NAMES = stampsFor(SAMPLE_STAMP_STATS).earned.map((x) => x.name);
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));

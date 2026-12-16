@@ -156,6 +156,8 @@ export const SAY = {
   already_given: 'Already done for this member.',
   guestbook_once: 'Thank you for signing! You can sign again tomorrow.',
   consent_needed: 'Please tick the box to confirm everyone in the photo agreed to share it.',
+  not_arrived_yet: 'You can add an “it arrived” photo once the book is marked received.',
+  swap_not_mailed: 'You can add a drop-off photo once the book is marked mailed.',
   photo_needed: 'Please add at least one photo.',
   bad_video: 'That doesn’t look like a YouTube video link. Try copying it from the Share button.',
   title_needed: 'Please give your video a short title.',

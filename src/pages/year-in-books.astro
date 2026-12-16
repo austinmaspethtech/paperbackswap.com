@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
-import { usMapSvg } from '../lib/feeling.js';
+import { statePinsSvg } from '../lib/pinmap.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 'ME'], to: ['NY', 'CA', 'FL', 'WA', 'IL', 'NC', 'AZ', 'MN'] };
 ---
@@ -20,8 +20,8 @@ const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 
       <div><strong>14</strong>months: your longest wish, granted</div>
       <div><strong>9</strong>thank-you notes</div>
     </div>
-    <section class="panel"><h2>Where your books came from <span class="sample">Sample</span></h2><Fragment set:html={usMapSvg(sample.from)} /><p>Montana, Kansas, Ohio, Georgia, Texas and Maine.</p></section>
-    <section class="panel"><h2>Where your books went <span class="sample">Sample</span></h2><Fragment set:html={usMapSvg(sample.to)} /><p>New York, California, Florida, Washington, Illinois, North Carolina, Arizona and Minnesota.</p></section>
+    <section class="panel"><h2>Where your books came from <span class="sample">Sample</span></h2><Fragment set:html={statePinsSvg(sample.from, 'got')} /><p>Montana, Kansas, Ohio, Georgia, Texas and Maine.</p></section>
+    <section class="panel"><h2>Where your books went <span class="sample">Sample</span></h2><Fragment set:html={statePinsSvg(sample.to, 'sent')} /><p>New York, California, Florida, Washington, Illinois, North Carolina, Arizona and Minnesota.</p></section>
     <section class="panel"><h2>Your favorite shelves <span class="sample">Sample</span></h2><p>Mystery (9 books), Historical Fiction (6) and Romance (3).</p></section>
   </div>
 
@@ -37,7 +37,8 @@ const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 
 </Base>
 <script>
   import { isLive, me, api, esc, say, plural } from '../lib/api.js';
-  import { usMapSvg, statesSentence, waitPhrase } from '../lib/feeling.js';
+  import { statesSentence, waitPhrase } from '../lib/feeling.js';
+  import { statePinsSvg } from '../lib/pinmap.js';
   if (isLive()) {
     const $ = (s) => document.querySelector(s);
     const show = async (year) => {
@@ -61,9 +62,9 @@ const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 
       if (y.posted) big.push([y.posted, 'books posted to your shelf']);
       if (y.posts) big.push([y.posts, 'forum posts']);
       $('[data-y-big]').innerHTML = big.map(([n, t]) => `<div><strong>${esc(n)}</strong>${t}</div>`).join('');
-      const map = (box, list, sel2) => { $(box).hidden = !list.length; $(sel2).innerHTML = list.length ? `${usMapSvg(list)}<p>${esc(statesSentence(list))}.</p>` : ''; };
-      map('[data-y-from-box]', y.statesFrom, '[data-y-from]');
-      map('[data-y-to-box]', y.statesTo, '[data-y-to]');
+      const map = (box, list, sel2, dir) => { $(box).hidden = !list.length; $(sel2).innerHTML = list.length ? `${statePinsSvg(list, dir)}<p>${esc(statesSentence(list))}.</p>` : ''; };
+      map('[data-y-from-box]', y.statesFrom, '[data-y-from]', 'got');
+      map('[data-y-to-box]', y.statesTo, '[data-y-to]', 'sent');
       $('[data-y-genres-box]').hidden = !y.genres.length;
       $('[data-y-genres]').textContent = y.genres.map((g, i) => `${g.genre} (${i === 0 ? plural(g.books, 'book') : g.books})`).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.';
       $('[data-y-books-box]').hidden = !y.books.length;

@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { books } from '../data/catalog.js';
 import { rootFor, linkFrom } from '../lib/link.js';
-import { usMapSvg } from '../lib/feeling.js';
+import { journeySvg } from '../lib/pinmap.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const sampleStates = ['MT', 'KS', 'OH'];
 ---
@@ -22,7 +22,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
         <div>You’ll be home<strong>No. 4</strong>for this copy</div>
         <div>It has seen<strong>3 states</strong>Montana, Kansas and Ohio</div>
       </div>
-      <details class="travel" style="text-align:left"><summary>See where this copy has been</summary><Fragment set:html={usMapSvg(sampleStates)} /><p class="muted">States only, in the order it traveled.</p></details>
+      <details class="travel" style="text-align:left"><summary>See where this copy has been</summary><div class="map-frame" set:html={journeySvg(sampleStates)}></div><p class="muted">States only, in the order it traveled.</p></details>
       <p><a class="btn btn-primary" href={L(`/member-card/`)}>See your request</a></p>
     </div>
 
@@ -41,7 +41,8 @@ const sampleStates = ['MT', 'KS', 'OH'];
 <script>
   import { getState, update } from '../lib/store.js';
   import { isLive, api, esc, when, me, say } from '../lib/api.js';
-  import { usMapSvg, statesSentence, stateName, waitPhrase } from '../lib/feeling.js';
+  import { statesSentence, stateName, waitPhrase } from '../lib/feeling.js';
+  import { journeySvg } from '../lib/pinmap.js';
   import { thanksForm, wireThanksForm } from '../live/thanks.js';
 
   // Little bits of paper flying out from the stamp (skipped when the member prefers less motion).
@@ -99,9 +100,10 @@ const sampleStates = ['MT', 'KS', 'OH'];
       if (g.states.length) facts.push(`It has seen<strong>${g.states.length} ${g.states.length === 1 ? 'state' : 'states'}</strong>${esc(statesSentence(g.states))}`);
       if (g.wished) facts.push(`On your Wish List since<strong>${esc(when(g.wishedSince))}</strong>`);
       $('[data-g-facts]').innerHTML = facts.map((f) => `<div>${f}</div>`).join('');
-      if (g.states.length > 1) $('[data-g-map]').innerHTML = `<details class="travel" open><summary>Where this copy has been</summary>${usMapSvg(g.states)}<p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`;
+      if (g.states.length > 1) $('[data-g-map]').innerHTML = `<details class="travel" open><summary>Where this copy has been</summary><div class="map-frame">${journeySvg(g.states)}</div><p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`;
       const t = $('[data-g-thanks]');
       if (g.canThank) { t.innerHTML = thanksForm(g.requestId, g.from); wireThanksForm(t); }
+      if (g.arrived) t.insertAdjacentHTML('beforeend', `<p><a href="${document.documentElement.dataset.root}swap-photos/index.html?request=${g.requestId}">Add an “it arrived!” photo</a></p>`);
       else if (g.thanked) t.innerHTML = `<p class="notice">You left ${esc(g.from)} a thank-you note. Thank you!</p>`;
       confetti();
     });

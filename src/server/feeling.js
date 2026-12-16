@@ -269,13 +269,27 @@ export async function yearInBooks(db, memberId, year, now = new Date()) {
  */
 export async function clubMap(db, memberId) {
   const sent = await db.query(
-    `SELECT trim(ship_state) AS st, count(*)::int AS n FROM requests
-     WHERE sender_id = $1 AND status IN ${RECEIVED} AND ship_state IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1`, [memberId]);
+    `SELECT trim(r.ship_state) AS st, w.title, pc.isbn, r.closed_at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+       JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE r.sender_id = $1 AND r.status IN ${RECEIVED} AND r.ship_state IS NOT NULL ORDER BY r.closed_at DESC LIMIT 2000`, [memberId]);
   const got = await db.query(
-    `SELECT trim(pc.home_state) AS st, count(*)::int AS n FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
-     WHERE r.requester_id = $1 AND r.status IN ${RECEIVED} AND pc.home_state IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1`, [memberId]);
-  const out = (rows) => rows.map((r) => ({ state: String(r.st).toUpperCase(), books: r.n }));
+    `SELECT trim(pc.home_state) AS st, w.title, pc.isbn, r.closed_at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+       JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE r.requester_id = $1 AND r.status IN ${RECEIVED} AND pc.home_state IS NOT NULL ORDER BY r.closed_at DESC LIMIT 2000`, [memberId]);
+  const home = one(await db.query(`SELECT trim(state) AS st FROM member_addresses WHERE member_id = $1`, [memberId]))?.st || null;
+  // By state, most books first; up to 20 newest books each (title and ISBN only, never who).
+  const group = (rows) => {
+    const by = new Map();
+    for (const r of rows) {
+      const st = String(r.st).toUpperCase();
+      if (!by.has(st)) by.set(st, { state: st, books: 0, list: [] });
+      const g = by.get(st);
+      g.books++;
+      if (g.list.length < 20) g.list.push({ title: r.title, isbn: r.isbn });
+    }
+    return [...by.values()].sort((a, b) => b.books - a.books || a.state.localeCompare(b.state));
+  };
   const fifty = (list) => list.filter((x) => FIFTY.includes(x.state)).length;
-  const s = out(sent), g = out(got);
-  return { sent: s, received: g, sentStates: fifty(s), receivedStates: fifty(g), of: FIFTY.length };
+  const s = group(sent), g = group(got);
+  return { home: home ? home.toUpperCase() : null, sent: s, received: g, sentStates: fifty(s), receivedStates: fifty(g), of: FIFTY.length };
 }

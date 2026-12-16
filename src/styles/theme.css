@@ -28,6 +28,15 @@
   --map-on: #FFCC33;
   --map-off: #E6EAEE;
   --map-on-ink: #1A1A1A;
+  /* The pin-and-string map: a paper map on a corkboard. Outgoing is red-orange, incoming is blue. */
+  --map-board: #E8DCC4;
+  --map-land: #FFFDF8;
+  --map-line: #A39882;
+  --map-visit: #FCE9A8;
+  --pin-sent: #C2410C;
+  --pin-got: #1D5FA8;
+  --pin-home: #1F2937;
+  --pin-plain: #6B5E48;
   --header-bg: #FFFFFF;
   --shadow: rgba(31, 41, 55, .06);
   --error: #CC0000;
@@ -74,6 +83,14 @@ html[data-lamp="on"] {
   --stamp-green: #9FD0AE;
   --map-on: #C9A227;
   --map-off: #3A352B;
+  --map-board: #2A251D;
+  --map-land: #3A352B;
+  --map-line: #6A604E;
+  --map-visit: #5A4C22;
+  --pin-sent: #FB923C;
+  --pin-got: #7DB3F0;
+  --pin-home: #F4EDE0;
+  --pin-plain: #C2B7A3;
   --header-bg: #2A2418;
   --shadow: rgba(0, 0, 0, .3);
   color-scheme: dark;

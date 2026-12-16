@@ -2,7 +2,7 @@
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
 import { stampHtml } from '../lib/passport.js';
-import { clubMapHtml } from '../lib/feeling.js';
+import { memberMapHtml, wirePinMap } from '../lib/pinmap.js';
 import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
@@ -70,7 +70,7 @@ ${noteFrom(x.to, x.requesterNote)}<br>
       ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
       <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
-  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)}</li>`;
+  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)} · <a href="${R()}swap-photos/index.html?request=${x.id}">Add a “dropping it off” photo</a></li>`;
 }
 
 function requesterItem(x) {
@@ -121,7 +121,12 @@ async function render(m) {
       wl.textContent = `Your ${w.credits} Welcome Credits are set aside. ${w.steps.filter((x) => !x.done).map((x) => x.text + (x.of ? ` (${x.have} of ${x.of} so far)` : '')).join(', and ')}, and they’re added to your balance.`;
     }
   });
-  api('my-map').then((mp) => { $('[data-card-map]').innerHTML = mp.ok ? clubMapHtml(mp.data) : ''; });
+  api('my-map').then((mp) => {
+    const box = $('[data-card-map]');
+    if (!mp.ok) { box.innerHTML = ''; return; }
+    box.innerHTML = memberMapHtml(mp.data, { root: R() });
+    wirePinMap(box, mp.data, { root: R() });
+  });
   $('[data-note]').textContent = note(toSend, toMe);
   $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
   $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';

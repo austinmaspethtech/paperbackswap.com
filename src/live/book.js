@@ -2,7 +2,8 @@
 // Wish List, Reminder List / TBR Pile / Books I've Read, and member reviews.
 import { me, api, say, esc, when, onMe } from '../lib/api.js';
 import { smilies, reactionBar, wireReactions } from './fun.js';
-import { usMapSvg, statesSentence } from '../lib/feeling.js';
+import { statesSentence } from '../lib/feeling.js';
+import { journeySvg } from '../lib/pinmap.js';
 
 const $ = (s) => document.querySelector(s);
 const root = () => document.documentElement.dataset.root;
@@ -22,7 +23,7 @@ async function travel(ids) {
     at.innerHTML = many
       ? `This copy has traveled through ${t.states.length} states: ${esc(statesSentence(t.states))}, ${t.homes} homes in all.`
       : `This copy has been to ${t.homes} homes in the club, all in ${esc(statesSentence(t.states))}.`;
-    if (many) at.insertAdjacentHTML('afterend', `<details class="travel"><summary>See its journey on the map</summary>${usMapSvg(t.states)}<p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`);
+    if (many) at.insertAdjacentHTML('afterend', `<details class="travel"><summary>See its journey on the map</summary><div class="map-frame">${journeySvg(t.states)}</div><p class="muted">A numbered pin for each stop, with string from one home to the next. States only, in the order it traveled. We never show where a member lives.</p></details>`);
   }
 }
 

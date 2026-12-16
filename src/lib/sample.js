@@ -81,9 +81,12 @@ export const SAMPLE_STAFF = [
   { name: 'BookLady52', role: 'Tour Guide', kind: 'tour_guide', blurb: 'Welcomes new members in the forums and loves a good cozy mystery.', favorite: 'The No. 1 Ladies’ Detective Agency', since: 2014 },
 ];
 
-// Sample club map for Margaret (preview only): invented states and counts.
+// Sample club map for Margaret (preview only): invented states, counts and books.
+const SB = [['The Thursday Murder Club', '9781984880963'], ['Where the Crawdads Sing', '9780735219090'], ['The Lincoln Highway', '9780735222359'], ['Lessons in Chemistry', '9780385547345']];
+const sampleList = (n, k) => Array.from({ length: Math.min(n, 3) }, (_, i) => ({ title: SB[(i + k) % SB.length][0], isbn: SB[(i + k) % SB.length][1] }));
 export const SAMPLE_MAP = {
-  sent: [['NY', 14], ['CA', 11], ['FL', 9], ['TX', 8], ['OH', 6], ['WA', 5], ['IL', 5], ['GA', 4], ['AZ', 3], ['MN', 3], ['ME', 2], ['MT', 2], ['AE', 1]].map(([state, books]) => ({ state, books })),
-  received: [['NC', 12], ['TN', 9], ['VA', 7], ['PA', 6], ['KS', 4], ['OR', 3], ['MI', 3], ['CO', 2], ['NM', 1]].map(([state, books]) => ({ state, books })),
+  home: 'NC',
+  sent: [['NY', 14], ['CA', 11], ['FL', 9], ['TX', 8], ['OH', 6], ['WA', 5], ['IL', 5], ['GA', 4], ['AZ', 3], ['MN', 3], ['ME', 2], ['MT', 2], ['AE', 1]].map(([state, books], k) => ({ state, books, list: sampleList(books, k) })),
+  received: [['TN', 9], ['VA', 7], ['PA', 6], ['KS', 4], ['OR', 3], ['MI', 3], ['CO', 2], ['NM', 1], ['NC', 2]].map(([state, books], k) => ({ state, books, list: sampleList(books, k + 1) })),
   sentStates: 12, receivedStates: 9, of: 50,
 };
