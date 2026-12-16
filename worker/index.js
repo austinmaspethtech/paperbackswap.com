@@ -4,6 +4,7 @@ import { Pool } from '@neondatabase/serverless';
 import { fromPool } from '../src/server/db.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
+import { readOnlyState } from '../src/server/read-only.js';
 import { membershipDaily } from '../src/server/kiosk.js';
 import { isHookPath, handleHook } from '../src/server/hooks.js';
 import { postmarkMode } from '../src/server/providers.js';
@@ -44,6 +45,8 @@ export default {
     if (!env.DATABASE_URL) return;
     await withDb(env, ctx, async (db) => {
       const now = new Date();
+      // While the club is read-only (moving house), deadlines stand still: no expiries or reminders.
+      if ((await readOnlyState(db, env)).on) { await deliverOutbox(db, { env, limit: 200 }); return; }
       await sweep(db, now);
       await sweepRateEvents(db);
       // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.

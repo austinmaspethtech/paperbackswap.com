@@ -132,6 +132,16 @@ import Base from '../layouts/Base.astro';
     </section>
 
     <section class="panel">
+      <h2>Read-only mode</h2>
+      <p>For moving day or an emergency: members can look around and sign in, but nothing can change and deadlines stand still. Every page shows the message below.</p>
+      <form data-read-only-form>
+        <p><label for="ro-msg">Message for members (optional)</label><br /><input id="ro-msg" maxlength="300" style="width:100%" /></p>
+        <p data-read-only-now>Checking…</p>
+        <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit" data-ro="on">Turn read-only on</button> <button class="btn btn-plain" type="submit" data-ro="off">Turn it off</button></p>
+      </form>
+    </section>
+
+    <section class="panel">
       <h2>Staff log</h2>
       <ul data-log></ul>
     </section>

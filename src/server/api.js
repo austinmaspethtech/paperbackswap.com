@@ -2,6 +2,7 @@
 // Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
 import { recentChecks } from './ledger-check.js';
+import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
@@ -158,6 +159,8 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
+  ['GET', '/api/site', 'public', async (c) => json(await readOnlyState(c.db, c.env), 200, { 'cache-control': 'no-store' })],
+  ['POST', '/api/admin/read-only', 'staff', async (c) => json(await setReadOnly(c.db, c.me.id, !!c.body.on, c.body.message))],
   ['GET', '/api/admin/ledger-checks', 'staff', async (c) => json(await recentChecks(c.db))],
   ['GET', '/api/admin/members', 'staff', async (c) => json(await admin.findMembers(c.db, c.url.searchParams.get('q')))],
   ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => json(await admin.memberRecord(c.db, num(c.m[1])))],
@@ -248,6 +251,7 @@ export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globa
     const me = await memberForSession(db, cookieToken(req), now);
     if (route.who !== 'public' && !me) throw new ClubError('sign_in', 401);
     if (route.who === 'staff') await admin.requireStaff(db, me.id);
+    if (method === 'POST' && !ALLOWED_READ_ONLY.has(path) && (await readOnlyState(db, env)).on) throw new ClubError('read_only', 503);
     const body = method === 'POST' ? await readBody(req) : {};
     // Cloudflare puts the visitor's address here. Used only (hashed) for rate limits.
     const ip = req.headers.get('cf-connecting-ip') || null;
