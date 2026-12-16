@@ -11,6 +11,10 @@ const c = new pg.Client({ connectionString: url });
 await c.connect();
 const q = async (sql, v) => (await c.query(sql, v)).rows;
 
+// After scripts/remove-sample.mjs has run (before the real import), never load Sample data again.
+const flagged = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_removed'`).then((r) => r.rows.length > 0, () => false);
+if (flagged) { console.log('Sample data was removed before the real import; not loading it.'); await c.end(); process.exit(0); }
+
 const MEMBERS = [
   { email: 'sample-reader@example.test', first: 'Rosa', last: 'Reader', level: 'standard', credits: 5, moneyCents: 300, city: 'Macon', state: 'GA' },
   { email: 'sample-limited@example.test', first: 'Lee', last: 'Limited', level: 'limited', credits: 3, freeSwaps: 30, moneyCents: 99, city: 'Dayton', state: 'OH' },

@@ -180,6 +180,15 @@ export const TEMPLATES = {
     button: { label: 'Read the answer', path: '/help/' },
   }),
 
+  // Staff only: the nightly ledger check found something (src/server/ledger-check.js).
+  ledger_alert: ({ data }) => ({
+    subject: 'Staff: the nightly ledger check found something to look at',
+    lines: ['Last night’s ledger check found entries that don’t add up:',
+      ...(data.problems || []).map((p) => `${p.about}: ${p.count} (for example ${p.examples.join(', ')})`),
+      'Nothing has been changed. The details are on the Staff Desk.'],
+    button: { label: 'Open the Staff Desk', path: '/staff/' },
+  }),
+
   receipt: ({ x }) => x.payment && ({
     subject: `Your PaperBackSwap receipt: ${paymentLine(x.payment)}`,
     lines: [

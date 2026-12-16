@@ -3,6 +3,7 @@
 import { Pool } from '@neondatabase/serverless';
 import { fromPool } from '../src/server/db.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
+import { ledgerCheck } from '../src/server/ledger-check.js';
 import { membershipDaily } from '../src/server/kiosk.js';
 import { isHookPath, handleHook } from '../src/server/hooks.js';
 import { postmarkMode } from '../src/server/providers.js';
@@ -50,6 +51,7 @@ export default {
         await onceToday(db, 'membership', now, () => membershipDaily(db, now));
         await onceToday(db, 'nudges', now, () => queueNudges(db, now));
         await onceToday(db, 'digest', now, () => queueDigests(db, now));
+        await onceToday(db, 'ledger_check', now, () => ledgerCheck(db, now));
       }
       await deliverOutbox(db, { env, limit: 200 });
     });

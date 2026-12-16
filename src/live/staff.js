@@ -48,6 +48,13 @@ async function overview() {
     ['Waiting to be mailed', o.awaiting_mail], ['In the mail', o.in_the_mail], ['Open Wish List offers', o.open_offers],
     ['Open questions', o.open_questions], ['PBS Money held for members', money(o.pbs_money_cents)],
   ].map(([k, v]) => `<li>${k}: <strong>${esc(v)}</strong></li>`).join('');
+  const lc = await api('admin/ledger-checks');
+  const last = lc.ok && lc.data[0];
+  if (last) {
+    $('[data-ledger-check]').innerHTML = last.ok
+      ? `All balanced on ${esc(when(last.ranAt))}. ${esc(last.creditsTotal)} credits on Library Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
+      : `<strong>Needs a look (${esc(when(last.ranAt))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
+  }
 }
 
 async function record(id) {

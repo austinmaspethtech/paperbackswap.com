@@ -1,6 +1,7 @@
 // The /api routes. Runs inside the Cloudflare Worker (worker/index.js) and in tests with any db.
 // Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
+import { recentChecks } from './ledger-check.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
@@ -150,6 +151,7 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
+  ['GET', '/api/admin/ledger-checks', 'staff', async (c) => json(await recentChecks(c.db))],
   ['GET', '/api/admin/members', 'staff', async (c) => json(await admin.findMembers(c.db, c.url.searchParams.get('q')))],
   ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => json(await admin.memberRecord(c.db, num(c.m[1])))],
   ['POST', `/api/admin/members/${ID}/adjust`, 'staff', async (c) => json(await admin.adjustBalance(c.db, c.me.id, num(c.m[1]), c.body.kind, c.body.amount, c.body.note))],
