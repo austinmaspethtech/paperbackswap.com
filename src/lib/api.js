@@ -56,6 +56,12 @@ export const SAY = {
   not_yours: 'That one belongs to another member.',
   not_found: 'We couldn’t find that. It may have been removed.',
   not_yourself: 'Staff can’t change their own account status.',
+  needs_box_o_books: 'Box-O-Books is $8 a year. It arrives in the Kiosk soon.',
+  needs_book_journal: 'The Book Journal is $8 a year. It arrives in the Kiosk soon.',
+  already_offered: 'You’ve already offered a box for this one.',
+  not_mailed_yet: 'Leave feedback once their box has been mailed to you.',
+  sold_out: 'Sorry, that one just sold out.',
+  not_enough_money_market: 'You don’t have enough PBS Money for this order. Add some in the Kiosk.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 

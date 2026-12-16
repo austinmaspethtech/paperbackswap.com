@@ -38,6 +38,12 @@ import Base from '../layouts/Base.astro';
         <p><label for="st-note">Reason</label><br /><input id="st-note" required minlength="3" maxlength="500" style="width:100%" /></p>
         <p><button class="btn btn-primary">Save status</button></p>
       </form>
+      <form data-grant class="panel">
+        <h3>Give a yearly service</h3>
+        <p><label for="gr-service">Service</label><br /><select id="gr-service"><option value="box_o_books">Box-O-Books</option><option value="book_journal">Book Journal</option></select></p>
+        <p><label for="gr-note">Reason</label><br /><input id="gr-note" required minlength="3" maxlength="500" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Give one year</button></p>
+      </form>
       <h3>Requests</h3>
       <table data-rec-requests><thead><tr><th scope="col">#</th><th scope="col">Book</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Settle</th></tr></thead><tbody></tbody></table>
       <h3>Ledger (newest first)</h3>
@@ -49,6 +55,26 @@ import Base from '../layouts/Base.astro';
     <section class="panel">
       <h2>Questions from members</h2>
       <div data-tickets></div>
+    </section>
+
+    <section class="panel">
+      <h2>PBS Market</h2>
+      <h3>Orders to ship</h3>
+      <ul data-market-orders></ul>
+      <form data-market-item class="panel">
+        <h3>Add a book to the Market</h3>
+        <p style="display:flex;gap:12px;flex-wrap:wrap">
+          <span><label for="mi-title">Title</label><br /><input id="mi-title" required /></span>
+          <span><label for="mi-author">Author</label><br /><input id="mi-author" required /></span>
+          <span><label for="mi-isbn">ISBN (optional)</label><br /><input id="mi-isbn" /></span>
+          <span><label for="mi-kind">Kind</label><br /><select id="mi-kind"><option value="new">New</option><option value="overstock">Overstock</option><option value="mab">Member Appreciation Book</option></select></span>
+          <span><label for="mi-price">Price in cents</label><br /><input id="mi-price" type="number" min="1" required style="width:7em" /></span>
+          <span><label for="mi-stock">How many</label><br /><input id="mi-stock" type="number" min="0" required style="width:5em" /></span>
+        </p>
+        <p><label for="mi-blurb">A line about it (optional)</label><br /><input id="mi-blurb" maxlength="1000" style="width:100%" /></p>
+        <p><label for="mi-note">Reason</label><br /><input id="mi-note" required minlength="3" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Add to the Market</button></p>
+      </form>
     </section>
 
     <section class="panel">

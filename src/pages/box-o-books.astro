@@ -1,0 +1,89 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Box-O-Books" current="/library-card/">
+  <h1>Box-O-Books</h1>
+  <p class="lead">Trade a whole box of books for a whole box of books. No credits change hands: a box for a box.</p>
+  <div class="panel">
+    <h2>How it works</h2>
+    <ol>
+      <li>List a box: say what’s in it and how many books.</li>
+      <li>Other members offer a box of their own. You choose one, or say no thanks.</li>
+      <li>Once you agree, you each see the other’s address and mail your own box.</li>
+      <li>When your box arrives, leave a short note about it. That’s the whole swap.</li>
+    </ol>
+    <p>Box-O-Books is $8 a year with any membership. <a href={L('/kiosk/')}>Kiosk</a></p>
+  </div>
+  <p data-gate class="notice">Sign in to see the boxes on offer.</p>
+  <div data-live hidden>
+    <section class="panel">
+      <h2>My trades</h2>
+      <ul class="req-list" data-trades></ul>
+    </section>
+    <section class="panel">
+      <h2>Boxes on offer</h2>
+      <ul class="req-list" data-listings></ul>
+    </section>
+    <form class="panel" data-list>
+      <h2>List a box</h2>
+      <p><label for="bx-title">A short title</label><br /><input id="bx-title" maxlength="120" required style="width:100%" placeholder="Cozy mysteries, mostly paperback" /></p>
+      <p><label for="bx-desc">What’s in it</label><br /><textarea id="bx-desc" rows="4" maxlength="2000" required style="width:100%"></textarea></p>
+      <p><label for="bx-count">How many books</label><br /><input id="bx-count" type="number" min="2" max="100" value="10" required style="width:6em" /></p>
+      <p><button class="btn btn-primary" type="submit">List my box</button></p>
+    </form>
+    <p data-msg aria-live="polite" role="status"></p>
+  </div>
+</Base>
+<script>
+  import { me, api, say, esc, when } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const msg = (t) => { $('[data-msg]').textContent = t; };
+  const addr = (a) => [a.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.zip}`].filter(Boolean).map(esc).join('<br>');
+  const b = (attrs, label, cls = 'btn-primary') => `<button type="button" class="btn ${cls}" ${attrs}>${label}</button>`;
+  async function load() {
+    const r = await api('boxes');
+    if (!r.ok) return;
+    const { listings, trades, services } = r.data;
+    $('[data-list]').hidden = !services.boxOBooks;
+    if (!services.boxOBooks) msg('You can look around. Listing or offering a box needs Box-O-Books ($8 a year), which arrives in the Kiosk soon.');
+    $('[data-trades]').innerHTML = trades.map((t) => {
+      let body = '';
+      if (t.status === 'offered') body = t.role === 'owner'
+        ? `${esc(t.with)} offers: “${esc(t.offer)}”<br>${b(`data-step="accept" data-trade="${t.id}"`, 'Trade with them')} ${b(`data-step="decline" data-trade="${t.id}"`, 'No thanks', 'btn-plain')}`
+        : `You offered “${esc(t.offer)}”. Waiting for ${esc(t.with)}.<br>${b(`data-step="withdraw" data-trade="${t.id}"`, 'Withdraw my offer', 'btn-plain')}`;
+      else if (t.status === 'accepted') body = `Agreed with ${esc(t.with)}. Mail your box to:<address>${t.shipTo ? addr(t.shipTo) : '(no address on file yet)'}</address>
+          ${t.iMailed ? 'You’ve mailed yours.' : b(`data-step="mailed" data-trade="${t.id}"`, 'I mailed my box')}
+          ${t.theyMailed && !t.myRating ? `<br><label for="rt-${t.id}">How was the box you got? (1 to 5)</label> <input id="rt-${t.id}" type="number" min="1" max="5" style="width:4em"> <label for="fb-${t.id}">A short note</label> <input id="fb-${t.id}" maxlength="1000"> ${b(`data-step="feedback" data-trade="${t.id}"`, 'Leave feedback')}` : t.theyMailed ? ' Thanks for your feedback.' : ` ${esc(t.with)} hasn’t mailed theirs yet.`}`;
+      else body = `Complete. Thank you both.`;
+      return `<li><strong>${esc(t.listingTitle)}</strong> (${t.listingBooks} books)<br>${body}</li>`;
+    }).join('') || '<li>No trades yet.</li>';
+    $('[data-listings]').innerHTML = listings.map((l) => `<li><strong>${esc(l.title)}</strong> · ${l.books} books · listed ${when(l.listedOn)} by ${esc(l.by)}<br><span style="white-space:pre-line">${esc(l.description)}</span><br>
+      ${l.mine ? `${l.offers} offer${l.offers === 1 ? '' : 's'} so far. ${b(`data-withdraw="${l.id}"`, 'Take it down', 'btn-plain')}` : services.boxOBooks ? `<label for="of-${l.id}">Your box, in a line or two</label><br><input id="of-${l.id}" maxlength="2000" style="width:100%"> ${b(`data-offer="${l.id}"`, 'Offer my box')}` : ''}</li>`).join('') || '<li>No boxes listed right now. Be the first.</li>';
+  }
+  me().then(async (m) => {
+    if (!m) return;
+    $('[data-gate]').hidden = true;
+    $('[data-live]').hidden = false;
+    await load();
+    document.addEventListener('click', async (e) => {
+      const step = e.target.closest('[data-step]'), offer = e.target.closest('[data-offer]'), wd = e.target.closest('[data-withdraw]');
+      let r;
+      if (step) {
+        const id = step.dataset.trade;
+        r = await api(`box-trades/${id}`, { method: 'POST', body: { step: step.dataset.step, rating: Number($(`#rt-${id}`)?.value), feedback: $(`#fb-${id}`)?.value } });
+      } else if (offer) r = await api(`boxes/${offer.dataset.offer}/offer`, { method: 'POST', body: { offer: $(`#of-${offer.dataset.offer}`).value } });
+      else if (wd) r = await api(`boxes/${wd.dataset.withdraw}/withdraw`, { method: 'POST' });
+      else return;
+      msg(r.ok ? 'Done.' : say(r));
+      load();
+    });
+    $('[data-list]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('boxes', { method: 'POST', body: { title: $('#bx-title').value, description: $('#bx-desc').value, books: Number($('#bx-count').value) } });
+      msg(r.ok ? 'Your box is listed.' : say(r));
+      if (r.ok) { e.target.reset(); load(); }
+    });
+  });
+</script>

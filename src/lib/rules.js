@@ -19,6 +19,7 @@ export const PRICES = {
   boxOBooksYear: 8.0,
   bookJournalYear: 8.0,
   limitedToStandardUpgrade: 10.0,
+  kioskFee: 0.5, // flat fee on each Kiosk purchase, including PBS Market (club-rules.md)
 };
 
 export const DEADLINES = {

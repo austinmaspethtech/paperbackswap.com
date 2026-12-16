@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Club Wish List" current="/find/">
+  <h1>Club Wish List</h1>
+  <p class="lead">The books members want most that nobody has posted yet. If one is on your shelf at home, post it and make someone’s day.</p>
+  <form class="panel" data-add>
+    <h2>Wish for any book</h2>
+    <p>Even if no member has ever posted it, add it here by ISBN and you’ll be in line the moment someone does.</p>
+    <p><label for="cw-isbn">ISBN (10 or 13 digits)</label><br /><input id="cw-isbn" inputmode="numeric" required style="width:16em" /></p>
+    <p><button class="btn btn-primary" type="submit">Add to my Wish List</button></p>
+    <p data-msg aria-live="polite" role="status"></p>
+  </form>
+  <section class="panel">
+    <h2>Most wanted, not yet posted</h2>
+    <table data-table hidden><thead><tr><th scope="col">Book</th><th scope="col">Members waiting</th><th scope="col">Waiting since</th></tr></thead><tbody></tbody></table>
+    <p data-empty>Every wished-for book has at least one copy posted right now. Nicely done, everyone.</p>
+  </section>
+</Base>
+<script>
+  import { api, say, esc, when, me } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const R = document.documentElement.dataset.root;
+  async function load() {
+    const r = await api('club-wish-list');
+    if (r.offline) { $('[data-empty]').textContent = 'The Club Wish List fills in on the live test site, not this preview.'; return; }
+    if (!r.ok) return;
+    $('[data-table] tbody').innerHTML = r.data.map((b) => `<tr><td><a href="${R}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a><br><span class="muted">${esc(b.author)}</span></td><td>${b.wishers}</td><td>${when(b.since)}</td></tr>`).join('');
+    $('[data-table]').hidden = !r.data.length;
+    $('[data-empty]').hidden = !!r.data.length;
+  }
+  $('[data-add]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!(await me())) { $('[data-msg]').innerHTML = `Please <a href="${R}sign-in/index.html?next=club-wish-list/">sign in</a> first.`; return; }
+    const r = await api(`books/${encodeURIComponent($('#cw-isbn').value.replace(/[\s-]/g, ''))}/wish`, { method: 'POST' });
+    $('[data-msg]').textContent = r.ok ? `Added. You’re #${r.data.place} in line.` : say(r);
+    if (r.ok) { e.target.reset(); load(); }
+  });
+  load();
+</script>

@@ -51,6 +51,9 @@ async function ticketsAndLog() {
       <p><label for="tn-${x.id}">Note (what you did)</label> <input id="tn-${x.id}" data-tnote="${x.id}" minlength="3" style="width:60%"> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="answered">Mark answered</button> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="closed">Close</button></p></div>`).join('')
       : '<p>No open questions.</p>';
   }
+  const mo = await api('admin/market/orders');
+  if (mo.ok) $('[data-market-orders]').innerHTML = mo.data.map((o) => `<li>Order ${o.id}: ${esc(o.title)} × ${o.quantity} for <button type="button" class="linkish" data-open="${o.memberId}">${esc(o.name)}</button>, ${when(o.orderedAt, true)}
+    <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="shipped">Mark shipped</button> <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="canceled">Cancel and refund</button></li>`).join('') || '<li>No orders waiting.</li>';
   const l = await api('admin/actions');
   if (l.ok) $('[data-log]').innerHTML = l.data.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(a.action)} ${esc(a.target || '')}${a.memberId ? ` (member #${a.memberId})` : ''} · “${esc(a.note)}”</li>`).join('') || '<li>Nothing yet.</li>';
 }
@@ -85,6 +88,14 @@ me().then(async (m) => {
       tell(r.ok ? 'Request settled. Credits moved as the club rules say.' : say(r));
       await record(current); await overview(); await ticketsAndLog();
     }
+    const morder = e.target.closest('[data-morder]');
+    if (morder) {
+      const note = prompt(`Reason for marking order ${morder.dataset.morder} ${morder.dataset.to}:`);
+      if (!note) return;
+      const r = await api(`admin/market/orders/${morder.dataset.morder}`, { method: 'POST', body: { to: morder.dataset.to, note } });
+      tell(r.ok ? 'Saved.' : say(r));
+      await overview(); await ticketsAndLog();
+    }
     if (ticket) {
       const note = $(`[data-tnote="${ticket.dataset.ticket}"]`).value;
       const r = await api(`admin/tickets/${ticket.dataset.ticket}`, { method: 'POST', body: { status: ticket.dataset.status, note } });
@@ -104,6 +115,18 @@ me().then(async (m) => {
     const r = await api(`admin/members/${current}/status`, { method: 'POST', body: { status: $('#st-status').value, note: $('#st-note').value } });
     tell(r.ok ? 'Status saved and logged.' : say(r));
     if (r.ok) { $('#st-note').value = ''; await record(current); await ticketsAndLog(); }
+  });
+  $('[data-grant]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api(`admin/members/${current}/grant`, { method: 'POST', body: { service: $('#gr-service').value, note: $('#gr-note').value } });
+    tell(r.ok ? `Given until ${r.data.endsOn} and logged.` : say(r));
+    if (r.ok) { e.target.reset(); await record(current); await ticketsAndLog(); }
+  });
+  $('[data-market-item]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('admin/market/items', { method: 'POST', body: { title: $('#mi-title').value, author: $('#mi-author').value, isbn: $('#mi-isbn').value || undefined, kind: $('#mi-kind').value, priceCents: Number($('#mi-price').value), stock: Number($('#mi-stock').value), blurb: $('#mi-blurb').value, note: $('#mi-note').value } });
+    tell(r.ok ? 'Added to the Market and logged.' : say(r));
+    if (r.ok) { e.target.reset(); await ticketsAndLog(); }
   });
   $('[data-moderate]').addEventListener('submit', async (e) => {
     e.preventDefault();

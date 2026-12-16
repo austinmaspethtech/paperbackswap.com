@@ -8,6 +8,7 @@ import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } 
 import { forums, topics, topic, newTopic, reply, askTeam } from './community.js';
 import * as admin from './admin.js';
 import { searchBooks } from './search.js';
+import * as svc from './services.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
@@ -61,12 +62,7 @@ const ROUTES = [
   ['GET', '/api/me', 'member', async (c) => json({ member: c.me, glance: await glance(c.db, c.me.id) })],
   ['GET', `/api/books/${ISBN}/status`, 'member', async (c) => json(await bookStatus(c.db, c.me.id, isbnOr400(c.m[1])))],
   ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now))],
-  ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => {
-    const workId = await workForIsbn(c.db, isbnOr400(c.m[1]));
-    if (!workId) throw new ClubError('not_found', 404);
-    const r = await addWish(c.db, c.me.id, workId, c.now);
-    return json({ ...r, place: await placeInLine(c.db, c.me.id, workId) });
-  }],
+  ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now))],
   ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking }))],
@@ -78,7 +74,26 @@ const ROUTES = [
   ['POST', '/api/bookshelf', 'member', async (c) => json(await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now }))],
   ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
 
+  // Club Wish List (public), services, Box-O-Books, Book Journal, Market
+  ['GET', '/api/club-wish-list', 'public', async (c) => json(await svc.clubWishList(c.db), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/services', 'member', async (c) => json(await svc.myServices(c.db, c.me.id, c.now))],
+  ['GET', '/api/boxes', 'member', async (c) => json({ listings: await svc.boxListings(c.db, c.me.id), trades: await svc.myBoxTrades(c.db, c.me.id), services: await svc.myServices(c.db, c.me.id, c.now) })],
+  ['POST', '/api/boxes', 'member', async (c) => json(await svc.listBox(c.db, c.me.id, c.body, c.now))],
+  ['POST', `/api/boxes/${ID}/offer`, 'member', async (c) => json(await svc.offerBox(c.db, c.me.id, num(c.m[1]), c.body.offer, c.now))],
+  ['POST', `/api/boxes/${ID}/withdraw`, 'member', async (c) => json(await svc.withdrawListing(c.db, c.me.id, num(c.m[1])))],
+  ['POST', `/api/box-trades/${ID}`, 'member', async (c) => json(await svc.boxTradeStep(c.db, c.me.id, num(c.m[1]), String(c.body.step), c.body, c.now))],
+  ['GET', '/api/journal', 'member', async (c) => json(await svc.journal(c.db, c.me.id, c.now))],
+  ['POST', '/api/journal', 'member', async (c) => json(await svc.addJournalEntry(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
+  ['POST', `/api/journal/${ID}/remove`, 'member', async (c) => json(await svc.removeJournalEntry(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/market', 'public', async (c) => json(await svc.marketItems(c.db))],
+  ['GET', '/api/market/orders', 'member', async (c) => json(await svc.myMarketOrders(c.db, c.me.id))],
+  ['POST', `/api/market/${ID}/buy`, 'member', async (c) => json(await svc.buyMarketItem(c.db, c.me.id, num(c.m[1]), c.body.quantity || 1, c.now))],
+
   // Staff
+  ['POST', `/api/admin/members/${ID}/grant`, 'staff', async (c) => json(await svc.grantService(c.db, c.me.id, num(c.m[1]), c.body.service, c.body.note, c.now))],
+  ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
+  ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
+  ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
   ['GET', '/api/admin/members', 'staff', async (c) => json(await admin.findMembers(c.db, c.url.searchParams.get('q')))],
   ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => json(await admin.memberRecord(c.db, num(c.m[1])))],

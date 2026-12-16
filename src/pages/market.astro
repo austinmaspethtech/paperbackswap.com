@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import { PRICES } from '../lib/rules.js';
+---
+<Base title="PBS Market" current="/library-card/">
+  <h1>PBS Market</h1>
+  <p class="lead">New books, publisher overstock and Member Appreciation Books, paid for with your PBS Money. Every purchase helps keep the club going.</p>
+  <p class="muted">Each order has a {Math.round(PRICES.kioskFee * 100)}¢ Kiosk fee. Books ship to the address on your account.</p>
+  <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+  <section class="panel">
+    <h2>For sale now</h2>
+    <ul class="req-list" data-items><li>Loading…</li></ul>
+  </section>
+  <section class="panel" data-orders-box hidden>
+    <h2>My orders</h2>
+    <ul data-orders></ul>
+  </section>
+</Base>
+<script>
+  import { me, api, say, esc, when } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const KIND = { new: 'New', overstock: 'Overstock', mab: 'Member Appreciation Book' };
+  const money = (c) => `$${(c / 100).toFixed(2)}`;
+  let member = null;
+  function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; }
+  async function load() {
+    const r = await api('market');
+    if (r.offline) { $('[data-items]').innerHTML = '<li>The Market fills in on the live test site, not this preview.</li>'; return; }
+    if (!r.ok) return;
+    $('[data-items]').innerHTML = r.data.items.map((i) => `<li><strong><em>${esc(i.title)}</em></strong> <span class="muted">by ${esc(i.author)}</span> <span class="tag">${KIND[i.kind]}</span><br>
+      ${i.blurb ? `${esc(i.blurb)}<br>` : ''}<strong>${money(i.priceCents)}</strong> · ${i.stock} left
+      ${member ? `<br><label for="qty-${i.id}">How many</label> <input id="qty-${i.id}" type="number" min="1" max="${Math.min(10, i.stock)}" value="1" style="width:4em"> <button type="button" class="btn btn-primary" data-buy="${i.id}">Buy with PBS Money</button>` : ''}</li>`).join('')
+      || '<li>Nothing in the Market right now. New books arrive often, so check back.</li>';
+    if (member) {
+      const o = await api('market/orders');
+      if (o.ok) {
+        $('[data-orders]').innerHTML = o.data.map((x) => `<li>${esc(x.title)} × ${x.quantity}, ${money(x.totalCents)}, ordered ${when(x.orderedAt)}: <strong>${{ placed: 'on its way to our packing table', shipped: `shipped ${when(x.shippedAt)}`, canceled: 'canceled and refunded' }[x.status]}</strong></li>`).join('') || '<li>No orders yet.</li>';
+        $('[data-orders-box]').hidden = false;
+      }
+    }
+  }
+  me().then(async (m) => {
+    member = m;
+    await load();
+    if (!m) { tell('Sign in to buy from the Market.'); return; }
+    $('[data-items]').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-buy]');
+      if (!b) return;
+      b.disabled = true;
+      const r = await api(`market/${b.dataset.buy}/buy`, { method: 'POST', body: { quantity: Number($(`#qty-${b.dataset.buy}`).value) || 1 } });
+      tell(r.ok ? `Thank you! ${money(r.data.totalCents)} came out of your PBS Money. We’ll let you know when it ships.` : say(r));
+      load();
+    });
+  });
+</script>

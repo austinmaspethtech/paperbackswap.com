@@ -59,6 +59,24 @@ try {
     const [t] = await q(`INSERT INTO forum_topics (forum_id, member_id, title) VALUES ($1, $2, 'Sample: welcome to the test forums') RETURNING id`, [f.id, ids['sample-staff@example.test']]);
     await q(`INSERT INTO forum_posts (topic_id, member_id, body) VALUES ($1, $2, $3)`, [t.id, ids['sample-staff@example.test'], 'This is a Sample post on the test site. Say hello, try a reply, and tell us what feels off.']);
   }
+  // Box-O-Books and Book Journal for every sample member, so testers can try them.
+  for (const id of Object.values(ids)) {
+    for (const service of ['box_o_books', 'book_journal']) {
+      if (!(await q(`SELECT 1 FROM subscriptions WHERE member_id = $1 AND service = $2`, [id, service])).length) {
+        await q(`INSERT INTO subscriptions (member_id, service, starts_on, ends_on, source) VALUES ($1, $2, current_date - 1, current_date + 364, 'sample')`, [id, service]);
+      }
+    }
+  }
+  if (!(await q(`SELECT 1 FROM box_listings LIMIT 1`)).length) {
+    await q(`INSERT INTO box_listings (member_id, title, description, book_count) VALUES ($1, 'Sample: cozy mysteries', 'Sample box: ten cozy mystery paperbacks, good condition.', 10)`, [ids['sample-shelf@example.test']]);
+  }
+  if (!(await q(`SELECT 1 FROM market_items LIMIT 1`)).length) {
+    for (const [title, author, kind, price, stock, blurb] of [
+      ['Sample: The Lighthouse Keeper’s Daughter', 'Sample Author', 'new', 1299, 5, 'Sample new hardcover.'],
+      ['Sample: Garden Year', 'Sample Author', 'overstock', 499, 12, 'Sample publisher overstock, brand new.'],
+      ['Sample: A Thank-You Book', 'Sample Author', 'mab', 199, 20, 'Sample Member Appreciation Book.'],
+    ]) await q(`INSERT INTO market_items (title, author, kind, price_cents, stock, blurb) VALUES ($1, $2, $3, $4, $5, $6)`, [title, author, kind, price, stock, blurb]);
+  }
   await c.query('COMMIT');
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
 } catch (e) {
