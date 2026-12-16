@@ -131,6 +131,31 @@ import Base from '../layouts/Base.astro';
       </form>
     </section>
 
+    <section class="panel" aria-labelledby="feel-h">
+      <h2 id="feel-h">Club Stories, thank-you notes and Meet the Staff</h2>
+      <p data-feel-msg role="status" aria-live="polite"></p>
+      <h3>Stories members sent in</h3>
+      <p class="muted">Show the ones that capture the club. Leave out anything with a full name or a place smaller than a state.</p>
+      <ul class="req-list" data-story-queue></ul>
+      <h3>Thank-you notes members reported</h3>
+      <ul class="req-list" data-thanks-queue></ul>
+      <h3>Meet the Staff profiles</h3>
+      <p class="muted">Shown on the Help page. First names or forum nicknames only.</p>
+      <ul class="req-list" data-profile-list></ul>
+      <form data-profile-form style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <input type="hidden" id="pf-id" />
+        <p><label for="pf-name">Name</label><br /><input id="pf-name" required maxlength="60" /></p>
+        <p><label for="pf-role">Role</label><br /><input id="pf-role" required maxlength="60" placeholder="Member Help" /></p>
+        <p><label for="pf-kind">Kind</label><br /><select id="pf-kind"><option value="staff">Staff</option><option value="tour_guide">Tour Guide</option></select></p>
+        <p><label for="pf-since">With the club since</label><br /><input id="pf-since" inputmode="numeric" maxlength="4" style="width:6em" /></p>
+        <p style="flex:1;min-width:240px"><label for="pf-blurb">A few friendly words</label><br /><textarea id="pf-blurb" rows="2" required maxlength="600" style="width:100%"></textarea></p>
+        <p><label for="pf-fav">Favorite book (optional)</label><br /><input id="pf-fav" maxlength="120" /></p>
+        <p><label for="pf-sort">Order</label><br /><input id="pf-sort" inputmode="numeric" value="100" style="width:5em" /></p>
+        <p><input type="checkbox" id="pf-shown" checked /> <label for="pf-shown">Show on Help</label></p>
+        <p><button class="btn btn-primary">Save profile</button> <button type="button" class="btn btn-plain" data-pf-clear>New profile</button></p>
+      </form>
+    </section>
+
     <section class="panel">
       <h2>Welcome Back credit</h2>
       <p class="muted">Members from the old site with a paid membership get 1 Book Credit the first time they sign in. It ends 90 days after launch unless you set a different last day here. The Welcome Back Stamp never ends.</p>
@@ -161,4 +186,5 @@ import Base from '../layouts/Base.astro';
 </Base>
 <script>
   import '../live/staff.js';
+  import '../live/staff-feeling.js';
 </script>

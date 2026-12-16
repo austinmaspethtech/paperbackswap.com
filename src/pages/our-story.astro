@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+// Placeholder copy: Austin and Richard write the real story. Nothing here is invented as fact.
+---
+<Base title="Our Story" current="/our-story/">
+  <div class="card">
+    <p class="muted" style="color:var(--ink)">About the club</p>
+    <h1>Our Story</h1>
+    <p class="lead">PaperBackSwap is a family business, and a club of readers who mail each other books.</p>
+  </div>
+
+  <p class="notice placeholder-note" role="note"><strong>Draft page.</strong> The parts in dashed boxes are waiting for Austin and Richard to write them. Nothing below the boxes has been made up.</p>
+
+  <section class="panel" aria-labelledby="start-h">
+    <h2 id="start-h">How it started</h2>
+    <div class="placeholder">To be written by Richard and Austin: the year PaperBackSwap began, where, and why. What was the first book swapped? Who were the first members?</div>
+  </section>
+
+  <section class="panel" aria-labelledby="family-h">
+    <h2 id="family-h">The family behind the club</h2>
+    <div class="placeholder">To be written by Richard and Austin: who runs PaperBackSwap today, and what the club means to your family. A photo of the family or the office would be lovely here.</div>
+  </section>
+
+  <section class="panel" aria-labelledby="believe-h">
+    <h2 id="believe-h">What we care about</h2>
+    <p class="muted">A suggested start, drawn from what members tell us they love. Please edit.</p>
+    <ul class="check">
+      <li class="done">Books should go to people who want them.</li>
+      <li class="done">Real people answer your questions.</li>
+      <li class="done">A fair swap: mail a book, earn a credit, choose your next one.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="moments-h">
+    <h2 id="moments-h">Moments along the way</h2>
+    <div class="placeholder">To be written by Richard and Austin: a short timeline of milestones (new features, the millionth book, SwapaCD and SwapaDVD, moving to this new site). Only dates you’re sure of.</div>
+  </section>
+
+  <section class="panel" aria-labelledby="you-h">
+    <h2 id="you-h">Your story is part of it</h2>
+    <p>Every book here was somebody’s favorite once. If the club has meant something to you, we’d love to hear about it. <a href={L('/')}>Share it in Club Stories on the Home page</a>, or <a href={L('/help/') + '#staff'}>meet the staff</a>.</p>
+  </section>
+</Base>

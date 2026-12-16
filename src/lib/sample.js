@@ -68,3 +68,15 @@ export const SAMPLE_SPOTLIGHTS = {
   hotTopic: { title: 'What are you reading this week?', note: '23 members talking this week.' },
   reviewOfWeek: { by: 'JuneBug', slug: 'the-help', excerpt: 'I put off reading this for years and I’m sorry I did. The voices are what stay with you. Aibileen especially. I passed it to my sister the day I finished.', helpful: 17 },
 };
+
+// Club Stories and Meet the Staff in the preview. Invented, labeled Sample, never shown on the real site.
+export const SAMPLE_STORIES = [
+  { by: 'JuneBug, Kentucky', body: 'I spent ten years looking for the last book in a series my grandmother loved. It was on my Wish List for 14 months, and one morning there it was. I cried a little at the mailbox.' },
+  { by: 'Porchreader, Oregon', body: 'Our house is half the size it was, and my shelves are finally manageable. I mail a book, I get a book. My kids think the mail carrier is our friend now.' },
+  { by: 'DeweyDecimal, Georgia', body: 'A member in Maine tucked a pressed flower in the book she sent me. I keep it in my reading journal. That’s the club for me.' },
+];
+export const SAMPLE_STAFF = [
+  { name: 'Ruth', role: 'Member Help', kind: 'staff', blurb: 'Answers your Help questions most weekdays. Ask her about mailing in the rain.', favorite: 'Anything by Maeve Binchy', since: 2009 },
+  { name: 'Walt', role: 'Book Catalog', kind: 'staff', blurb: 'Fixes covers, merges editions and keeps the catalog tidy.', favorite: 'Lonesome Dove', since: 2012 },
+  { name: 'BookLady52', role: 'Tour Guide', kind: 'tour_guide', blurb: 'Welcomes new members in the forums and loves a good cozy mystery.', favorite: 'The No. 1 Ladies’ Detective Agency', since: 2014 },
+];

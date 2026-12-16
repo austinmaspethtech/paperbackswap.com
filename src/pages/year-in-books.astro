@@ -1,0 +1,79 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { usMapSvg } from '../lib/feeling.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 'ME'], to: ['NY', 'CA', 'FL', 'WA', 'IL', 'NC', 'AZ', 'MN'] };
+---
+<Base title="Your Year in Books" current="/library-card/">
+  <div class="card" style="text-align:center">
+    <p class="muted" style="color:var(--ink)">PaperBackSwap Library Card <span class="sample" data-sample-only>Sample</span></p>
+    <h1 data-y-title>Your Year in Books</h1>
+    <p class="lead" data-y-lead>Every book that came your way this year, and every one you passed along.</p>
+    <p data-live-only data-y-yearp hidden><label for="y-year">Year</label> <select id="y-year" data-y-year></select></p>
+  </div>
+
+  <div data-sample-only>
+    <div class="yib-big" style="margin-top:24px">
+      <div><strong>{sample.received}</strong>books came to you</div>
+      <div><strong>{sample.mailed}</strong>books you passed along</div>
+      <div><strong>14</strong>months: your longest wish, granted</div>
+      <div><strong>9</strong>thank-you notes</div>
+    </div>
+    <section class="panel"><h2>Where your books came from <span class="sample">Sample</span></h2><Fragment set:html={usMapSvg(sample.from)} /><p>Montana, Kansas, Ohio, Georgia, Texas and Maine.</p></section>
+    <section class="panel"><h2>Where your books went <span class="sample">Sample</span></h2><Fragment set:html={usMapSvg(sample.to)} /><p>New York, California, Florida, Washington, Illinois, North Carolina, Arizona and Minnesota.</p></section>
+    <section class="panel"><h2>Your favorite shelves <span class="sample">Sample</span></h2><p>Mystery (9 books), Historical Fiction (6) and Romance (3).</p></section>
+  </div>
+
+  <p data-live-only data-y-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your Year in Books.</p>
+  <div data-live-only data-y-body hidden>
+    <div class="yib-big" style="margin-top:24px" data-y-big></div>
+    <section class="panel" data-y-from-box><h2>Where your books came from</h2><div data-y-from></div></section>
+    <section class="panel" data-y-to-box><h2>Where your books went</h2><div data-y-to></div></section>
+    <section class="panel" data-y-genres-box><h2>Your favorite shelves</h2><p data-y-genres></p></section>
+    <section class="panel" data-y-books-box><h2>The books that came to you</h2><ol data-y-books></ol></section>
+    <p class="muted">States only. We never show where another member lives. <a href={L('/library-card/')}>Back to your Library Card</a></p>
+  </div>
+</Base>
+<script>
+  import { isLive, me, api, esc, say, plural } from '../lib/api.js';
+  import { usMapSvg, statesSentence, waitPhrase } from '../lib/feeling.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const show = async (year) => {
+      const r = await api(`year-in-books${year ? `?year=${year}` : ''}`);
+      if (!r.ok) { $('[data-y-gate]').textContent = say(r); return; }
+      const y = r.data;
+      $('[data-y-gate]').hidden = true;
+      $('[data-y-body]').hidden = false;
+      $('[data-y-yearp]').hidden = false;
+      const sel = $('[data-y-year]');
+      if (!sel.options.length) sel.innerHTML = y.years.map((x) => `<option value="${x}">${x}</option>`).join('');
+      sel.value = String(y.year);
+      $('[data-y-title]').textContent = `Your ${y.year} in Books`;
+      $('[data-y-lead]').textContent = y.received || y.mailed
+        ? `${plural(y.received, 'book')} came your way, and you passed along ${y.mailed}. Thank you for being part of the club.`
+        : `A quiet year for swapping. There’s always room on the shelf for the next one.`;
+      const big = [[y.received, 'books came to you'], [y.mailed, 'books you passed along']];
+      if (y.longestWish) big.push([waitPhrase(y.longestWish.days), `your longest wish, granted: ${esc(y.longestWish.title)}`]);
+      if (y.thanks) big.push([y.thanks, y.thanks === 1 ? 'thank-you note' : 'thank-you notes']);
+      if (y.reviews) big.push([y.reviews, y.reviews === 1 ? 'review written' : 'reviews written']);
+      if (y.posted) big.push([y.posted, 'books posted to your shelf']);
+      if (y.posts) big.push([y.posts, 'forum posts']);
+      $('[data-y-big]').innerHTML = big.map(([n, t]) => `<div><strong>${esc(n)}</strong>${t}</div>`).join('');
+      const map = (box, list, sel2) => { $(box).hidden = !list.length; $(sel2).innerHTML = list.length ? `${usMapSvg(list)}<p>${esc(statesSentence(list))}.</p>` : ''; };
+      map('[data-y-from-box]', y.statesFrom, '[data-y-from]');
+      map('[data-y-to-box]', y.statesTo, '[data-y-to]');
+      $('[data-y-genres-box]').hidden = !y.genres.length;
+      $('[data-y-genres]').textContent = y.genres.map((g, i) => `${g.genre} (${i === 0 ? plural(g.books, 'book') : g.books})`).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.';
+      $('[data-y-books-box]').hidden = !y.books.length;
+      $('[data-y-books]').innerHTML = y.books.map((b) => `<li><em>${esc(b.title)}</em> <span class="muted">by ${esc(b.author)}</span></li>`).join('');
+    };
+    me().then((m) => {
+      if (!m) return;
+      const want = new URLSearchParams(location.search).get('year');
+      show(want);
+      $('[data-y-year]').addEventListener('change', (e) => show(e.target.value));
+    });
+  }
+</script>

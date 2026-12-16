@@ -259,6 +259,26 @@ try {
   await page.waitForSelector('[data-member-area]:not([hidden])');
   check('history lists the request', (await text('[data-ledger]')).includes('Requested a book'));
 
+  // More feeling: the Wish Granted page for a finished swap, a thank-you note, a Club Story, Year in Books.
+  const [rq] = await db.query(`SELECT id FROM requests WHERE requester_id = $1 AND status IN ('received', 'received_with_problem') ORDER BY id DESC LIMIT 1`, [rosa]);
+  await go(`wish-granted/?request=${rq.id}`);
+  await page.waitForSelector('[data-thanks-form]');
+  check('the Wish Granted page says who sent it and from which state', (await text('[data-g-from]')).includes('SampleSam') && (await text('[data-g-from]')).includes('Georgia'));
+  await page.fill(`#tn-${rq.id}`, 'Sample: thank you for mailing it!');
+  await page.click('[data-thanks-form] button');
+  await page.waitForSelector('text=Your note is on its way');
+  check('leaves a thank-you note for the sender', (await db.query(`SELECT count(*)::int AS n FROM thank_notes WHERE to_id = $1`, [sam]))[0].n === 1);
+  await go('');
+  await page.click('[data-story-box] summary');
+  await page.fill('#st-body', 'Sample: the club found me a book I had looked for since I was a girl.');
+  await page.fill('#st-by', 'SampleRosa, Georgia');
+  await page.click('[data-story-form] button');
+  await page.waitForSelector('text=The team will read it soon');
+  check('sends a Club Story to the team', true);
+  await go('year-in-books/');
+  await page.waitForSelector('[data-y-body]:not([hidden])');
+  check('Your Year in Books counts the year’s swaps', (await text('[data-y-big]')).includes('books came to you'));
+
   // Stamps, Helpful and Thank you, the Honor Roll and spotlights (Rosa's swap is finished now).
   await go('book/to-kill-a-mockingbird/');
   await page.waitForSelector('[data-helpful]');
@@ -295,6 +315,30 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-spotlights]').textContent.includes('Member of the Week'));
   check('home shows this week at the club', (await text('[data-spotlights]')).includes('SampleSam'));
 
+  // Sam reads Rosa's note on his Library Card, and shows her story on Home from the Staff Desk.
+  await signOut();
+  await signIn('sample-sender@example.test');
+  await go('library-card/');
+  await page.waitForSelector('[data-thanks] .thanks-note');
+  check('the sender sees the thank-you note on their Library Card', (await text('[data-thanks]')).includes('Sample: thank you for mailing it!'));
+  await go('staff/');
+  await page.waitForSelector('[data-story="1"][data-status="shown"]');
+  await page.click('[data-story="1"][data-status="shown"]');
+  await page.waitForSelector('text=Shown on Home and logged.');
+  await page.fill('#pf-name', 'Sample Ruth');
+  await page.fill('#pf-role', 'Member Help');
+  await page.fill('#pf-blurb', 'Sample: answers your Help questions most weekdays.');
+  await page.click('[data-profile-form] button.btn-primary');
+  await page.waitForSelector('text=Profile saved and logged.');
+  await go('');
+  await page.waitForFunction(() => document.querySelector('[data-stories]').textContent.includes('SampleRosa, Georgia'));
+  check('Home shows the chosen Club Story', true);
+  await go('help/');
+  await page.waitForFunction(() => document.querySelector('[data-staff]').textContent.includes('Sample Ruth'));
+  check('Help shows Meet the Staff', true);
+  await signOut();
+  await signIn('sample-reader@example.test');
+
   await go('nope/deeper/');
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
@@ -302,7 +346,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'our-story/', 'year-in-books/', `wish-granted/?request=${rq.id}`]) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

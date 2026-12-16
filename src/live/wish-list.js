@@ -52,14 +52,8 @@ me().then(async (m) => {
       const action = o.dataset.action;
       const r = await api(`offers/${o.dataset.offer}`, { method: 'POST', body: { action } });
       if (r.ok && action === 'accept') {
-        const w = rows.get(o.dataset.offer) || { title: 'Your book' };
-        const months = w.addedOn ? Math.max(0, Math.round((Date.now() - new Date(w.addedOn + 'T12:00:00')) / (30.4 * 864e5))) : 0;
-        msg.innerHTML = `<div class="card" style="text-align:center"><p><span class="big-stamp">Wish Granted</span></p>
-          <h2 style="margin-top:16px"><em>${esc(w.title)}</em> is yours.</h2>
-          <p class="lead">${months >= 1 ? `You waited ${months} month${months > 1 ? 's' : ''} for this one. ` : ''}We’ve asked the member who has it to mail it. They have 4 days to say yes, and we’ll tell you when it’s on its way.</p>
-          <p><a class="btn btn-primary" href="${R()}library-card/index.html">See it on your Library Card</a></p></div>`;
-        msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        render();
+        // The full Wish Granted moment: who has it, from where, and where the copy has been.
+        location.href = `${R()}wish-granted/index.html?request=${r.data.requestId}`;
         return;
       }
       msg.textContent = r.ok ? (action === 'not_now' ? 'No problem. You keep your place, and the copy goes to the next member.' : 'Removed from your Wish List. The copy goes to the next member.') : say(r);
