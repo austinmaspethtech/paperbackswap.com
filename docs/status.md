@@ -16,6 +16,9 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Checks: 72 tests (`npm test`), 35 of them run the server against an in-memory Postgres (PGlite); `npm run check` builds 34 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page, color contrast, and no cut-off titles.
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 
+## Tester feedback
+- 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
+
 ## Next
 1. Liese tests the live site with `docs/tester-guide.md` (also shared as a Claude Doc); fix what she finds. Then: member addresses and profile editing, Kiosk payments (Stripe test mode), printable postage (EasyPost test mode), real email (Postmark).
 2. Payments (Stripe), postage (EasyPost) and email (Postmark) wired through the adapters, in test mode.
