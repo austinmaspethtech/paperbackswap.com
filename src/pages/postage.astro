@@ -17,12 +17,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <form data-quote>
         <p><label for="oz">Weight in ounces, packed and ready to mail</label><br /><input id="oz" type="text" inputmode="decimal" style="width:120px" /></p>
         <p class="muted">A kitchen scale is fine. A typical paperback in a padded envelope is 8 to 12 ounces. 16 ounces is a pound.</p>
+        <p data-quote-msg class="error" aria-live="polite"></p>
         <p><button class="btn btn-primary" type="submit">Get postage prices</button></p>
       </form>
       <fieldset data-rates hidden>
         <legend>Choose how to mail it</legend>
         <div data-rate-list></div>
         <p data-totals class="lead"></p>
+        <p data-buy-msg class="error" aria-live="polite"></p>
         <p><button type="button" class="btn btn-primary" data-buy>Buy and print the label</button></p>
       </fieldset>
     </section>
@@ -61,15 +63,16 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-labels]').innerHTML = d.labels.map((l) => `<li>${esc(l.serviceLabel)}, ${l.ounces} oz, ${money(l.postageCents + l.feeCents)}${l.courtesy ? ' (no fee this time)' : ''}${l.freeSwap ? ', earned a Free Swap' : ''}. Tracking ${esc(l.tracking || '')}. Bought ${when(l.createdAt)}.
       <strong>${{ bought: 'Ready to mail', in_transit: 'On its way', delivered: 'Delivered', void: 'Voided, refunded', void_requested: 'Refund requested' }[l.status]}</strong>${l.test ? ' <span class="tag">Test</span>' : ''}<br>
       ${l.status !== 'void' ? (l.standIn ? `<button type="button" class="btn btn-primary" data-print-test='${esc(JSON.stringify({ s: l.serviceLabel, oz: l.ounces, t: l.tracking }))}'>Print the test label</button>` : l.hasPdf ? `<a class="btn btn-primary" href="${document.documentElement.dataset.root}api/postage/labels/${l.id}/pdf" target="_blank" rel="noopener">Print the label (PDF)</a>` : '') : ''}
-      ${l.status === 'bought' ? ` <button type="button" class="btn btn-plain" data-void="${l.id}">Void this label and get a refund</button>` : ''}
+      ${l.status === 'bought' ? ` <button type="button" class="btn btn-plain" data-void="${l.id}" data-fee="${l.feeCents}">Void this label and get a refund</button>` : ''}
       ${l.status === 'bought' && l.standIn ? ` <button type="button" class="linkish" data-scan="${l.id}">Test site: pretend USPS scanned it</button>` : ''}</li>`).join('');
     $('[data-labels-box]').hidden = !d.labels.length;
   }
 
   $('[data-quote]').addEventListener('submit', async (e) => {
     e.preventDefault();
+    $('[data-quote-msg]').textContent = '';
     const r = await api(`postage/requests/${id}/quote`, { method: 'POST', body: { ounces: $('#oz').value } });
-    if (!r.ok) { tell(ksay(r)); return; }
+    if (!r.ok) { $('[data-quote-msg]').textContent = ksay(r); $('#oz').focus(); return; }
     quote = r.data;
     $('[data-rate-list]').innerHTML = quote.rates.map((x, i) => `<p><input type="radio" name="rate" id="rate-${i}" value="${esc(x.rateId)}" ${i === 0 ? 'checked' : ''} /> <label for="rate-${i}">${esc(x.label)}: ${money(x.cents)} postage${x.days ? `, about ${x.days} days` : ''}</label></p>`).join('');
     const fee = quote.courtesy ? 'No Printable Postage fee this time (your courtesy label).' : `Plus the ${quote.feeCents}¢ Printable Postage fee.`;
@@ -84,7 +87,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     e.target.disabled = true;
     const r = await api(`postage/requests/${id}/buy`, { method: 'POST', body: { ounces: quote.ounces, rateId, shipmentId: quote.shipmentId } });
     e.target.disabled = false;
-    if (!r.ok) { tell(ksay(r)); return; }
+    $('[data-buy-msg]').textContent = r.ok ? '' : ksay(r);
+    if (!r.ok) return;
     $('[data-rates]').hidden = true;
     await load();
     tell(`Done. Your label is ready below. Tracking number ${r.data.tracking}.`);
@@ -95,7 +99,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (v) {
       const r = await api(`postage/labels/${v.dataset.void}/void`, { method: 'POST' });
       if (r.ok) await load();
-      tell(r.ok ? 'Voided. The postage and fee are back in your PBS Money.' : ksay(r));
+      tell(r.ok ? (Number(v.dataset.fee) ? 'Voided. The postage and the Printable Postage fee are back in your PBS Money.' : 'Voided. The postage is back in your PBS Money, and your courtesy label is free to use again.') : ksay(r));
       return;
     }
     const s = e.target.closest('[data-scan]');

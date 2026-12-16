@@ -210,6 +210,9 @@ describe('gift certificates', () => {
     expect(r).toMatchObject({ redeemed: true, gave: '5 Book Credits' });
     expect((await h.credits(friend)).credits).toBe(5);
     await expect(kiosk.redeemGift(h.db, friend, code, T0)).rejects.toEqual(err('gift_used'));
+    const given = (await kiosk.kioskInfo(h.db, buyer, opts)).gifts;
+    expect(given).toEqual([expect.objectContaining({ what: '5 Book Credits', toName: 'Friend', last4: code.slice(-4), status: 'redeemed' })]);
+    expect(JSON.stringify(given)).not.toContain(code); // the buyer sees only the last 4
 
     // Once delivered (held, in test mode), the outbox no longer keeps the code.
     await email.deliverOutbox(h.db);

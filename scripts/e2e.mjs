@@ -182,7 +182,7 @@ try {
   await page.fill('#toEmail', 'sample-friend@example.test');
   await page.fill('#fromName', 'Sample Sam');
   await page.click('[data-give] [data-pay=money]');
-  await page.waitForSelector('text=We’ve emailed the gift certificate');
+  await page.waitForSelector('text=The gift certificate is on its way');
   const [gm] = await db.query(`SELECT data FROM email_outbox WHERE template = 'gift_certificate'`);
   await page.fill('#code', (typeof gm.data === 'string' ? JSON.parse(gm.data) : gm.data).code);
   await page.click('[data-redeem] button');

@@ -35,7 +35,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
         <p><label for="toEmail">Their email</label><br /><input id="toEmail" type="email" maxlength="200" autocomplete="off" style="width:100%;max-width:100%" /></p>
         <p><label for="fromName">From (your name, as they’ll see it)</label><br /><input id="fromName" maxlength="60" style="width:100%;max-width:100%" /></p>
         <p><label for="note">A note (optional)</label><br /><textarea id="note" maxlength="500" rows="3" style="width:100%;max-width:100%"></textarea></p>
-        <p class="muted">There’s a {fee}¢ Kiosk fee. The code goes to them by email, and to you on your receipt. Gift certificates don’t expire.</p>
+        <p class="muted">There’s a {fee}¢ Kiosk fee. The code goes to them by email, and to you in your receipt email. Gift certificates don’t expire.</p>
         <p>
           <button class="btn btn-primary" type="submit" data-pay="card">Pay by card</button>
           <button class="btn btn-plain" type="submit" data-pay="money">Pay from PBS Money</button>
@@ -43,14 +43,42 @@ const fee = Math.round(PRICES.kioskFee * 100);
       </form>
     </section>
   </div>
+
+  <section class="panel" data-given-box hidden>
+    <h2>Gifts you’ve given</h2>
+    <ul data-given></ul>
+  </section>
 </Base>
 <script>
-  import { me, api, isLive } from '../lib/api.js';
+  import { me, api, isLive, esc, when } from '../lib/api.js';
   import { ksay } from '../lib/kiosk-say.js';
   const $ = (s) => document.querySelector(s);
   function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; m.scrollIntoView({ block: 'nearest' }); }
   let member = null;
-  me().then((m) => { member = m; });
+  const KIND_DONE = { active: 'Not used yet', redeemed: 'Used', void: 'Refunded' };
+  async function given() {
+    const r = await api('kiosk');
+    if (!r.ok) return [];
+    $('[data-given]').innerHTML = r.data.gifts.map((g) => `<li>${esc(g.what)} to ${esc(g.toName || g.toEmail)}${g.toName ? ` (${esc(g.toEmail)})` : ''}, ${when(g.createdAt)}. Code ending ${esc(g.last4)}. <strong>${KIND_DONE[g.status]}</strong>${g.redeemedAt ? ` on ${when(g.redeemedAt)}` : ''}.</li>`).join('');
+    $('[data-given-box]').hidden = !r.data.gifts.length;
+    return r.data.gifts;
+  }
+  const sentMsg = (g) => g ? `Done. The gift certificate is on its way to ${g.toName || g.toEmail} by email. Its code ends in ${g.last4}; the full code is in your receipt email too.` : 'Done. The gift certificate is on its way by email.';
+  const q = new URLSearchParams(location.search);
+  async function waitFor(id, tries = 0) {
+    const r = await api(`kiosk/payments/${id}`);
+    if (r.ok && r.data.status === 'canceled') { tell('That order was canceled, and nothing was charged.'); return; }
+    if (r.ok && r.data.status === 'paid') { const gs = await given(); tell(sentMsg(gs[0])); return; }
+    if (tries < 10) { tell('Thank you. We’re waiting for the card payment to clear…'); setTimeout(() => waitFor(id, tries + 1), 1500); }
+    else tell('Your payment hasn’t cleared yet. The gift goes out as soon as it does; there’s no need to pay again.');
+  }
+  me().then((m) => {
+    member = m;
+    if (!m) return;
+    given();
+    if (/^\d+$/.test(q.get('paid') || '')) waitFor(q.get('paid'));
+    if (/^\d+$/.test(q.get('canceled') || '')) { api(`kiosk/payments/${q.get('canceled')}/cancel`, { method: 'POST' }); tell('No problem. Nothing was charged.'); }
+  });
   $('#kind').addEventListener('change', () => { $('[data-money-box]').hidden = $('#kind').value !== 'money'; });
   const needMember = () => { if (member) return false; tell(isLive() ? 'Please sign in first. New to the club? Join, then come back with your code.' : 'Gift certificates work on the live test site, not this preview.'); return true; };
 
@@ -72,6 +100,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     if (!r.ok) { tell(ksay(r)); return; }
     if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + 'test-checkout/index.html?' + r.data.redirect.split('?')[1] : r.data.redirect; return; }
     e.target.reset();
-    tell('Done. We’ve emailed the gift certificate, and the code is in your receipt email too.');
+    const gs = await given();
+    tell(sentMsg(gs[0]));
   });
 </script>

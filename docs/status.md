@@ -36,6 +36,8 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Checks: 163 tests (`npm test`, 34 of them for payments, postage and email), most run the server against an in-memory Postgres (PGlite); `npm run check` builds 55 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page, color contrast, and no cut-off titles.
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 
+- QA round 5 fixes for payments, postage and email (Dec 16, Thread C): a canceled checkout says so; gift purchases return to the Gift Certificates page with who it went to, the last 4 of the code and a "Gifts you've given" list; a Limited member picking Standard is offered the $10 move first; the PBS Money button says how much is short; Free Swaps hidden for Standard; postage errors show by the field, and the void message fits courtesy labels; email delivery runs after every action and the cron keeps going when a daily job fails, so Sample mail shows as held instead of pending.
+
 ## Tester feedback
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 
