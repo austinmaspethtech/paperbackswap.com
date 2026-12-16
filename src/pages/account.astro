@@ -40,6 +40,22 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><button class="btn btn-primary" type="submit">Save my address</button></p>
     </form>
 
+    <form class="panel" data-conditions>
+      <h2>Your home and Requestor Conditions</h2>
+      <p class="muted">Members can see whether books come from a smoke-free or pet-free home. If you’d rather only receive books from such homes, say so here: senders see it when you request, and can say they can’t mail it.</p>
+      <fieldset><legend>Your home</legend>
+        <p><label for="c-smoke">Smoking</label><br /><select id="c-smoke" name="homeSmokeFree"><option value="">I’d rather not say</option><option value="true">Smoke-free home</option><option value="false">Someone smokes at home</option></select></p>
+        <p><label for="c-pets">Pets</label><br /><select id="c-pets" name="homePetFree"><option value="">I’d rather not say</option><option value="true">Pet-free home</option><option value="false">Pets at home</option></select></p>
+      </fieldset>
+      <fieldset><legend>Books sent to you</legend>
+        <p><input type="checkbox" id="c-wsmoke" name="wantSmokeFree" /> <label for="c-wsmoke">Please send only from smoke-free homes</label></p>
+        <p><input type="checkbox" id="c-wpets" name="wantPetFree" /> <label for="c-wpets">Please send only from pet-free homes (allergies)</label></p>
+        <p><label for="c-note">Anything else senders should know (optional)</label><br /><input id="c-note" name="note" maxlength="300" style="width:100%" /></p>
+      </fieldset>
+      <p><label for="c-sig">Forum signature (optional, shown under your forum posts)</label><br /><input id="c-sig" name="signature" maxlength="200" style="width:100%" /></p>
+      <p><button class="btn btn-primary" type="submit">Save</button></p>
+    </form>
+
     <form class="panel" data-prefs>
       <h2>Email and privacy</h2>
       <p><input type="checkbox" id="p-offerEmail" name="offerEmail" /> <label for="p-offerEmail">Email me when a book on my Wish List is offered to me (you have 48 hours to answer)</label></p>
@@ -90,6 +106,16 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     form('[data-profile]', 'account/profile', (f) => ({ firstName: f.firstName.value, lastName: f.lastName.value, nickname: f.nickname.value }), () => 'Saved. Thank you.');
     form('[data-address]', 'account/address', (f) => ({ line1: f.line1.value, line2: f.line2.value, city: f.city.value, state: f.state.value, zip: f.zip.value }),
       (d) => d.military ? 'Saved. We’ve marked it as a military address, so senders know to use the customs form.' : 'Saved. Books will come to this address.');
+    const tri = (v) => (v === '' ? null : v === 'true');
+    const c = await api('account/conditions');
+    if (c.ok) {
+      const d = c.data;
+      $('#c-smoke').value = d.homeSmokeFree == null ? '' : String(d.homeSmokeFree);
+      $('#c-pets').value = d.homePetFree == null ? '' : String(d.homePetFree);
+      $('#c-wsmoke').checked = d.wantSmokeFree; $('#c-wpets').checked = d.wantPetFree;
+      $('#c-note').value = d.note || ''; $('#c-sig').value = d.signature || '';
+    }
+    form('[data-conditions]', 'account/conditions', (f) => ({ homeSmokeFree: tri(f.homeSmokeFree.value), homePetFree: tri(f.homePetFree.value), wantSmokeFree: f.wantSmokeFree.checked, wantPetFree: f.wantPetFree.checked, note: f.note.value, signature: f.signature.value }), () => 'Saved. Senders will see your conditions when you request.');
     form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked }), () => 'Your choices are saved.');
     $('[data-vacation]').addEventListener('click', async () => {
       const on = !a.vacation;

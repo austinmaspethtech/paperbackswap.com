@@ -46,6 +46,9 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Turning off Wish List offer emails is the member's choice; the offer still shows on the Wish List and the strip. [Builder]
 - Sample tester accounts (@example.test) aren't limited to 5 sign-in codes an hour. [Builder, from QA]
 - A book that arrives with a problem still pays the sender (old-site default) and files a problem report; staff can give the requester a credit back. To confirm with Liese (questions.md #31). [Builder]
+- Personal messages go by nickname or from a shared swap; members never see each other's email. 20 messages an hour. A reported message becomes a question on the Staff Desk. [Builder]
+- Requestor Conditions are advisory: senders see the requester's wishes and may say they can't mail it; nothing blocks a request. [Builder, matches the old site as far as we know; questions.md #35]
+- Members can edit and remove their own forum posts at any time; a removed post is hidden, not deleted, so staff keep the record. [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

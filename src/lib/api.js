@@ -101,6 +101,9 @@ export const SAY = {
   bad_rating: 'Please choose 1 to 5 stars.',
   bad_request: 'Something in that form wasn’t quite right. Please check it and try again.',
   not_a_member: 'Your account isn’t active right now. Please ask the team on the Help page.',
+  no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Library Card.',
+  too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
+  no_address: 'That member hasn’t added a mailing address yet.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 

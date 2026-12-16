@@ -139,3 +139,17 @@ h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
   .book-top > .book-cover { order: 2; max-width: 140px; }
   main, .panel { overflow-wrap: anywhere; }
 }
+
+/* The printable Wrapper: big, plain addresses; only the sheet prints. */
+.wrapper-sheet { border: 2px dashed var(--border); border-radius: var(--radius); padding: var(--s4); background: #fff; color: #000; max-width: 720px; }
+.wrapper-from { font-size: 1rem; margin-bottom: var(--s4); }
+.wrapper-to { font-size: 1.6rem; line-height: 1.35; margin: var(--s4) 0 var(--s4) 30%; }
+.wrapper-class { font-size: 1.2rem; }
+@media print {
+  .wrapper-page header, .wrapper-page footer, .wrapper-page .test-band, .wrapper-page .skip, .wrapper-page .no-print { display: none !important; }
+  .wrapper-sheet { border: 0; max-width: none; padding: 0; }
+}
+
+/* Readable for older members: form fields at 16px or more (phones don't zoom in), small text at 15px or more. */
+input, select, textarea { font-size: max(16px, var(--fs-body)) !important; }
+#code { font-size: 1.5rem !important; }

@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { books, genres } from '../data/catalog.js';
-const formats = [...new Set(books.map((b) => b.format))].sort();
+const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
 ---
 <Base title="Find Books" current="/find/">
   <h1>Find Books</h1>
@@ -13,7 +13,7 @@ const formats = [...new Set(books.map((b) => b.format))].sort();
       <summary>Narrow it down</summary>
       <p style="display:flex;gap:16px;flex-wrap:wrap;margin-top:16px">
         <span><label for="genre">Genre</label><br /><select id="genre" name="genre"><option value="">Any genre</option>{genres.map((g) => <option>{g}</option>)}</select></span>
-        <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option>{f}</option>)}</select></span>
+        <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option value={f}>{f === 'Audio CD' ? 'Audiobook on CD' : f}</option>)}</select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
@@ -54,7 +54,8 @@ const formats = [...new Set(books.map((b) => b.format))].sort();
     const mine = ++seq;
     let list;
     if (serverWorks && q) {
-      const r = await api(`search?q=${encodeURIComponent(q)}${available ? '&available=1' : ''}`);
+      const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === format);
+      const r = await api(`search?q=${encodeURIComponent(q)}${available ? '&available=1' : ''}${fcode ? `&format=${fcode}` : ''}`);
       if (mine !== seq) return; // a newer search has started
       if (r.offline || !r.ok) serverWorks = false;
       else list = r.data.filter((b) => (!format || FORMAT[b.format] === format) && (!genre || b.genre === genre));

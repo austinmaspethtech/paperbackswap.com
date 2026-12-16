@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Print the Wrapper" current="/library-card/" bodyClass="wrapper-page">
+  <div class="no-print">
+    <h1>Print the Wrapper</h1>
+    <p class="lead">An address sheet for the book you’re mailing. Print it, fold it around the book (or tape it to the package), and you’re ready for the post office.</p>
+    <p data-msg class="notice"></p>
+    <p><button type="button" class="btn btn-primary" data-print hidden>Print</button> <a href={L('/library-card/')}>Back to my Library Card</a></p>
+  </div>
+  <div class="wrapper-sheet" data-sheet hidden>
+    <div class="wrapper-from"><strong>From</strong><br /><span data-from></span></div>
+    <div class="wrapper-to"><strong>To</strong><br /><span data-to></span></div>
+    <p class="wrapper-class"><strong>MEDIA MAIL</strong> <span data-military></span></p>
+    <hr />
+    <p class="wrapper-book">PaperBackSwap request <span data-id></span>: <em data-title></em> <span data-author></span>. Mail by <span data-by></span>.</p>
+    <p class="wrapper-note">Thank you for swapping. Once it’s in the mail, click Mailed on your Library Card so the reader knows it’s coming.</p>
+  </div>
+</Base>
+<script>
+  import { me, api, say, esc } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const addr = (a) => [a.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.zip}`].filter(Boolean).map(esc).join('<br>');
+  const id = new URLSearchParams(location.search).get('request');
+  me().then(async (m) => {
+    if (!m) { $('[data-msg]').innerHTML = `Please <a href="${document.documentElement.dataset.root}sign-in/index.html">sign in</a> to print a Wrapper.`; return; }
+    if (!id) { $('[data-msg]').textContent = 'Open the Wrapper from a book you’re mailing on your Library Card.'; return; }
+    const r = await api(`requests/${id}/wrapper`);
+    if (!r.ok) {
+      $('[data-msg]').textContent = r.data.error === 'no_address' ? 'The reader hasn’t added a mailing address yet. Please ask the team on the Help page.' : r.data.error === 'bad_status' ? 'The Wrapper is ready once you’ve said “I can mail it.”' : say(r);
+      return;
+    }
+    const w = r.data;
+    $('[data-from]').innerHTML = w.from ? addr(w.from) : 'Add your return address on My Account.';
+    $('[data-to]').innerHTML = addr(w.to);
+    $('[data-military]').textContent = w.to.military ? 'Military address: a customs form may be needed for some packages.' : '';
+    $('[data-id]').textContent = `#${w.requestId}`;
+    $('[data-title]').textContent = w.title;
+    $('[data-author]').textContent = w.author ? `by ${w.author}` : '';
+    $('[data-by]').textContent = w.mailBy ? new Date(w.mailBy + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'soon';
+    $('[data-msg]').textContent = 'Here’s your Wrapper. Only the sheet below prints.';
+    $('[data-sheet]').hidden = false;
+    $('[data-print]').hidden = false;
+    $('[data-print]').addEventListener('click', () => window.print());
+  });
+</script>

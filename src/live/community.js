@@ -18,7 +18,11 @@ async function show() {
     else {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
-        <ol class="posts">${t.posts.map((x) => `<li class="panel"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)} · post #${x.id}</p><p style="white-space:pre-line">${esc(x.body)}</p></li>`).join('')}</ol>
+        <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
+          <p style="white-space:pre-line" data-post-body>${esc(x.body)}</p>${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
+          ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
+            ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
+            : ''}</p>` : ''}</li>`).join('')}</ol>
         ${t.locked ? '<p>This topic is closed to new replies.</p>' : member ? `<form data-reply-live><p><label for="rbody">Your reply</label><br><textarea id="rbody" rows="4" style="width:100%" maxlength="5000" required></textarea></p><p><button class="btn btn-primary">Post reply</button></p></form>` : signInLine()}`;
     }
   } else if (p.get('forum')) {
@@ -38,7 +42,14 @@ async function show() {
   } else {
     const r = await api('forums');
     if (r.offline || !r.ok) return false;
-    html = `<table><thead><tr><th scope="col">Forum</th><th scope="col">Topics</th><th scope="col">Last post</th></tr></thead>
+    const q = p.get('search');
+    let found = '';
+    if (q) {
+      const sr = await api(`forum-search?q=${encodeURIComponent(q)}`);
+      found = `<h2>Topics mentioning “${esc(q)}”</h2><ul class="req-list">${(sr.ok ? sr.data : []).map((x) => `<li><a href="${here({ topic: x.topicId })}">${esc(x.title)}</a> <span class="muted">in ${esc(x.forum)} · ${esc(x.by)} · ${when(x.at, true)}</span><br>${esc(x.snippet)}${x.snippet.length >= 200 ? '…' : ''}</li>`).join('') || '<li>Nothing found. Try fewer words.</li>'}</ul>`;
+    }
+    html = `<form data-forum-search role="search" style="display:flex;gap:8px;flex-wrap:wrap"><label for="fq" class="skip">Search the forums</label><input id="fq" type="search" value="${esc(q || '')}" placeholder="Search the forums" style="flex:1;min-width:200px"><button class="btn btn-primary">Search</button></form>${found}
+      <table><thead><tr><th scope="col">Forum</th><th scope="col">Topics</th><th scope="col">Last post</th></tr></thead>
       <tbody>${r.data.map((f) => `<tr><td><a href="${here({ forum: f.slug })}"><strong>${esc(f.name)}</strong></a><br><span class="muted">${esc(f.blurb)}</span></td><td>${f.topics}</td><td>${f.lastPost ? when(f.lastPost, true) : '–'}</td></tr>`).join('')}</tbody></table>`;
   }
   box().querySelector('[data-forum-body]').innerHTML = html + '<p data-forum-msg aria-live="polite" role="status"></p>';
@@ -53,10 +64,41 @@ function signInLine() {
 
 show().then((ok) => {
   if (!ok) return;
+  box().addEventListener('click', async (e) => {
+    const msg = $('[data-forum-msg]');
+    const quote = e.target.closest('[data-quote]');
+    const edit = e.target.closest('[data-edit]');
+    const rm = e.target.closest('[data-remove-post]');
+    const save = e.target.closest('[data-save-edit]');
+    if (quote) {
+      const li = quote.closest('[data-post]');
+      const who = li.querySelector('strong').textContent;
+      const text = li.querySelector('[data-post-body]').textContent.split('\n').slice(0, 6).map((l) => `> ${l}`).join('\n');
+      const area = $('#rbody');
+      if (area) { area.value = `${who} wrote:\n${text}\n\n${area.value}`; area.focus(); }
+    }
+    if (edit) {
+      const li = edit.closest('[data-post]');
+      const body = li.querySelector('[data-post-body]');
+      body.outerHTML = `<p><label for="e-${edit.dataset.edit}">Edit your post</label><br><textarea id="e-${edit.dataset.edit}" rows="4" maxlength="5000" style="width:100%">${esc(body.textContent)}</textarea><br><button type="button" class="btn btn-primary" data-save-edit="${edit.dataset.edit}">Save</button></p>`;
+      edit.hidden = true;
+    }
+    if (save) {
+      const r = await api(`posts/${save.dataset.saveEdit}/edit`, { method: 'POST', body: { body: $(`#e-${save.dataset.saveEdit}`).value } });
+      if (r.ok) { await show(); return; }
+      msg.textContent = say(r);
+    }
+    if (rm && confirm('Remove your post? It can’t be put back.')) {
+      const r = await api(`posts/${rm.dataset.removePost}/remove`, { method: 'POST' });
+      if (r.ok) { await show(); return; }
+      msg.textContent = say(r);
+    }
+  });
   box().addEventListener('submit', async (e) => {
     e.preventDefault();
     const p = new URLSearchParams(location.search);
     const msg = $('[data-forum-msg]');
+    if (e.target.matches('[data-forum-search]')) { location.search = here({ search: $('#fq').value.trim() }); return; }
     let r;
     if (e.target.matches('[data-new-topic]')) {
       r = await api(`forums/${p.get('forum')}`, { method: 'POST', body: { title: $('#ttitle').value, body: $('#tbody').value } });

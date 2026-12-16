@@ -47,23 +47,29 @@ function note(toSend, toMe) {
   return 'Nothing to mail today. Happy reading.';
 }
 
+const R = () => document.documentElement.dataset.root;
+const msgLink = (x, who) => `<a href="${R()}messages/index.html?request=${x.id}&book=${encodeURIComponent(x.title)}&who=${encodeURIComponent(who)}">Send ${esc(who)} a message</a>`;
+const wants = (x) => (x.wants && (x.wants.wants.length || x.wants.note))
+  ? `<br><span class="tag">Requestor Conditions</span> ${esc(x.to)} asks for books from ${esc(x.wants.wants.join(' and ') || 'any home')}${x.wants.note ? `: “${esc(x.wants.note)}”` : ''}. If your home doesn’t fit, it’s fine to say you can’t mail it.` : '';
+
 function senderItem(x) {
   if (x.status === 'requested') {
-    return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.<br>
+    return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.${wants(x)}<br>
       ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')}</li>`;
   }
   if (x.status === 'accepted') {
     return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
-      ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}</li>`;
+      ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
+      <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
-  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.</li>`;
+  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)}</li>`;
 }
 
 function requesterItem(x) {
   if (x.status === 'mailed') {
     return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Did it arrive? One click lets ${esc(x.from)} know, and they earn their Book Credit.<br>
-      ${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
+      ${msgLink(x, x.from)}<br>${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
       <div class="problem-form" data-problem-form="${x.id}" hidden>
         <fieldset><legend>What went wrong?</legend>
           ${PROBLEMS.map(([k, label], i) => `<label><input type="radio" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> ${label}</label><br>`).join('')}
@@ -73,7 +79,7 @@ function requesterItem(x) {
         <p>${btn(x.id, 'received_with_problem', 'Send to the team', x.title)}</p>
       </div></li>`;
   }
-  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}<br>
+  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
     ${btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
 }
 

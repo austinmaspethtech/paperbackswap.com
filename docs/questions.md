@@ -57,3 +57,5 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 32. **New-member bonus (Liese):** post 10 books for 2 Book Credits. Did the old site also give 2 Free Swaps?
 33. **Giving causes (Austin):** which causes should be listed (schools, military, In Memory, Friends of PBS), and where do the credits go in practice?
 34. **Daily Digest and offer emails (Liese):** were they on by default for new members on the old site?
+35. **Requestor Conditions (Liese):** on the old site, could a sender decline a request without penalty when they couldn't meet the requester's conditions (smoke-free, pet-free)? Were there other conditions?
+36. **Forums (Liese):** the old site had about 40 forums. We have 14. Which others matter most to members?

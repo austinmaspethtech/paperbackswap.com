@@ -279,7 +279,8 @@ export async function glance(db, memberId) {
   const o = one(await db.query(
     `SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'accepted')::int AS granted
      FROM wish_offers WHERE member_id = $1`, [memberId]));
-  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted };
+  const unread = one(await db.query(`SELECT count(*)::int AS n FROM messages WHERE to_id = $1 AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden`, [memberId])).n;
+  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted, unread };
 }
 
 /** The work an ISBN belongs to, or null. */
@@ -302,7 +303,7 @@ export async function bookStatus(db, memberId, isbn) {
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
        AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id IS DISTINCT FROM $2)`, [workId, memberId])).n;
   const holders = await db.query(
-    `SELECT coalesce(m.nickname, m.first_name || ' ' || left(m.last_name, 1) || '.') AS name, m.joined_on, pc.condition_note, e.format
+    `SELECT coalesce(m.nickname, m.first_name || ' ' || left(m.last_name, 1) || '.') AS name, m.joined_on, pc.condition_note, e.format, m.home_smoke_free, m.home_pet_free
      FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN members m ON m.id = pc.member_id
      WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id IS DISTINCT FROM $2 AND ${SENDER_OK}
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
@@ -312,7 +313,8 @@ export async function bookStatus(db, memberId, isbn) {
   return {
     known: true, workId, copiesFree: others, waiting, onWishList: !!mine, place: mine ? await placeInLine(db, memberId, workId) : null,
     openRequest: req ? { id: num(req.id), status: req.status } : null,
-    holders: holders.map((h) => ({ name: h.name, since: h.joined_on ? new Date(h.joined_on).getUTCFullYear() : null, note: h.condition_note, format: h.format })),
+    holders: holders.map((h) => ({ name: h.name, since: h.joined_on ? new Date(h.joined_on).getUTCFullYear() : null, note: h.condition_note, format: h.format,
+      home: [h.home_smoke_free === true && 'smoke-free home', h.home_smoke_free === false && 'smoker in the home', h.home_pet_free === true && 'pet-free home', h.home_pet_free === false && 'pets in the home'].filter(Boolean) })),
   };
 }
 

@@ -13,7 +13,7 @@ beforeAll(async () => {
   for (const [t, a] of [
     ['To Kill a Mockingbird', 'Harper Lee'], ['Go Set a Watchman', 'Harper Lee'], ['Pride and Prejudice', 'Jane Austen'],
     ['The Hobbit', 'J.R.R. Tolkien'], ['Where the Crawdads Sing', 'Delia Owens'], ['Salt, Fat, Acid, Heat', 'Samin Nosrat'],
-    ['The Body Keeps the Score', 'Bessel van der Kolk'], ['Mad Mabel', 'Sally Hepworth'],
+    ['The Body Keeps the Score', 'Bessel van der Kolk'], ['Mad Mabel', 'Sally Hepworth'], ['The Backyard Homestead', 'Sample Author'], ['Homesteading', 'Sample Author'],
   ]) {
     const { isbn } = await h.work(t, 'paperback', a);
     if (t === 'The Hobbit') await h.post(sender, isbn);
@@ -39,6 +39,7 @@ describe('Find Books search', () => {
     expect(await titles('austen')).toEqual(['Pride and Prejudice']);
     expect(await titles('tolkein')).toContain('The Hobbit');
     expect(await titles('pride and prejudise')).toContain('Pride and Prejudice');
+    expect(await titles('hobit')).toEqual(['The Hobbit']); // QA round 1: not the Homestead books too
   });
 
   it('goes straight to a book by ISBN, filters to available copies, and ignores junk', async () => {

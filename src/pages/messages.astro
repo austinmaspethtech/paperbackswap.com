@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="My Messages" current="/library-card/">
+  <h1>My Messages</h1>
+  <p class="lead">Notes between members: a thank-you, a question about a book, a hello from the forums.</p>
+  <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to read your messages.</p>
+  <div data-member-area hidden>
+    <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+    <form class="panel" data-compose>
+      <h2 data-compose-title>Write a message</h2>
+      <p data-to-row><label for="m-to">To (member’s nickname)</label><br /><input id="m-to" maxlength="30" autocomplete="off" /></p>
+      <p data-about hidden class="muted"></p>
+      <p><label for="m-subject">Subject</label><br /><input id="m-subject" maxlength="150" required style="width:100%" /></p>
+      <p><label for="m-body">Message</label><br /><textarea id="m-body" rows="5" maxlength="5000" required style="width:100%"></textarea></p>
+      <p class="muted">Please be kind. Never share passwords or payment details in a message. If a message worries you, use Report.</p>
+      <p><button class="btn btn-primary" type="submit">Send</button> <button class="btn btn-plain" type="button" data-clear>Clear</button></p>
+    </form>
+    <section class="panel"><h2>Inbox</h2><ul class="req-list" data-inbox></ul></section>
+    <section class="panel"><h2>Sent</h2><ul class="req-list" data-sent></ul></section>
+  </div>
+</Base>
+<script>
+  import { me, api, say, esc, when } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  let context = {}; // { requestId } or { replyTo }
+  const tell = (t) => { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  function about(text, ctx) {
+    context = ctx;
+    $('[data-to-row]').hidden = !!(ctx.requestId || ctx.replyTo);
+    $('[data-about]').hidden = !text;
+    $('[data-about]').textContent = text || '';
+  }
+  const item = (x, box) => `<li${box === 'inbox' && !x.read ? ' style="font-weight:bold"' : ''}>
+    <details data-open-msg="${box === 'inbox' && !x.read ? x.id : ''}"><summary>${esc(x.subject)} <span class="muted">${box === 'inbox' ? `from ${esc(x.from)}` : `to ${esc(x.to)}`} · ${when(x.at, true)}${x.book ? ` · about <em>${esc(x.book)}</em>` : ''}</span></summary>
+      <p style="white-space:pre-line;font-weight:normal">${esc(x.body)}</p>
+      <p>${box === 'inbox' ? `<button type="button" class="btn btn-primary" data-reply="${x.id}" data-subject="${esc(x.subject)}" data-who="${esc(x.from)}">Reply</button> <button type="button" class="btn btn-plain" data-report="${x.id}">Report to the team</button> ` : ''}<button type="button" class="btn btn-plain" data-remove="${x.id}" aria-label="Delete message: ${esc(x.subject)}">Delete</button></p></details></li>`;
+  async function load() {
+    const r = await api('messages');
+    if (!r.ok) return false;
+    $('[data-inbox]').innerHTML = r.data.inbox.map((x) => item(x, 'inbox')).join('') || '<li>No messages yet.</li>';
+    $('[data-sent]').innerHTML = r.data.sent.map((x) => item(x, 'sent')).join('') || '<li>Nothing sent yet.</li>';
+    return true;
+  }
+  me().then(async (m) => {
+    if (!m || !(await load())) return;
+    $('[data-gate]').hidden = true;
+    $('[data-member-area]').hidden = false;
+    if (params.get('request')) about(`About your swap of ${params.get('book') || 'a book'}, to ${params.get('who') || 'the other member'}.`, { requestId: params.get('request') });
+    if (params.get('to')) $('#m-to').value = params.get('to');
+    $('[data-compose]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('messages', { method: 'POST', body: { ...context, to: context.requestId || context.replyTo ? undefined : $('#m-to').value, subject: $('#m-subject').value, body: $('#m-body').value } });
+      tell(r.ok ? 'Sent. Thank you.' : say(r));
+      if (r.ok) { e.target.reset(); about('', {}); load(); }
+    });
+    $('[data-clear]').addEventListener('click', () => { $('[data-compose]').reset(); about('', {}); });
+    document.addEventListener('toggle', async (e) => {
+      const d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.open || !d.dataset.openMsg) return;
+      const id = d.dataset.openMsg; d.dataset.openMsg = '';
+      await api(`messages/${id}/read`, { method: 'POST' });
+      d.closest('li').style.fontWeight = '';
+    }, true);
+    $('[data-member-area]').addEventListener('click', async (e) => {
+      const rep = e.target.closest('[data-reply]');
+      const rm = e.target.closest('[data-remove]');
+      const rpt = e.target.closest('[data-report]');
+      if (rep) {
+        about(`Replying to ${rep.dataset.who}.`, { replyTo: rep.dataset.reply });
+        $('#m-subject').value = rep.dataset.subject.startsWith('Re: ') ? rep.dataset.subject : `Re: ${rep.dataset.subject}`;
+        $('#m-body').focus();
+        $('[data-compose]').scrollIntoView({ behavior: 'smooth' });
+      }
+      if (rm) { const r = await api(`messages/${rm.dataset.remove}/remove`, { method: 'POST' }); tell(r.ok ? 'Deleted.' : say(r)); load(); }
+      if (rpt && confirm('Send this message to the PaperBackSwap team? They’ll look into it and write back on your Help page.')) {
+        const r = await api(`messages/${rpt.dataset.report}/report`, { method: 'POST' });
+        tell(r.ok ? 'Thank you. The team has it.' : say(r));
+      }
+    });
+  });
+</script>

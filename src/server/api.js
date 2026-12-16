@@ -10,6 +10,7 @@ import * as admin from './admin.js';
 import { searchBooks } from './search.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
+import * as msg from './messages.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
@@ -50,12 +51,15 @@ const ROUTES = [
   ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
 
-  ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit') }), 200, { 'cache-control': 'public, max-age=60' })],
+  ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit'), format: ['paperback', 'hardcover', 'audio_cd', 'other'].includes(c.url.searchParams.get('format')) ? c.url.searchParams.get('format') : null }), 200, { 'cache-control': 'public, max-age=60' })],
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
   ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
-  ['GET', `/api/topics/${ID}`, 'public', async (c) => json(await topic(c.db, num(c.m[1])))],
+  ['GET', `/api/topics/${ID}`, 'public', async (c) => json(await topic(c.db, num(c.m[1]), c.me?.id ?? null))],
+  ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
+  ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
+  ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
   ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now))],
   ['POST', `/api/topics/${ID}`, 'member', async (c) => json(await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['GET', '/api/help/mine', 'member', async (c) => json(await myQuestions(c.db, c.me.id))],
@@ -125,6 +129,14 @@ const ROUTES = [
   ['GET', `/api/works/${ID}/my-review`, 'member', async (c) => json({ review: await acct.myReview(c.db, c.me.id, num(c.m[1])) })],
   ['POST', `/api/works/${ID}/review`, 'member', async (c) => json(await acct.writeReview(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/works/${ID}/review/remove`, 'member', async (c) => json(await acct.removeReview(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/messages', 'member', async (c) => json(await msg.mailbox(c.db, c.me.id))],
+  ['POST', '/api/messages', 'member', async (c) => json(await msg.sendMessage(c.db, c.me.id, c.body, c.now))],
+  ['POST', `/api/messages/${ID}/read`, 'member', async (c) => json(await msg.markRead(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['POST', `/api/messages/${ID}/remove`, 'member', async (c) => json(await msg.deleteMessage(c.db, c.me.id, num(c.m[1])))],
+  ['POST', `/api/messages/${ID}/report`, 'member', async (c) => json(await msg.reportMessage(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['GET', '/api/account/conditions', 'member', async (c) => json(await msg.conditions(c.db, c.me.id))],
+  ['POST', '/api/account/conditions', 'member', async (c) => json(await msg.setConditions(c.db, c.me.id, c.body))],
+  ['GET', `/api/requests/${ID}/wrapper`, 'member', async (c) => json(await msg.wrapper(c.db, c.me.id, num(c.m[1])))],
   ['GET', '/api/top-100', 'public', async (c) => json(await acct.top100(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/honor-roll', 'public', async (c) => json(await acct.honorRoll(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],

@@ -17,7 +17,7 @@ const likeEsc = (s) => s.replace(/[%_\\]/g, '\\$&');
  * A book matches when every typed word appears in its title or author (partial words count),
  * or the whole query matches with the spaces taken out, or it is a close spelling.
  */
-export async function searchBooks(db, q, { available = false, limit = 24 } = {}) {
+export async function searchBooks(db, q, { available = false, limit = 24, format = null } = {}) {
   const lim = Math.min(Math.max(Number(limit) || 24, 1), 50);
   const isbn = toIsbn13(String(q || '').replace(/[\s-]/g, ''));
   const avail = available ? 'AND copies > 0' : '';
@@ -45,12 +45,18 @@ export async function searchBooks(db, q, { available = false, limit = 24 } = {})
       `SELECT * FROM (
          ${base},
            (CASE WHEN lower(w.title) = $1 THEN 3 WHEN lower(w.title) LIKE $1 || '%' THEN 2 ELSE 0 END)
-           + word_similarity($1, w.search_text) AS score
+           + word_similarity($1, w.search_text) AS score,
+           (${allWords} OR w.search_squashed LIKE $2) AS strong
          FROM works w
          WHERE ${allWords} OR w.search_squashed LIKE $2 OR (length($1) >= 4 AND $1 <% w.search_text)
        ) x WHERE true ${avail}
        ORDER BY score DESC, copies DESC, title
        LIMIT $${params.length}`, params);
   }
+  // When some books match every word, leave out the ones that only look alike; with typos only,
+  // keep the close ones ("hobit" finds The Hobbit, not Homesteading).
+  if (rows.some((r) => r.strong)) rows = rows.filter((r) => r.strong || r.score >= 1);
+  else if (rows.length) { const top = Number(rows[0].score); rows = rows.filter((r) => Number(r.score) >= Math.max(0.45, top * 0.8)); }
+  if (format) rows = rows.filter((r) => r.format === format);
   return rows.map((r) => ({ workId: num(r.id), isbn: r.isbn, title: r.title, author: r.author, genre: r.genre, format: r.format, copies: r.copies }));
 }

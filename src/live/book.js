@@ -28,7 +28,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     const holders = $('[data-holders]');
     if (holders) {
       holders.hidden = !st.holders.length;
-      holders.querySelector('ul').innerHTML = st.holders.map((h) => `<li>${esc(h.name)}${h.since ? `, member since ${h.since}` : ''}${h.note ? `. Condition: “${esc(h.note)}”` : ''}</li>`).join('');
+      holders.querySelector('ul').innerHTML = st.holders.map((h) => `<li>${esc(h.name)}${h.since ? `, member since ${h.since}` : ''}${h.home?.length ? ` (${esc(h.home.join(', '))})` : ''}${h.note ? `. Condition: “${esc(h.note)}”` : ''}</li>`).join('');
     }
     orderBtn.hidden = !m || !(st.copiesFree > 0) || !!st.openRequest;
     wishBtn.hidden = !m || st.onWishList || !!st.openRequest;

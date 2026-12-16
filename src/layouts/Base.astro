@@ -72,6 +72,7 @@ const nav = [
           <li>Book Credits: <span class="n" data-g="credits"></span></li>
           <li>PBS Money: <span class="n" data-g="money"></span></li>
           <li data-g-wrap="answer" hidden><a href={L('/library-card/')}><span data-g="answer"></span></a></li>
+          <li data-g-wrap="unread" hidden><a href={L('/messages/')}><span data-g="unread"></span></a></li>
           <li data-g-wrap="offers" hidden><a href={L('/wish-list/')}><span data-g="offers"></span></a></li>
           <li><a href={L('/library-card/')}><span data-g="tomail"></span></a></li>
           <li><a href={L('/library-card/')}><span data-g="received"></span></a></li>
@@ -88,7 +89,7 @@ const nav = [
     <div class="wrap">
       <p>Every book here was somebody’s favorite once. Pass it along.</p>
       <p><a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/first-week/`)}>Your First Week</a> · <a href={L(`/import/`)}>Import your to-read list</a> · <a href={L(`/help/`)}>Help</a></p>
-      <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s and Honor Roll</a> · <a href={L(`/giving/`)}>Giving</a></p>
+      <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/messages/`)}>My Messages</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s and Honor Roll</a> · <a href={L(`/giving/`)}>Giving</a></p>
       <p><a href={L(`/club-wish-list/`)}>Club Wish List</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
       <p>PaperBackSwap preview. Every member, post and number marked “Sample” is invented.</p>
     </div>
@@ -111,7 +112,8 @@ const nav = [
     const show = (k, on) => { glance.querySelector(`[data-g-wrap="${k}"]`).hidden = !on; };
     const n = (x, one, many = one + 's') => `${x} ${x === 1 ? one : many}`;
     // The numbers strip. Each link says its number, so screen readers hear "2 books to mail", not "Books to mail:".
-    function fill({ credits, moneyCents, toMail, toReceive, toAnswer = 0, offers = 0, freeSwaps = 0, limited = false }) {
+    function fill({ credits, moneyCents, toMail, toReceive, toAnswer = 0, offers = 0, freeSwaps = 0, unread = 0, limited = false }) {
+      set('unread', `${n(unread, 'new message')}`); show('unread', unread > 0);
       set('credits', String(credits));
       set('money', `$${(moneyCents / 100).toFixed(2)}`);
       set('answer', `${n(toAnswer, 'request')} to answer`); show('answer', toAnswer > 0);
@@ -142,7 +144,8 @@ const nav = [
       const out = document.createElement('button');
       out.type = 'button'; out.className = 'linkish'; out.textContent = 'Sign out';
       out.addEventListener('click', async () => { await api('sign-out', { method: 'POST' }); location.href = `${root}index.html`; });
-      acct.append(my, ' · ', out);
+      const msgs = document.createElement('a'); msgs.href = `${root}messages/index.html`; msgs.textContent = 'Messages';
+      acct.append(my, ' · ', msgs, ' · ', out);
       if (m.member.isStaff) { const st = document.createElement('a'); st.href = `${root}staff/index.html`; st.textContent = 'Staff Desk'; acct.append(' · ', st); }
     });
     // Text size, remembered in this browser.

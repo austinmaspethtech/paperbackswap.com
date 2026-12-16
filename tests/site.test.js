@@ -94,7 +94,7 @@ describe('Community and Help', () => {
   it('lets members start topics and reply; A la Carte members read only', async () => {
     const std = await h.member('std');
     const alc = await h.member('alc', { level: 'alacarte' });
-    expect((await forums(h.db)).map((f) => f.slug)).toEqual(['reading', 'swapping', 'games', 'hello']);
+    expect((await forums(h.db)).map((f) => f.slug).slice(0, 5)).toEqual(['reading', 'swapping', 'games', 'hello', 'thoughts']);
     const { topicId } = await newTopic(h.db, std, 'reading', 'Sample: what are you reading?', 'Sample post body', T0);
     await reply(h.db, std, topicId, 'Sample reply', T0);
     await expect(reply(h.db, alc, topicId, 'Hi', T0)).rejects.toEqual(err('read_only_forums'));

@@ -1,5 +1,6 @@
 // What a member sees and does on My Library Card, My Wish List and My Bookshelf.
 import { sendReminders } from './account.js';
+import { describeHome } from './messages.js';
 import { ClubError, one, num } from './db.js';
 import { DEADLINES } from '../lib/rules.js';
 import { offerCopy, placeInLine, workForIsbn } from './club.js';
@@ -15,6 +16,7 @@ export async function myRequests(db, memberId) {
     `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held,
             w.title, w.author, e.isbn,
             rq.first_name AS rq_first, rq.nickname AS rq_nick, sd.first_name AS sd_first, sd.nickname AS sd_nick,
+            rq.want_smoke_free, rq.want_pet_free, rq.condition_note, sd.home_smoke_free, sd.home_pet_free,
             CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN rq.first_name || ' ' || rq.last_name END AS ship_name,
             CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.line1 END AS line1,
             CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.line2 END AS line2,
@@ -37,10 +39,11 @@ export async function myRequests(db, memberId) {
         ...base, to: name(r, 'rq'),
         answerBy: iso(new Date(new Date(r.requested_at).getTime() + DEADLINES.respondDays * 864e5)),
         mailBy: day(r.mail_by), mailedAt: iso(r.mailed_at), tracking: r.tracking,
+        wants: describeHome({ want_smoke_free: r.want_smoke_free, want_pet_free: r.want_pet_free, condition_note: r.condition_note }),
         shipTo: r.line1 ? { name: r.ship_name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null,
       });
     } else {
-      toMe.push({ ...base, from: name(r, 'sd'), mailedAt: iso(r.mailed_at), tracking: r.tracking });
+      toMe.push({ ...base, from: name(r, 'sd'), mailedAt: iso(r.mailed_at), tracking: r.tracking, senderHome: describeHome({ home_smoke_free: r.home_smoke_free, home_pet_free: r.home_pet_free }).home });
     }
   }
   return { toSend, toMe };

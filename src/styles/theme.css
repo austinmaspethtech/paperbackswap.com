@@ -20,7 +20,7 @@
 
   --font: "Trebuchet MS", "Lucida Grande", Tahoma, Verdana, sans-serif;
   --text-scale: 1; /* member's text-size choice: 1, 1.2 or 1.4 */
-  --fs-fine: calc(14px * var(--text-scale));
+  --fs-fine: calc(15px * var(--text-scale)); /* QA round 1: nothing members read under 15px */
   --fs-body: calc(18px * var(--text-scale)); /* design.md minimum is 17; 18 chosen for older members */
   --fs-lead: calc(20px * var(--text-scale));
   --fs-h2: calc(24px * var(--text-scale));
