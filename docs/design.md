@@ -17,7 +17,7 @@ Supersedes: "The feel" item 4 ("Paper and ink… deep green… classic serif") i
 - Tokens live in `src/styles/theme.css`. The table in section 4 is the v1.1 history.
 
 ## 0a. The 2005 look (v1.3, Dec 16): wins over anything below where they differ
-Austin: the site "has no personality at all"; he wants 2004–2005 vibes that still feel engaging and grown-up. Three home-page mockups were made (https://claude.ai/artifact/RtaymRNpjELhANKSi2cj6T): A "The Reading Room" (classic member portal), B "The Corner Bookshop" (warmer, shelves and paper), C "The Clubhouse" (2006 aqua Web 2.0). The build uses A mixed with B until Austin picks.
+Austin: the site "has no personality at all"; he wants 2004–2005 vibes that still feel engaging and grown-up. Three home-page mockups were made (https://claude.ai/artifact/RtaymRNpjELhANKSi2cj6T): A "The Reading Room" (classic member portal), B "The Corner Bookshop" (warmer, shelves and paper), C "The Clubhouse" (2006 aqua Web 2.0). Austin picked A mixed with B (Dec 16).
 - **Where it lives:** `src/styles/look-2005.css`, loaded after `global.css`. Its gradient and wood colors live there (with Reading Lamp versions), so `theme.css` keeps the flat tokens.
 - **Nav:** glossy rounded-top tabs on a thin light-blue rule; the current page's tab is white and joins the page. One glossy bar with a Menu button on phones.
 - **Boxes:** panels are white beveled boxes (a soft top-to-bottom gradient, 1px #99CCFF edge, small drop shadow). A panel that starts with an h2 gets a glossy steel-blue title bar with white text.
