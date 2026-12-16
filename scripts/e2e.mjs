@@ -234,11 +234,14 @@ try {
   await page.waitForSelector('[data-g-wrap="unread"]:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('strip shows the new message', (await text('[data-glance]')).includes('1 new message'));
   await go('library-card/');
-  await page.click('[data-problem]');
+  await page.click('[data-arrived-step]');
+  check('marking received asks how it arrived and offers a thank-you', await page.isVisible('[data-arrived-form] textarea[id^="ty-"]') && await page.isVisible('[data-arrived-form] input[id^="gj-"]'));
+  await page.check('input[id^="bad-"]');
   await page.check('input[value=odor]');
-  await page.click('[data-to="received_with_problem"]');
+  await page.check('[data-arrived-form] input[id^="gj-"]');
+  await page.click('[data-receive]');
   await page.waitForSelector('text=Thank you for telling us');
-  check('problem report sends', true);
+  check('problem report sends with the great-job mark', (await text('[data-live-msg]')).includes('did a great job'));
 
   await signOut();
   await signIn('sample-sender@example.test');

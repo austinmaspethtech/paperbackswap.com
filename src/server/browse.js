@@ -15,7 +15,7 @@ export async function genres(db) {
   return rows.map((r) => ({ genre: r.genre, books: r.n }));
 }
 
-/** Browse with no search words. sort: 'new' (Just Posted), 'wished' (most wished), 'title' (A to Z). */
+/** Browse with no search words. sort: 'new' (Just Posted), 'wished' (most wished), 'title' (Title A to Z), 'author' (Author A to Z, by last name). */
 export async function browseBooks(db, { genre = null, format = null, available = false, sort = 'new', page = 1 } = {}) {
   const p = Math.max(1, Math.min(Number(page) || 1, 200));
   const params = [];
@@ -35,7 +35,8 @@ export async function browseBooks(db, { genre = null, format = null, available =
     order = 'j.wishers DESC, w.title';
   } else {
     from = 'works w';
-    order = 'w.title, w.id';
+    // Author A to Z goes by last name ("Harper Lee" under L), then title.
+    order = sort === 'author' ? `lower(regexp_replace(trim(w.author), '^.*\\s', '')), lower(w.author), w.title, w.id` : 'w.title, w.id';
   }
   if (available) where.push(`${copies} > 0`);
   const rows = await db.query(

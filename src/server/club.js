@@ -126,6 +126,7 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
         [req.requesterId, `Problem with a received book: ${what}`, note || what, req.id, now]);
     }
     if (to === 'received' || to === 'received_with_problem') {
+      if (extra.greatJob === true) await t.query(`UPDATE requests SET great_job = true WHERE id = $1`, [req.id]);
       await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
       return null;
     }
@@ -150,7 +151,7 @@ export const LATE_DAYS = 180;
  * expired after the sender said yes, arrives after all. The requester marks it received from
  * My History: their credit goes to the sender, just as if it had arrived on time.
  */
-export async function arrivedLate(db, memberId, requestId, now = new Date(), { problem = null, details = '' } = {}) {
+export async function arrivedLate(db, memberId, requestId, now = new Date(), { problem = null, details = '', greatJob = false } = {}) {
   const senderId = await db.tx(async (t) => {
     await lockMember(t, memberId);
     const r = one(await t.query(`SELECT * FROM requests WHERE id = $1 FOR UPDATE`, [requestId]));
@@ -159,7 +160,7 @@ export async function arrivedLate(db, memberId, requestId, now = new Date(), { p
     if (now - new Date(r.closed_at) > LATE_DAYS * 864e5) throw new ClubError('too_late', 409);
     if ((await balances(t, memberId)).credits < r.credits_held) throw new ClubError('not_enough_credits');
     const to = problem ? 'received_with_problem' : 'received';
-    await t.query(`UPDATE requests SET status = $2, arrived_late_at = $3 WHERE id = $1`, [requestId, to, now]);
+    await t.query(`UPDATE requests SET status = $2, arrived_late_at = $3, great_job = $4 WHERE id = $1`, [requestId, to, now, greatJob === true]);
     await writeEntries(t, [
       { memberId, kind: 'credit', amount: -r.credits_held, reason: 'late_arrival' },
       { memberId: num(r.sender_id), kind: 'credit', amount: r.credits_held, reason: 'mailed_credit' },

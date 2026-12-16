@@ -127,10 +127,12 @@ export const TEMPLATES = {
 
   book_received: ({ x, data }) => x.r && ({
     subject: `${x.r.title} arrived`,
-    lines: data.problem
+    lines: [...(data.problem
       ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Library Card. Someone from the team may be in touch.`]
       : x.r.arrivedLate ? [`Good news: ${x.r.title} reached ${x.r.requester} after all, and they’ve marked it received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']
-      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.'],
+      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']),
+      ...(x.r.greatJob ? [`${x.r.requester} says you did an extra great job with this one. Thank you for taking such care.`] : []),
+    ],
     button: { label: 'See your Library Card', path: '/library-card/' },
   }),
 
