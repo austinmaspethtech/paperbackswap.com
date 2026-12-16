@@ -12,7 +12,8 @@ const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
 // Home carousel: the shorter testimonials, in full (never cut). The rest are on the Press & Media page.
-const shortTestimonials = testimonials.filter((t) => t.text.join(' ').length <= 450);
+// Testimonials aren't dated, so Home leaves out any that quote a price or fee (prices have changed; QA round 7 #7).
+const shortTestimonials = testimonials.filter((t) => t.text.join(' ').length <= 450 && !/[$¢]/.test(t.text.join(' ')));
 const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.bookOfWeek], ['Book of the Month', SP.bookOfMonth]];
 ---
 <Base title="Home" current="/">

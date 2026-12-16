@@ -36,4 +36,11 @@ describe('Press & Media data', () => {
     expect(testimonials.length).toBe(25);
     for (const t of testimonials) { expect(t.by).toBeTruthy(); expect(t.text.length).toBeGreaterThan(0); }
   });
+  it('Home carousel leaves out testimonials that quote a price (QA round 7 #7)', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+    expect(src).toMatch(/!\/\[\$¢\]\/\.test/);
+    const shown = testimonials.filter((t) => t.text.join(' ').length <= 450 && !/[$¢]/.test(t.text.join(' ')));
+    expect(shown.some((t) => /50¢/.test(t.text.join(' ')))).toBe(false);
+    expect(shown.length).toBeGreaterThan(5);
+  });
 });

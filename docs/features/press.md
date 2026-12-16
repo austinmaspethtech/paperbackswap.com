@@ -17,7 +17,7 @@ Each original link was checked from a browser (does the site still answer?) and 
 - **Articles:** outlet, date, headline, byline, one or two sentences quoted word for word, and a link. Never the full article. The quote is picked automatically as the first sentence that names the club, and `scripts/build-press-data.mjs` refuses to write a quote that isn't an exact substring of the article text. Typos inside quotes and headlines are left as they were.
 - **Dead links:** when the original site doesn't answer and the Wayback Machine has a copy, the story links to the archived copy and says so. When neither works, it says the link no longer works.
 - **Press releases:** PBS's own words, shown in full and marked historical.
-- **Testimonials:** shown in full with the name line as the old site showed it (Austin asked). The Home carousel shows only the ones under 450 characters, in full, never cut.
+- **Testimonials:** shown in full with the name line as the old site showed it (Austin asked). The Home carousel shows only the ones under 450 characters that don't quote a price or fee (testimonials aren't dated and prices have changed; QA round 7 #7), in full, never cut. All 25 stay on `/press/`.
 - **"Featured in":** plain text names in one muted serif style, no trademark logos. Every name links to a story in `press.json`.
 
 ## Decided Dec 16 (Builder, under Austin's go-ahead to decide for him)
