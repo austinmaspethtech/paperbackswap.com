@@ -1,6 +1,6 @@
 # Keys and settings for payments, postage and email
 
-Everything below is added by Austin in the **Cloudflare dashboard** (Workers & Pages → `paperbackswap-com` → Settings → Variables and Secrets). Never in the repo, chat or project files. Each account is created under the PBS company email.
+Everything below is added by Austin in the **Cloudflare dashboard** (Workers & Pages → `paperbackswap-com` → Settings → Variables and Secrets). Never in the repo, chat or project files. Each account is created under the PBS company email. (For now, Dec 16, Austin is using his personal email for the test accounts; they move to PBS before launch.)
 
 Until a key is added, the site runs a stand-in that never leaves Cloudflare: a pretend test card in the Kiosk, clearly marked TEST postage labels, and email kept in the outbox (readable on the Staff Desk, Kiosk and email page). The test site works end to end without any of these.
 

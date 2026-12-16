@@ -74,6 +74,8 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Optional emails (offers, swap updates, Reminder List, messages, Daily Digest) can be turned off and carry a one-click unsubscribe; the rest are essential. [Builder]
 - Gift certificates: 5 or 10 credits and 1-year memberships from club-rules.md, plus PBS Money ($10–$100) from the launch list. They don't expire. [Builder; PBS Money gift certificates unconfirmed, questions.md #38]
 
+- Stripe, EasyPost and Postmark test accounts are on Austin's personal email for now (like Neon). They must move to PBS-owned accounts before launch. [Austin, Dec 16]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)
