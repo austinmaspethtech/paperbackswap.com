@@ -135,4 +135,5 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - **Reports** count card payments only (PBS Money spent at the Kiosk was already counted when it was bought).
 - **Migrations are never edited once pushed**; `scripts/migrate.mjs` refuses changed files, and only `rebuild-test-site` migrates Neon (after QA round 7's 500s).
 - **Terms, Privacy and posting rules** are drafts (C34), written from the old site's Help pages and today's rules, marked Draft until Austin and a lawyer approve (questions.md #49).
+- **Speed budget (C37):** 80 KB compressed per page up front (press page 130 KB), 50 KB per script; the logo stays as-is even though it is about 30 KB of every page. Hashed files are cached a year, pictures a week, pages always rechecked. [Builder]
 

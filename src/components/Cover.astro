@@ -1,7 +1,8 @@
 ---
 // The book's real cover from Open Library, by ISBN. If there isn't one (or the image can't load),
 // the designed placeholder with the title shows instead. Later: copy covers to Cloudflare R2.
-const { book, size = 'M' } = Astro.props;
+// `priority`: the big cover at the top of a book page is the first thing people look at, so it loads first (C37).
+const { book, size = 'M', priority = false } = Astro.props;
 const isbn = book.isbns?.[0];
 ---
-<div class="cover" aria-hidden="true"><span>{book.title}</span>{isbn && <img src={`https://covers.openlibrary.org/b/isbn/${isbn}-${size}.jpg?default=false`} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />}</div>
+<div class="cover" aria-hidden="true"><span>{book.title}</span>{isbn && <img src={`https://covers.openlibrary.org/b/isbn/${isbn}-${size}.jpg?default=false`} alt="" loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />}</div>

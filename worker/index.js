@@ -43,7 +43,7 @@ export default {
           return body ? new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } }) : new Response('Not found', { status: 404 });
         });
       }
-      const page = withPageHeaders(await env.ASSETS.fetch(request));
+      const page = withPageHeaders(await env.ASSETS.fetch(request), url.pathname);
       if (!indexable(env, url)) return page;
       page.headers.delete('x-robots-tag');
       return new HTMLRewriter().on('meta[name="robots"]', { element: (el) => el.setAttribute('content', 'index, follow') }).transform(page);

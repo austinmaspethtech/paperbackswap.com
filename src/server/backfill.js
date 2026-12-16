@@ -42,7 +42,8 @@ export async function serveCover(pathname, { env = {}, fetch: f = fetch, ctx = n
   const key = `covers/${isbn}-${size}.jpg`;
   const source = `https://covers.openlibrary.org/b/isbn/${isbn}-${size}.jpg?default=false`;
   const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=2592000, immutable' };
-  if (!env.COVERS) return Response.redirect(source, 302);
+  // Without R2, send the browser to Open Library, and let it remember that for a day (C37).
+  if (!env.COVERS) return new Response(null, { status: 302, headers: { location: source, 'cache-control': 'public, max-age=86400' } });
   const hit = await env.COVERS.get(key);
   if (hit) return new Response(hit.body, { headers });
   const miss = await env.COVERS.get(`covers-none/${isbn}-${size}`);

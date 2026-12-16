@@ -356,3 +356,17 @@ describe('nicknames (Liese review, Dec 16)', () => {
     await expect(h.db.query(`UPDATE members SET nickname = 'maggiereads' WHERE id = $1`, [b])).rejects.toThrow();
   });
 });
+
+describe('speed budget: cache times (C37)', () => {
+  it('keeps hashed files a year, pictures a week, and pages fresh', async () => {
+    const { cacheControlFor, withPageHeaders } = await import('../src/server/headers.js');
+    expect(cacheControlFor('/assets/api.DC-_o_oj.js')).toContain('immutable');
+    expect(cacheControlFor('/brand/pbs-logo-classic.svg')).toBe('public, max-age=604800');
+    expect(cacheControlFor('/press/people-2009-02-23.jpg')).toBe('public, max-age=604800');
+    expect(cacheControlFor('/press/')).toBe('public, max-age=0, must-revalidate');
+    expect(cacheControlFor('/find/index.html')).toBe('public, max-age=0, must-revalidate');
+    expect(withPageHeaders(new Response('x'), '/assets/a.js').headers.get('cache-control')).toContain('max-age=31536000');
+    expect(withPageHeaders(new Response('x', { status: 404 }), '/assets/a.js').headers.get('cache-control')).toBeNull();
+  });
+});
+

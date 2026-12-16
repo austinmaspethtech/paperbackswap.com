@@ -47,7 +47,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-isbn]').textContent = `ISBN ${isbn}`;
     const cover = document.querySelector('.cover');
     const img = document.createElement('img');
-    Object.assign(img, { src: coverSrc(isbn, 'L'), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    Object.assign(img, { src: coverSrc(isbn, 'L'), alt: '', loading: 'eager', fetchPriority: 'high', referrerPolicy: 'no-referrer' }); // the page's main picture (C37)
     img.onerror = () => img.remove();
     cover.append(img);
     const [info, found] = await Promise.all([api(`books/${isbn}`), api(`search?q=${isbn}`)]);

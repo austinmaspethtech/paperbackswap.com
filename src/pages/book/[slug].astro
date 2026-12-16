@@ -14,7 +14,7 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
 ---
 <Base title={book.title} current="/find/">
   <div class="grid grid-2 book-top">
-    <div class="book-cover"><Cover book={book} size="L" /></div>
+    <div class="book-cover"><Cover book={book} size="L" priority /></div>
     <div>
       <h1><em>{book.title}</em></h1>
       <p class="lead">by {book.author}</p>
