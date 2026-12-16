@@ -1,24 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
-import { DEADLINES, MEMBERSHIPS, PRICES } from '../lib/rules.js';
-const answers = [
-  ['How do I request a book?', 'Find it, then choose Order This Book. It uses 1 Book Credit (2 for an audiobook on CD). The member who has it mails it to you, and they pay the postage.'],
-  ['How do I earn Book Credits?', 'Mail a book someone has requested from your Bookshelf. Your credit goes on your Library Card once they mark it received.'],
-  ['How long does the sender have?', `${DEADLINES.respondDays} full days to say yes. After saying “I can mail,” ${DEADLINES.mailByDaysAfterAccept} days to mail it, and ${DEADLINES.markMailedGraceDays} more to mark it mailed. About a week in all.`],
-  ['How does my place in line work?', 'First come, first served, by the date you added the wish. Your membership changes how many wishes you can have, not your place.'],
-  ['When a book I wished for is posted, what happens?', `You get the first chance at it for ${DEADLINES.wishOfferHours} hours. Or turn on auto-request and it’s requested for you when you have the credits.`],
-  ['What if a book is lost in the mail?', `If it hasn’t arrived ${DEADLINES.lostAfterDaysContiguous} days after it was mailed (${DEADLINES.lostAfterDaysOutside} if either of you is outside the lower 48), it’s marked lost and your Book Credit comes back.`],
-  ['What does membership cost?', `Standard is $${MEMBERSHIPS.standard.price} a year, Limited is $${MEMBERSHIPS.limited.price}, and A la Carte is free with a ${Math.round(PRICES.swapFee * 100)}¢ Swap Fee per request.`],
-  ['What’s the Golden Book Rule?', 'Only post a book you’d be happy to get in your own mailbox.'],
-];
+import { HELP } from '../data/help.js';
 ---
 <Base title="Help" current="/help/">
   <h1>Help</h1>
-  <p><label for="hq">What can we help with?</label><br /><input id="hq" type="search" style="width:100%" /></p>
+  <p><label for="hq">What can we help with?</label><br /><input id="hq" type="search" style="width:100%" placeholder="For example: lost, vacation, wrap, cancel" /></p>
+  <nav class="panel" aria-label="Help topics" data-topics>
+    <strong>Topics:</strong> {HELP.map(([topic], i) => <><a href={`#topic-${i}`}>{topic}</a>{i < HELP.length - 1 ? ' · ' : ''}</>)}
+  </nav>
   <div data-answers>
-    {answers.map(([q, a]) => <details class="panel" data-text={(q + ' ' + a).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
+    {HELP.map(([topic, items], i) => (
+      <section data-topic>
+        <h2 id={`topic-${i}`}>{topic}</h2>
+        {items.map(([q, a, words]) => <details class="panel" data-text={(q + ' ' + a + ' ' + words).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
+      </section>
+    ))}
   </div>
   <p data-none hidden>We don’t have an answer for that yet. Ask the team below and a person will write back.</p>
+  <section class="panel" data-mine hidden>
+    <h2>Your questions</h2>
+    <ul class="req-list" data-mine-list></ul>
+  </section>
   <form class="panel" data-ask>
     <h2>Ask the team</h2>
     <p>A real person at PaperBackSwap reads every question.</p>
@@ -34,19 +36,34 @@ const answers = [
   import { me, api, say } from '../lib/api.js';
   const ask = document.querySelector('[data-ask]');
   const askMsg = document.querySelector('[data-ask-msg]');
-  me().then((m) => { if (m) document.querySelector('[data-guest-email]').hidden = true; });
+  import { esc, when } from '../lib/api.js';
+  async function mine() {
+    const r = await api('help/mine');
+    if (!r.ok) return;
+    const box = document.querySelector('[data-mine]');
+    box.hidden = !r.data.length;
+    document.querySelector('[data-mine-list]').innerHTML = r.data.map((t) => `<li><strong>${esc(t.subject)}</strong> <span class="muted">${when(t.at)} · ${t.reply ? 'answered' : t.status === 'open' ? 'waiting for the team' : t.status}</span><br><span style="white-space:pre-line">${esc(t.body)}</span>${t.reply ? `<div class="notice" style="margin-top:8px"><strong>From the PaperBackSwap team, ${when(t.repliedAt)}:</strong><br><span style="white-space:pre-line">${esc(t.reply)}</span></div>` : ''}</li>`).join('');
+  }
+  me().then((m) => { if (m) { document.querySelector('[data-guest-email]').hidden = true; mine(); } });
   ask.addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await api('help/ask', { method: 'POST', body: { subject: ask.querySelector('#ask-subject').value, body: ask.querySelector('#ask-body').value, email: ask.querySelector('#ask-email').value } });
     if (r.offline) { askMsg.textContent = 'Questions can be sent from the live test site, not this preview.'; return; }
     askMsg.textContent = r.ok ? 'Thank you. Your question is with the team, and someone will write back.' : say(r);
-    if (r.ok) ask.reset();
+    if (r.ok) { ask.reset(); mine(); }
   });
   const input = document.getElementById('hq');
+  // Every word typed must appear somewhere in the answer (so "lost mail" finds the lost-book answer).
   input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
+    const words = input.value.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/s$/, ''));
     let shown = 0;
-    document.querySelectorAll('[data-text]').forEach((d) => { const hit = !q || d.dataset.text.includes(q); d.hidden = !hit; if (hit) shown++; });
+    document.querySelectorAll('[data-text]').forEach((d) => {
+      const hit = !words.length || words.every((w) => d.dataset.text.includes(w));
+      d.hidden = !hit;
+      if (hit) { shown++; if (words.length) d.open = shown <= 3; }
+    });
+    document.querySelectorAll('[data-topic]').forEach((t) => { t.hidden = !t.querySelector('[data-text]:not([hidden])'); });
+    document.querySelector('[data-topics]').hidden = words.length > 0;
     document.querySelector('[data-none]').hidden = shown > 0;
   });
 </script>

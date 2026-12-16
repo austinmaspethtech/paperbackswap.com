@@ -1,4 +1,5 @@
 // What a member sees and does on My Library Card, My Wish List and My Bookshelf.
+import { sendReminders } from './account.js';
 import { ClubError, one, num } from './db.js';
 import { DEADLINES } from '../lib/rules.js';
 import { offerCopy, placeInLine, workForIsbn } from './club.js';
@@ -24,7 +25,7 @@ export async function myRequests(db, memberId) {
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      JOIN members rq ON rq.id = r.requester_id JOIN members sd ON sd.id = r.sender_id
      LEFT JOIN member_addresses a ON a.member_id = r.requester_id
-     WHERE (r.sender_id = $1 AND r.status IN ('requested', 'accepted'))
+     WHERE (r.sender_id = $1 AND r.status IN ('requested', 'accepted', 'mailed'))
         OR (r.requester_id = $1 AND r.status IN ('requested', 'accepted', 'mailed'))
      ORDER BY r.requested_at`, [memberId]);
   const toSend = [];
@@ -35,7 +36,7 @@ export async function myRequests(db, memberId) {
       toSend.push({
         ...base, to: name(r, 'rq'),
         answerBy: iso(new Date(new Date(r.requested_at).getTime() + DEADLINES.respondDays * 864e5)),
-        mailBy: day(r.mail_by),
+        mailBy: day(r.mail_by), mailedAt: iso(r.mailed_at), tracking: r.tracking,
         shipTo: r.line1 ? { name: r.ship_name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null,
       });
     } else {
@@ -122,6 +123,7 @@ export async function postBook(db, memberId, raw, { note = null, format = 'paper
   const w = one(await db.query(`SELECT title FROM works WHERE id = $1`, [workId]));
   const waiting = one(await db.query(`SELECT count(*)::int AS n FROM wishes WHERE work_id = $1 AND member_id <> $2`, [workId, memberId])).n;
   const offered = await offerCopy(db, num(c.id), now);
+  await sendReminders(db, workId, memberId, isbn);
   return { copyId: num(c.id), title: w.title, waiting, offered: offered.done === 'offered' || offered.done === 'auto_requested' };
 }
 

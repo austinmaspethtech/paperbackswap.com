@@ -47,8 +47,12 @@ describe('sign-in with an emailed code', () => {
     await startSignIn(h.db, mailer, 'sample-a@example.test', T0);
     const second = (await h.lastMail(a, 'sign_in_code')).code;
     await expect(finishSignIn(h.db, 'sample-a@example.test', second, hours(1))).rejects.toEqual(err('bad_code'));
+    // Sample tester accounts aren't limited; everyone else gets 5 codes an hour.
     for (let i = 0; i < 3; i++) await startSignIn(h.db, mailer, 'sample-a@example.test', T0);
-    await expect(startSignIn(h.db, mailer, 'sample-a@example.test', T0)).rejects.toEqual(err('too_many_codes'));
+    await expect(startSignIn(h.db, mailer, 'sample-a@example.test', T0)).resolves.toMatchObject({ sent: true });
+    await h.db.query(`UPDATE members SET email = 'sample-a@example.invalid' WHERE id = $1`, [a]);
+    // The earlier codes this hour already count, so the next one is refused.
+    await expect(startSignIn(h.db, mailer, 'sample-a@example.invalid', T0)).rejects.toEqual(err('too_many_codes'));
   });
 });
 

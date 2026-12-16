@@ -28,7 +28,9 @@ describe('Library Card', () => {
     s = await myRequests(h.db, sender);
     expect(s.toSend[0].shipTo).toMatchObject({ line1: '1 Sample Lane', zip: '30000' });
     await moveRequestTo(h.db, sender, requestId, 'mailed', T0);
-    expect((await myRequests(h.db, sender)).toSend).toHaveLength(0);
+    s = await myRequests(h.db, sender);
+    expect(s.toSend[0]).toMatchObject({ status: 'mailed', shipTo: null }); // still listed, address hidden again
+    expect(s.toSend[0].mailedAt).toBeTruthy();
     expect((await myRequests(h.db, reader)).toMe[0].status).toBe('mailed');
   });
 });

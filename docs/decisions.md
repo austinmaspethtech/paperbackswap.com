@@ -40,6 +40,12 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - SwapaCD and SwapaDVD are left out for now and come later. The at-a-glance strip keeps its links to the current sister sites. [Austin, Dec 16]
 - Built before the export arrives: Club Wish List, Box-O-Books, Book Journal, PBS Market, an import script for a guessed old schema, and redirects from old URLs. [Austin, Dec 16]
 - The import runs only into a fresh database, refuses a database with Sample members, and must reconcile every balance to the cent before it's committed. [Builder]
+- Austin approved all of QA round 1 and building the old-site gaps (Settings, Vacation Hold, Requestor Conditions, Transaction Archive, personal messages, TBR Pile and Reminder List, printable wrapper, forums, Giving, help center). Make reasonable calls within the hard rules. [Austin, Dec 16]
+- The real site and the preview are told apart by the host name (`data-live` on `<html>`): on the real site sample data never shows; the preview keeps it. Pages must not use `data-live`, `data-membership` or `data-signed-in` as element markers, since `<html>` carries them. [Builder]
+- Vacation Hold pauses the member's Bookshelf (nobody can request their books, and they aren't offered from Wish Lists). Their own wishes keep their place; auto-request wishes still order. Turning it off offers their free copies to waiting members. [Builder, matches the old Help pages]
+- Turning off Wish List offer emails is the member's choice; the offer still shows on the Wish List and the strip. [Builder]
+- Sample tester accounts (@example.test) aren't limited to 5 sign-in codes an hour. [Builder, from QA]
+- A book that arrives with a problem still pays the sender (old-site default) and files a problem report; staff can give the requester a credit back. To confirm with Liese (questions.md #31). [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

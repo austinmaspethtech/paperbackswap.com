@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { books } from '../data/catalog.js';
-import { NEW_MEMBER_BONUS } from '../lib/rules.js';
+import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
 ---
 <Base title="My Bookshelf" current="/library-card/">
   <h1>My Bookshelf</h1>
@@ -10,7 +10,7 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
     <fieldset style="border:0;padding:0">
       <legend><strong>The Golden Book Rule</strong>: would you be happy to get this book in the mail?</legend>
       <p><input type="checkbox" id="g1" required /> <label for="g1">No missing pages, water damage, smoke smell or heavy marking</label></p>
-      <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within a week of saying yes</label></p>
+      <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within {DEADLINES.mailByDaysAfterAccept} days of saying yes</label></p>
     </fieldset>
     <p><label for="isbns">ISBNs, up to 20 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
     <div data-note-row hidden>

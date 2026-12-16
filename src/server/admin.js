@@ -112,18 +112,28 @@ export async function moderate(db, staffId, kind, id, hidden, note) {
 
 export async function tickets(db, status = 'open') {
   const rows = await db.query(
-    `SELECT t.id, t.subject, t.body, t.status, t.created_at, t.reply_to, t.staff_note, m.id AS member_id, m.email
-     FROM support_tickets t LEFT JOIN members m ON m.id = t.member_id WHERE t.status = $1 ORDER BY t.created_at LIMIT 100`, [status]);
-  return rows.map((r) => ({ id: num(r.id), subject: r.subject, body: r.body, status: r.status, at: iso(r.created_at), memberId: num(r.member_id), replyTo: r.email || r.reply_to, staffNote: r.staff_note }));
+    `SELECT t.id, t.kind, t.subject, t.body, t.status, t.created_at, t.reply_to, t.staff_note, t.reply, t.request_id, m.id AS member_id, m.email,
+            w.title AS book, coalesce(sd.nickname, sd.first_name) AS sender
+     FROM support_tickets t LEFT JOIN members m ON m.id = t.member_id
+     LEFT JOIN requests r ON r.id = t.request_id LEFT JOIN posted_copies pc ON pc.id = r.copy_id
+     LEFT JOIN editions e ON e.isbn = pc.isbn LEFT JOIN works w ON w.id = e.work_id LEFT JOIN members sd ON sd.id = r.sender_id
+     WHERE t.status = $1 ORDER BY t.created_at LIMIT 100`, [status]);
+  return rows.map((r) => ({ id: num(r.id), kind: r.kind, subject: r.subject, body: r.body, status: r.status, at: iso(r.created_at), memberId: num(r.member_id), replyTo: r.email || r.reply_to, staffNote: r.staff_note, reply: r.reply, requestId: num(r.request_id), book: r.book, sender: r.sender }));
 }
 
-export async function closeTicket(db, staffId, ticketId, status, note) {
+/** Answer, close or reopen a question. A reply (optional) is shown to the member on their Help page and emailed. */
+export async function closeTicket(db, staffId, ticketId, status, note, reply = null) {
   const n = needNote(note);
   if (!['answered', 'closed', 'open'].includes(status)) throw new ClubError('bad_status');
+  const text = reply ? String(reply).replace(/\r/g, '').trim().slice(0, 5000) : null;
   return db.tx(async (t) => {
-    const r = one(await t.query(`UPDATE support_tickets SET status = $2, staff_note = $3, closed_at = CASE WHEN $2 = 'open' THEN NULL ELSE now() END WHERE id = $1 RETURNING member_id`, [ticketId, status, n]));
+    const r = one(await t.query(
+      `UPDATE support_tickets SET status = $2, staff_note = $3, closed_at = CASE WHEN $2 = 'open' THEN NULL ELSE now() END,
+              reply = coalesce($4, reply), replied_at = CASE WHEN $4::text IS NULL THEN replied_at ELSE now() END
+       WHERE id = $1 RETURNING member_id, reply_to, subject`, [ticketId, status, n, text]));
     if (!r) throw new ClubError('not_found', 404);
-    await log(t, staffId, 'ticket', num(r.member_id), `ticket ${ticketId} -> ${status}`, n);
+    if (text) await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'help_reply', $2)`, [r.member_id, JSON.stringify({ ticketId, subject: r.subject, replyTo: r.member_id ? null : r.reply_to })]);
+    await log(t, staffId, 'ticket', num(r.member_id), `ticket ${ticketId} -> ${status}${text ? ' (replied)' : ''}`, n);
     return { status };
   });
 }

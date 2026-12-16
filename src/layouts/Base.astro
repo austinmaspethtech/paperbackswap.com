@@ -20,16 +20,17 @@ const nav = [
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>{title} · PaperBackSwap</title>
-  <script is:inline>try{var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
+  <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
   <link rel="icon" href={L(`/brand/pbs-logo-stacked.svg`)} type="image/svg+xml" />
 </head>
 <body class={bodyClass}>
   <a class="skip" href="#main">Skip to the main content</a>
   <div class="test-band" role="note">
     <div class="wrap">
-      <strong>Preview.</strong> Sample data only; nothing here is saved to PaperBackSwap yet.
-      <label for="viewas">Viewing as</label>
-      <select id="viewas" data-viewas>
+      <span data-sample-only><strong>Preview.</strong> Sample data only; nothing here is saved to PaperBackSwap yet.</span>
+      <span data-live-only><strong>Test site.</strong> Payments, postage and email are switched off. Sample members only.</span>
+      <label for="viewas" data-sample-only>Viewing as</label>
+      <select id="viewas" data-viewas data-sample-only>
         <option value="standard">Standard</option>
         <option value="limited">Limited</option>
         <option value="alacarte">A la Carte</option>
@@ -70,8 +71,11 @@ const nav = [
         <ul aria-label="Your account at a glance">
           <li>Book Credits: <span class="n" data-g="credits"></span></li>
           <li>PBS Money: <span class="n" data-g="money"></span></li>
-          <li><a href={L('/library-card/')}>Books to mail: <span data-g="tomail"></span></a></li>
-          <li><a href={L('/library-card/')}>To mark received: <span data-g="received"></span></a></li>
+          <li data-g-wrap="answer" hidden><a href={L('/library-card/')}><span data-g="answer"></span></a></li>
+          <li data-g-wrap="offers" hidden><a href={L('/wish-list/')}><span data-g="offers"></span></a></li>
+          <li><a href={L('/library-card/')}><span data-g="tomail"></span></a></li>
+          <li><a href={L('/library-card/')}><span data-g="received"></span></a></li>
+          <li data-g-wrap="free" hidden>Free Swaps: <span class="n" data-g="free"></span></li>
           <li><a href="https://www.swapacd.com/">SwapaCD</a> · <a href="https://www.swapadvd.com/">SwapaDVD</a></li>
         </ul>
       </div>
@@ -84,6 +88,7 @@ const nav = [
     <div class="wrap">
       <p>Every book here was somebody’s favorite once. Pass it along.</p>
       <p><a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/first-week/`)}>Your First Week</a> · <a href={L(`/import/`)}>Import your to-read list</a> · <a href={L(`/help/`)}>Help</a></p>
+      <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s and Honor Roll</a> · <a href={L(`/giving/`)}>Giving</a></p>
       <p><a href={L(`/club-wish-list/`)}>Club Wish List</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
       <p>PaperBackSwap preview. Every member, post and number marked “Sample” is invented.</p>
     </div>
@@ -100,36 +105,45 @@ const nav = [
       btn.setAttribute('aria-expanded', String(open));
     });
     document.documentElement.dataset.membership = getState().membership;
-    // At a glance: signed-in members only.
-    const st = getState();
+    import { me, api, onMe, isLive } from '../lib/api.js';
     const glance = document.querySelector('[data-glance]');
-    if (st.membership !== 'guest') {
-      const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
-      set('credits', String(st.credits));
-      set('money', `$${st.pbsMoney.toFixed(2)}`);
-      set('tomail', String(st.toMail.length));
-      set('received', String(st.onTheWay.length));
+    const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
+    const show = (k, on) => { glance.querySelector(`[data-g-wrap="${k}"]`).hidden = !on; };
+    const n = (x, one, many = one + 's') => `${x} ${x === 1 ? one : many}`;
+    // The numbers strip. Each link says its number, so screen readers hear "2 books to mail", not "Books to mail:".
+    function fill({ credits, moneyCents, toMail, toReceive, toAnswer = 0, offers = 0, freeSwaps = 0, limited = false }) {
+      set('credits', String(credits));
+      set('money', `$${(moneyCents / 100).toFixed(2)}`);
+      set('answer', `${n(toAnswer, 'request')} to answer`); show('answer', toAnswer > 0);
+      set('offers', `${n(offers, 'Wish List offer')} waiting`); show('offers', offers > 0);
+      set('tomail', `${n(toMail, 'book')} to mail`);
+      set('received', `${n(toReceive, 'book')} to mark received`);
+      set('free', String(freeSwaps)); show('free', limited || freeSwaps > 0);
       glance.hidden = false;
     }
-    // Signed in on the live site? Then the strip shows real numbers and the band shows the member.
-    import { me, api } from '../lib/api.js';
-    me().then((m) => {
-      if (!m) return;
-      const acct = document.querySelector('[data-account]');
+    if (!isLive()) {
+      // The preview: sample numbers from this browser, unless "Guest" is picked.
+      const st = getState();
+      if (st.membership !== 'guest') fill({ credits: st.credits, moneyCents: Math.round(st.pbsMoney * 100), toMail: st.toMail.length, toReceive: st.onTheWay.length, freeSwaps: st.freeSwaps || 0, limited: st.membership === 'limited' });
+    }
+    // The real site: the signed-in member's own numbers, kept fresh after every action. Guests see no strip.
+    const acct = document.querySelector('[data-account]');
+    let drawn = false;
+    onMe((m) => {
+      if (!m) { if (isLive()) glance.hidden = true; return; }
+      const g = m.glance;
+      fill({ ...g, limited: m.member.level === 'limited' });
+      document.documentElement.dataset.signedIn = 'true';
+      if (drawn) return;
+      drawn = true;
+      const root = document.documentElement.dataset.root;
       acct.textContent = `Signed in as ${m.member.nickname || m.member.firstName} · `;
+      const my = document.createElement('a'); my.href = `${root}account/index.html`; my.textContent = 'My Account';
       const out = document.createElement('button');
       out.type = 'button'; out.className = 'linkish'; out.textContent = 'Sign out';
-      out.addEventListener('click', async () => { await api('sign-out', { method: 'POST' }); location.reload(); });
-      acct.append(out);
-      if (m.member.isStaff) { const st = document.createElement('a'); st.href = `${document.documentElement.dataset.root}staff/index.html`; st.textContent = 'Staff Desk'; acct.append(' · ', st); }
-      const g = m.glance;
-      const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
-      set('credits', String(g.credits));
-      set('money', `$${(g.moneyCents / 100).toFixed(2)}`);
-      set('tomail', String(g.toMail));
-      set('received', String(g.toReceive));
-      glance.hidden = false;
-      document.documentElement.dataset.signedIn = 'true';
+      out.addEventListener('click', async () => { await api('sign-out', { method: 'POST' }); location.href = `${root}index.html`; });
+      acct.append(my, ' · ', out);
+      if (m.member.isStaff) { const st = document.createElement('a'); st.href = `${root}staff/index.html`; st.textContent = 'Staff Desk'; acct.append(' · ', st); }
     });
     // Text size, remembered in this browser.
     const sizeButtons = document.querySelectorAll('[data-size]');

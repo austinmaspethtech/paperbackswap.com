@@ -51,6 +51,9 @@ main { padding: var(--s4) 0 var(--s5); }
 @media (min-width: 760px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: repeat(3, 1fr); } }
 
 /* Buttons */
+[hidden] { display: none !important; }
+/* Live site vs the static preview: sample-only bits disappear on the real site, live-only bits in the preview. */
+html[data-live="true"] [data-sample-only], html:not([data-live="true"]) [data-live-only] { display: none !important; }
 .btn { display: inline-block; font: bold var(--fs-body) var(--font); border-radius: var(--radius); padding: var(--s2) var(--s3); min-height: 44px; cursor: pointer; text-decoration: none; border: 2px solid var(--brand-blue); }
 .btn-primary { background: linear-gradient(var(--brand-blue), var(--brand-blue-dark)); color: var(--on-blue); border-top-color: var(--brand-blue-edge); }
 .btn-primary:visited { color: var(--on-blue); }
@@ -125,3 +128,14 @@ h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
 
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .test-band .account { margin-left: auto; }
+
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.problem-form { margin-top: var(--s2); padding: var(--s3); border: 2px solid var(--border); border-radius: var(--radius); background: var(--page-bg); }
+.confirm { padding: var(--s3); border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); }
+
+/* Book pages: on phones the title and Order button come first, with a small cover beside the facts. */
+.book-cover { max-width: 260px; }
+@media (max-width: 640px) {
+  .book-top > .book-cover { order: 2; max-width: 140px; }
+  main, .panel { overflow-wrap: anywhere; }
+}

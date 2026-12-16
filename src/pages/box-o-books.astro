@@ -17,7 +17,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p>Box-O-Books is $8 a year with any membership. <a href={L('/kiosk/')}>Kiosk</a></p>
   </div>
   <p data-gate class="notice">Sign in to see the boxes on offer.</p>
-  <div data-live hidden>
+  <div data-member-area hidden>
     <section class="panel">
       <h2>My trades</h2>
       <ul class="req-list" data-trades></ul>
@@ -65,7 +65,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   me().then(async (m) => {
     if (!m) return;
     $('[data-gate]').hidden = true;
-    $('[data-live]').hidden = false;
+    $('[data-member-area]').hidden = false;
     await load();
     document.addEventListener('click', async (e) => {
       const step = e.target.closest('[data-step]'), offer = e.target.closest('[data-offer]'), wd = e.target.closest('[data-withdraw]');

@@ -9,7 +9,7 @@ const iso = (d) => new Date(d).toISOString();
 export async function forums(db) {
   const rows = await db.query(
     `SELECT f.slug, f.name, f.blurb,
-            (SELECT count(*)::int FROM forum_topics t WHERE t.forum_id = f.id AND NOT t.hidden) AS topics,
+            (SELECT count(*)::int FROM forum_topics t WHERE t.forum_id = f.id AND NOT t.hidden AND EXISTS (SELECT 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden)) AS topics,
             (SELECT max(t.last_post_at) FROM forum_topics t WHERE t.forum_id = f.id AND NOT t.hidden) AS last_post
      FROM forums f ORDER BY f.sort`);
   return rows.map((r) => ({ slug: r.slug, name: r.name, blurb: r.blurb, topics: r.topics, lastPost: r.last_post ? iso(r.last_post) : null }));
@@ -22,7 +22,7 @@ export async function topics(db, slug, limit = 50) {
     `SELECT t.id, t.title, t.created_at, t.last_post_at, t.locked, ${who} AS by,
             (SELECT count(*)::int - 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden) AS replies
      FROM forum_topics t JOIN members m ON m.id = t.member_id
-     WHERE t.forum_id = $1 AND NOT t.hidden ORDER BY t.last_post_at DESC LIMIT $2`, [f.id, limit]);
+     WHERE t.forum_id = $1 AND NOT t.hidden AND EXISTS (SELECT 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden) ORDER BY t.last_post_at DESC LIMIT $2`, [f.id, limit]);
   return { forum: { slug, name: f.name }, topics: rows.map((r) => ({ id: num(r.id), title: r.title, by: r.by, replies: Math.max(0, r.replies), lastPost: iso(r.last_post_at), locked: r.locked })) };
 }
 
@@ -80,4 +80,11 @@ export async function askTeam(db, memberId, { subject, body, email }, now = new 
   }
   const t = one(await db.query(`INSERT INTO support_tickets (member_id, reply_to, subject, body, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [memberId, replyTo, s, b, now]));
   return { ticketId: num(t.id) };
+}
+
+/** The member's own questions and problem reports, with any reply from the team. */
+export async function myQuestions(db, memberId) {
+  const rows = await db.query(
+    `SELECT id, kind, subject, body, status, reply, created_at, replied_at FROM support_tickets WHERE member_id = $1 ORDER BY created_at DESC LIMIT 50`, [memberId]);
+  return rows.map((r) => ({ id: num(r.id), kind: r.kind, subject: r.subject, body: r.body, status: r.status, reply: r.reply, at: r.created_at ? new Date(r.created_at).toISOString() : null, repliedAt: r.replied_at ? new Date(r.replied_at).toISOString() : null }));
 }

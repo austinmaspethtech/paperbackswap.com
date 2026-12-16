@@ -1,0 +1,27 @@
+---
+// The parts of a book page that only the real site fills in: who has a copy, list buttons, reviews.
+---
+<p data-lists hidden style="display:flex;gap:8px;flex-wrap:wrap">
+  <button type="button" class="btn btn-plain" data-list="reminder">+ Reminder List</button>
+  <button type="button" class="btn btn-plain" data-list="tbr">+ TBR Pile</button>
+  <button type="button" class="btn btn-plain" data-list="read">I’ve read it</button>
+</p>
+<section class="panel" data-holders hidden>
+  <h2>On these members’ shelves</h2>
+  <ul></ul>
+</section>
+<section class="panel" data-reviews hidden>
+  <h2>What members say</h2>
+  <p data-review-summary></p>
+  <ul class="req-list" data-review-list></ul>
+  <form data-review-form hidden>
+    <h3>Your review</h3>
+    <p><label for="rv-rating">Your rating</label><br />
+      <select id="rv-rating" name="rating" required>
+        <option value="">Choose</option><option value="5">5 stars, loved it</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option>
+      </select></p>
+    <p><label for="rv-body">What did you think? (optional, no spoilers please)</label><br /><textarea id="rv-body" name="body" rows="4" maxlength="5000" style="width:100%"></textarea></p>
+    <p><button class="btn btn-primary" type="submit">Save my review</button> <button class="btn btn-plain" type="button" data-remove-review hidden>Remove my review</button></p>
+    <p data-review-msg aria-live="polite" role="status"></p>
+  </form>
+</section>

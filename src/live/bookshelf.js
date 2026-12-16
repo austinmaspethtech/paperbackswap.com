@@ -8,7 +8,7 @@ async function render() {
   const r = await api('bookshelf');
   if (!r.ok) return false;
   $('[data-shelf]').innerHTML = r.data.length ? r.data.map((c) => `<li><em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
-    ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted">${c.wishers} waiting</span>` : ''} <button type="button" class="btn btn-plain" data-take-down="${c.id}">Take down</button>`}</li>`).join('')
+    ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''} <button type="button" class="btn btn-plain" data-take-down="${c.id}" aria-label="Take down ${esc(c.title)}">Take down</button>`}</li>`).join('')
     : '<li>Your shelf is empty. Post a book above and it’ll show here.</li>';
   return true;
 }

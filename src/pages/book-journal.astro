@@ -7,7 +7,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <h1>My Book Journal</h1>
   <p class="lead">A private record of what you’ve read, with your own ratings and notes. Only you can see it.</p>
   <p data-gate class="notice">Sign in to open your Book Journal. It’s $8 a year in the <a href={L('/kiosk/')}>Kiosk</a>.</p>
-  <div data-live hidden>
+  <div data-member-area hidden>
     <p class="lead" data-year></p>
     <form class="panel" data-add>
       <h2>Add a book you’ve read</h2>
@@ -42,7 +42,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   me().then(async (m) => {
     if (!m) return;
     $('[data-gate]').hidden = true;
-    $('[data-live]').hidden = false;
+    $('[data-member-area]').hidden = false;
     await load();
     $('[data-add]').addEventListener('submit', async (e) => {
       e.preventDefault();

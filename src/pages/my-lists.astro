@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="My Book Lists" current="/wish-list/">
+  <h1>My Book Lists</h1>
+  <p class="lead">Three lists of your own, apart from your Wish List. Only you can see them.</p>
+  <ul>
+    <li><strong>Reminder List</strong>: we’ll email you when someone posts the book, without putting you in line for it.</li>
+    <li><strong>TBR Pile</strong>: books you mean to read.</li>
+    <li><strong>Books I’ve Read</strong>: books you’ve finished. (For dates, ratings and notes, there’s the <a href={L('/book-journal/')}>Book Journal</a>.)</li>
+  </ul>
+  <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your lists.</p>
+  <div data-member-area hidden>
+    <form class="panel" data-add>
+      <h2>Add a book</h2>
+      <p><label for="l-isbn">ISBN</label><br /><input id="l-isbn" inputmode="numeric" maxlength="17" style="width:16em" required /></p>
+      <p><label for="l-list">To which list?</label><br />
+        <select id="l-list"><option value="tbr">TBR Pile</option><option value="reminder">Reminder List</option><option value="read">Books I’ve Read</option></select></p>
+      <p><button class="btn btn-primary" type="submit">Add it</button> <span class="muted">Or use the buttons on any book’s page.</span></p>
+    </form>
+    <p data-msg aria-live="polite" role="status"></p>
+    <section class="panel"><h2>Reminder List</h2><ul class="req-list" data-list="reminder"></ul></section>
+    <section class="panel"><h2>TBR Pile</h2><ul class="req-list" data-list="tbr"></ul></section>
+    <section class="panel"><h2>Books I’ve Read</h2><ul class="req-list" data-list="read"></ul></section>
+  </div>
+</Base>
+<script>
+  import { me, api, say, esc, when } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const root = document.documentElement.dataset.root;
+  const EMPTY = { reminder: 'Nothing here yet.', tbr: 'Your pile is clear. Lucky you.', read: 'Nothing here yet.' };
+  async function load() {
+    const r = await api('lists');
+    if (!r.ok) return false;
+    for (const [k, list] of Object.entries(r.data)) {
+      $(`[data-list="${k}"]`).innerHTML = list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · added ${when(b.addedOn)}${k !== 'read' && b.copies ? ` · <strong>${b.copies} available now</strong>` : ''}${b.onWishList ? ' · on your Wish List' : ''}</span>
+        ${k === 'tbr' ? `<button type="button" class="btn btn-plain" data-move="${b.workId}" aria-label="Mark ${esc(b.title)} read">I’ve read it</button>` : ''}
+        <button type="button" class="btn btn-plain" data-remove="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></li>`).join('') || `<li>${EMPTY[k]}</li>`;
+    }
+    return true;
+  }
+  me().then(async (m) => {
+    if (!m || !(await load())) return;
+    $('[data-gate]').hidden = true;
+    $('[data-member-area]').hidden = false;
+    const out = $('[data-msg]');
+    $('[data-add]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('lists', { method: 'POST', body: { list: $('#l-list').value, isbn: $('#l-isbn').value.replace(/[\s-]/g, '') } });
+      out.textContent = r.ok ? `Added ${r.data.title}.` : say(r);
+      if (r.ok) { $('#l-isbn').value = ''; load(); }
+    });
+    $('[data-member-area]').addEventListener('click', async (e) => {
+      const rm = e.target.closest('[data-remove]');
+      const mv = e.target.closest('[data-move]');
+      if (!rm && !mv) return;
+      const r = rm ? await api(`lists/${rm.dataset.remove}/remove`, { method: 'POST' }) : await api('lists', { method: 'POST', body: { list: 'read', workId: mv.dataset.move } });
+      out.textContent = r.ok ? (rm ? 'Removed.' : 'Moved to Books I’ve Read.') : say(r);
+      load();
+    });
+  });
+</script>

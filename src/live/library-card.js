@@ -1,64 +1,154 @@
-// My Library Card on the live site: requests to answer and mail, and books on the way.
-import { me, api, say, esc, when } from '../lib/api.js';
+// My Library Card on the real site: requests to answer and mail, books mailed and on the way.
+import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
+import { MEMBERSHIPS } from '../lib/rules.js';
 
 const $ = (s) => document.querySelector(s);
-const btn = (id, to, label, cls = 'btn-primary') => `<button type="button" class="btn ${cls}" data-move="${id}" data-to="${to}">${label}</button>`;
+const btn = (id, to, label, book, cls = 'btn-primary') =>
+  `<button type="button" class="btn ${cls}" data-move="${id}" data-to="${to}" aria-label="${esc(label)}: ${esc(book)}">${esc(label)}</button>`;
 const title = (x) => `<strong><em>${esc(x.title)}</em></strong> <span class="muted">by ${esc(x.author)}</span>`;
 const address = (a) => [a.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.zip}`].filter(Boolean).map(esc).join('<br>');
 
+// What went wrong with a book that arrived (matches PROBLEMS in src/server/club.js).
+const PROBLEMS = [
+  ['damaged', 'Damaged in the mail'],
+  ['condition', 'Not in the condition the club asks for'],
+  ['wrong_book', 'Wrong book or edition'],
+  ['odor', 'Smoke, pet or musty smell'],
+  ['pages', 'Missing or loose pages'],
+  ['other', 'Something else'],
+];
+
+// Thank-you lines, in the Librarian's voice, naming the other member.
 const DONE = {
-  accepted: 'Thank you. The address is below. Please mail it within 5 days.',
-  declined: 'Got it. The Book Credit went back to them.',
-  mailed: 'Marked mailed. They’ll be glad to hear it.',
-  received: 'Marked received. The sender has earned their Book Credit.',
-  received_with_problem: 'Marked received with a problem. The sender still gets their credit, and we’ve noted the problem.',
-  canceled_by_requester: 'Your request is canceled and your Book Credit is back.',
-  canceled_by_sender: 'Canceled. The Book Credit went back to them.',
+  accepted: (x) => `Thank you. ${x.to}’s address is with the book below. Please mail it by ${when(x.mailBy) || 'the date shown'}.`,
+  declined: (x) => `Got it. ${x.to}’s Book Credit has gone back to them, and the next member in line will be offered a copy.`,
+  mailed: (x) => `Thank you. ${x.to} has been told it’s on the way. You’ll earn your Book Credit when it arrives.`,
+  received: (x) => `Lovely. ${x.from} thanks you, and has earned their Book Credit.`,
+  received_with_problem: () => `Thank you for telling us. The team will look into it and write back on your Help page.`,
+  canceled_by_requester: () => `Your request is canceled, and your Book Credit is back on your card.`,
+  canceled_by_sender: (x) => `Canceled. ${x.to}’s Book Credit has gone back to them.`,
 };
+const ASK = {
+  canceled_by_requester: (x) => `Cancel your request for ${x.title}? Your Book Credit comes back to you.`,
+  canceled_by_sender: (x) => `Cancel this swap? ${x.to} gets their Book Credit back, and the book comes off your Bookshelf.`,
+  declined: (x) => `Say no to ${x.to}? Their Book Credit goes back to them, and the book stays on your Bookshelf.`,
+};
+
+let rows = new Map();
+
+function note(toSend, toMe) {
+  const ask = toSend.filter((x) => x.status === 'requested');
+  const mail = toSend.filter((x) => x.status === 'accepted');
+  const coming = toMe.filter((x) => x.status === 'mailed');
+  if (ask.length) return `${ask[0].to} would like ${ask[0].title}. Please answer by ${when(ask[0].answerBy)}.`;
+  if (mail.length) return `${mail[0].to} is waiting for ${mail[0].title}. Mail it by ${when(mail[0].mailBy)} and click Mailed so they know it’s coming.`;
+  if (coming.length) return `Nothing to mail today. ${coming[0].title} is on its way to you from ${coming[0].from}.`;
+  if (toMe.length) return `Nothing to mail today. ${toMe[0].from} has your request for ${toMe[0].title}.`;
+  return 'Nothing to mail today. Happy reading.';
+}
+
+function senderItem(x) {
+  if (x.status === 'requested') {
+    return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.<br>
+      ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')}</li>`;
+  }
+  if (x.status === 'accepted') {
+    return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
+      <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
+      ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}</li>`;
+  }
+  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.</li>`;
+}
+
+function requesterItem(x) {
+  if (x.status === 'mailed') {
+    return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Did it arrive? One click lets ${esc(x.from)} know, and they earn their Book Credit.<br>
+      ${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
+      <div class="problem-form" data-problem-form="${x.id}" hidden>
+        <fieldset><legend>What went wrong?</legend>
+          ${PROBLEMS.map(([k, label], i) => `<label><input type="radio" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> ${label}</label><br>`).join('')}
+        </fieldset>
+        <p><label for="pd-${x.id}">Tell us a little more (optional)</label><br><textarea id="pd-${x.id}" rows="3" maxlength="2000" style="width:100%"></textarea></p>
+        <p class="muted">This marks the book received and sends your note to the PaperBackSwap team, who will write back on your Help page.</p>
+        <p>${btn(x.id, 'received_with_problem', 'Send to the team', x.title)}</p>
+      </div></li>`;
+  }
+  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}<br>
+    ${btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
+}
 
 async function render(m) {
   const r = await api('requests');
   if (!r.ok) return false;
   const { toSend, toMe } = r.data;
+  rows = new Map([...toSend, ...toMe].map((x) => [String(x.id), x]));
   $('[data-name]').textContent = m.member.nickname || m.member.firstName;
-  $('[data-meta]').textContent = 'Member';
+  const level = MEMBERSHIPS[m.member.level]?.label || 'Member';
+  $('[data-meta]').textContent = [`${level} member`, m.member.joinedOn && `member since ${new Date(m.member.joinedOn + 'T12:00:00').getFullYear()}`, m.member.vacation && 'on Vacation Hold'].filter(Boolean).join(' · ');
   $('[data-stamps]').innerHTML = '';
-  $('[data-credits]').textContent = m.glance.credits;
-  $('[data-money]').textContent = `$${(m.glance.moneyCents / 100).toFixed(2)}`;
-  $('[data-granted]').textContent = '–';
-  const ask = toSend.filter((x) => x.status === 'requested');
-  const mail = toSend.filter((x) => x.status === 'accepted');
-  $('[data-note]').textContent = ask.length
-    ? `${ask[0].to} would like ${ask[0].title}. Please answer by ${when(ask[0].answerBy)}.`
-    : mail.length ? `${mail[0].to} is waiting for ${mail[0].title}. Mail it by ${when(mail[0].mailBy)} and click Mailed so they know it’s coming.`
-    : 'Nothing to mail today. Happy reading.';
-  $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map((x) => x.status === 'requested'
-    ? `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.<br>${btn(x.id, 'accepted', 'I can mail it')} ${btn(x.id, 'declined', 'I can’t mail it', 'btn-plain')}</li>`
-    : `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
-       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>${btn(x.id, 'mailed', 'Mailed')} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', 'btn-plain')}</li>`).join('')
-    : '<li>Nothing to mail right now.</li>';
-  $('[data-live-tome]').innerHTML = toMe.length ? toMe.map((x) => x.status === 'mailed'
-    ? `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Did it arrive? One click lets them know, and they earn their credit.<br>${btn(x.id, 'received', 'Mark as received')} ${btn(x.id, 'received_with_problem', 'It arrived with a problem', 'btn-plain')}</li>`
-    : `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}<br>${btn(x.id, 'canceled_by_requester', 'Cancel my request', 'btn-plain')}</li>`).join('')
-    : '<li>Nothing on the way yet.</li>';
+  $('[data-note]').textContent = note(toSend, toMe);
+  $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
+  $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';
   $('[data-live-requests]').hidden = false;
   $('[data-sample-requests]').hidden = true;
-  $('[data-reset]').hidden = true;
+  document.querySelectorAll('[data-col]').forEach((th) => (th.style.background = th.dataset.col === m.member.level ? 'var(--brand-yellow-soft)' : ''));
   return true;
 }
 
+function totals(m) {
+  if (!m) return;
+  $('[data-credits]').textContent = m.glance.credits;
+  $('[data-money]').textContent = `$${(m.glance.moneyCents / 100).toFixed(2)}`;
+  $('[data-granted]').textContent = m.glance.granted ?? 0;
+}
+
+function say2(text) {
+  const out = $('[data-live-msg]');
+  out.textContent = text;
+  out.hidden = !text;
+  out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 me().then(async (m) => {
-  if (!m || !(await render(m))) return;
+  if (!m) {
+    if (isLive()) {
+      $('[data-name]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see your Library Card.`;
+      $('[data-sample-requests]').hidden = true;
+      $('[data-note]').textContent = 'Your requests, the books you’re mailing and your balances show here once you sign in.';
+    }
+    return;
+  }
+  if (!(await render(m))) return;
+  onMe(totals);
   $('[data-live-requests]').addEventListener('click', async (e) => {
+    const p = e.target.closest('[data-problem]');
+    if (p) {
+      const form = document.querySelector(`[data-problem-form="${p.dataset.problem}"]`);
+      form.hidden = !form.hidden;
+      p.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.querySelector('input')?.focus();
+      return;
+    }
     const b = e.target.closest('[data-move]');
     if (!b) return;
     const { move: id, to } = b.dataset;
-    if (to.startsWith('canceled') && !confirm('Cancel this swap? The Book Credit goes back to the member who asked.')) return;
+    const x = rows.get(id);
+    if (ASK[to] && !confirm(ASK[to](x))) return;
     b.disabled = true;
-    const tracking = document.querySelector(`[data-trk="${id}"]`)?.value || undefined;
-    const r = await api(`requests/${id}`, { method: 'POST', body: { to, tracking } });
-    $('[data-live-msg]').textContent = r.ok ? DONE[to] : say(r);
-    const fresh = await api('me');
-    if (fresh.ok) render(fresh.data);
+    const body = { to };
+    if (to === 'mailed') body.tracking = document.querySelector(`[data-trk="${id}"]`)?.value || undefined;
+    if (to === 'received_with_problem') {
+      body.problem = document.querySelector(`input[name="pr-${id}"]:checked`)?.value || 'other';
+      body.details = document.getElementById(`pd-${id}`)?.value || undefined;
+    }
+    const r = await api(`requests/${id}`, { method: 'POST', body });
+    if (!r.ok) { b.disabled = false; say2(say(r)); return; }
+    await render(m);
+    if (to === 'accepted') {
+      say2('');
+      const at = document.querySelector(`[data-trk="${id}"]`)?.closest('li');
+      at?.insertAdjacentHTML('afterbegin', `<p class="notice" role="status">${esc(DONE.accepted({ ...x, mailBy: rows.get(id)?.mailBy }))}</p>`);
+      at?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else say2(DONE[to](x));
   });
 });

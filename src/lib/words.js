@@ -1,0 +1,25 @@
+// Plain words for the server's codes, shared by member pages and the Staff Desk.
+export const STATUS = {
+  requested: 'waiting for a yes', accepted: 'waiting to be mailed', mailed: 'in the mail',
+  received: 'arrived', received_with_problem: 'arrived with a problem', declined: 'declined', expired: 'expired (no answer in time)',
+  canceled_by_requester: 'canceled by the requester', canceled_by_sender: 'canceled by the sender', lost: 'lost in the mail',
+};
+export const REASON = {
+  opening_balance: 'Balance brought over', sample_opening_balance: 'Sample starting balance', request_hold: 'Requested a book',
+  request_return: 'Request closed, credit returned', mailed_credit: 'Book mailed arrived', swap_fee: 'Swap Fee', free_swap_used: 'Free Swap used',
+  purchase: 'Kiosk purchase', staff_adjustment: 'Adjusted by staff', market_purchase: 'PBS Market order', kiosk_fee: 'Kiosk fee',
+  market_refund: 'PBS Market refund', donation: 'Gift to a cause',
+};
+export const LEVEL = { standard: 'Standard', limited: 'Limited', alacarte: 'A la Carte' };
+export const MEMBER_STATUS = { active: 'Active', frozen: 'Frozen', closed: 'Closed' };
+
+/** Plain words for staff log entries like "adjust_balance credit +1" or "request 4 -> lost". */
+export function actionWords(a) {
+  return String(a || '')
+    .replace(/^adjust_balance money_cents ([+-]?)(\d+)/, (_, s, n) => `${s === '-' ? 'took away' : 'added'} $${(Number(n) / 100).toFixed(2)} PBS Money`)
+    .replace(/^adjust_balance credit ([+-]?)(\d+)/, (_, s, n) => `${s === '-' ? 'took away' : 'added'} ${n} Book Credit${n === '1' ? '' : 's'}`)
+    .replace(/^adjust_balance free_swap ([+-]?)(\d+)/, (_, s, n) => `${s === '-' ? 'took away' : 'added'} ${n} Free Swap${n === '1' ? '' : 's'}`)
+    .replace(/request (\d+) -> (\w+)/, (_, id, to) => `request ${id}: ${STATUS[to] || to}`)
+    .replace(/ticket (\d+) -> (\w+)/, 'question $1: $2')
+    .replace(/_/g, ' ');
+}

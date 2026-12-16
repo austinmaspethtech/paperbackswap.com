@@ -49,7 +49,8 @@ export async function startSignIn(db, mailer, email, now = new Date()) {
   const m = one(await db.query(`SELECT id FROM members WHERE email = $1 AND status = 'active'`, [addr]));
   if (!m) return { sent: true };
   const recent = one(await db.query(`SELECT count(*)::int AS n FROM sign_in_codes WHERE member_id = $1 AND created_at > $2`, [m.id, later(now, -3600e3)]));
-  if (recent.n >= AUTH.codesPerHour) throw new ClubError('too_many_codes', 429);
+  // Sample tester accounts (@example.test) aren't limited, so testers can sign in as often as they need.
+  if (recent.n >= AUTH.codesPerHour && !addr.endsWith('@example.test')) throw new ClubError('too_many_codes', 429);
   const code = randomCode();
   await db.query(`INSERT INTO sign_in_codes (member_id, code_hash, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
     [m.id, await sha256(code), now, later(now, AUTH.codeMinutes * 60e3)]);

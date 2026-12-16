@@ -12,11 +12,17 @@ export async function api(path, { method = 'GET', body } = {}) {
     });
     const type = res.headers.get('content-type') || '';
     if (!type.includes('application/json')) return { ok: false, offline: true, status: res.status, data: {} };
-    return { ok: res.ok, status: res.status, data: await res.json() };
+    const out = { ok: res.ok, status: res.status, data: await res.json() };
+    // Anything that changed something: refresh the at-a-glance numbers everywhere on the page.
+    if (method === 'POST' && res.ok && !/^\/?(sign-in|sign-out|help\/ask)/.test(path)) refreshMe();
+    return out;
   } catch {
     return { ok: false, offline: true, status: 0, data: {} };
   }
 }
+
+/** True on the real site (server behind it); false in the static preview, which uses sample data. */
+export const isLive = () => document.documentElement.dataset.live === 'true';
 
 let mePromise;
 /** The signed-in member and their at-a-glance numbers, or null. Asked once per page. */
@@ -24,6 +30,28 @@ export function me() {
   mePromise ||= api('me').then((r) => (r.ok ? r.data : null));
   return mePromise;
 }
+
+/**
+ * Ask the server for fresh numbers and tell the page ('pbs:me' event with the member, or null).
+ * The strip, Library Card totals and book pages listen for it.
+ */
+let refreshTimer;
+export function refreshMe() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    const r = await api('me');
+    const m = r.ok ? r.data : null;
+    mePromise = Promise.resolve(m);
+    document.dispatchEvent(new CustomEvent('pbs:me', { detail: m }));
+  }, 50);
+}
+/** Run fn(member) now and again whenever the numbers change. */
+export function onMe(fn) {
+  me().then(fn);
+  document.addEventListener('pbs:me', (e) => fn(e.detail));
+}
+
+export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 /** Librarian-voice messages for the server's error codes. */
 export const SAY = {
@@ -62,6 +90,17 @@ export const SAY = {
   not_mailed_yet: 'Leave feedback once their box has been mailed to you.',
   sold_out: 'Sorry, that one just sold out.',
   not_enough_money_market: 'You don’t have enough PBS Money for this order. Add some in the Kiosk.',
+  sender_away: 'The member who has that copy is away just now. Add it to your Wish List and we’ll offer you the next copy.',
+  name_needed: 'Please fill in your first and last name.',
+  bad_nickname: 'Nicknames can use letters, numbers, spaces, dots, dashes and underscores, 2 to 30 of them.',
+  nickname_taken: 'Another member already uses that nickname. Could you pick another?',
+  address_incomplete: 'Please fill in the street address and the city.',
+  bad_state: 'Please use the two-letter state code, like GA or NY. For APO and FPO, use AA, AE or AP.',
+  bad_zip: 'Please use a 5-digit ZIP code, or ZIP+4 like 30301-1234.',
+  list_full: 'That list is full. Remove a few to make room.',
+  bad_rating: 'Please choose 1 to 5 stars.',
+  bad_request: 'Something in that form wasn’t quite right. Please check it and try again.',
+  not_a_member: 'Your account isn’t active right now. Please ask the team on the Help page.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 

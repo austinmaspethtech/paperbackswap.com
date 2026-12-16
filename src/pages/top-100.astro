@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Top 100s and Honor Roll" current="/find/">
+  <h1>Top 100s and the Honor Roll</h1>
+  <p class="lead">What the club wants most, what it swaps most, and the members who mail the most books.</p>
+  <p class="notice" data-sample-only>These lists fill in from the club’s own swaps on the live test site.</p>
+  <div class="grid grid-2">
+    <section class="panel"><h2>Most wished for</h2><ol data-wished><li>Loading…</li></ol></section>
+    <section class="panel"><h2>Most swapped this year</h2><ol data-swapped><li>Loading…</li></ol></section>
+  </div>
+  <section class="panel">
+    <h2>Honor Roll</h2>
+    <p class="muted">Books mailed in the last 12 months. Members choose to be listed on My Account.</p>
+    <ol data-honor><li>Loading…</li></ol>
+  </section>
+</Base>
+<script>
+  import { api, esc } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const root = document.documentElement.dataset.root;
+  const item = (b, what) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · ${b.count} ${what}</span></li>`;
+  Promise.all([api('top-100'), api('honor-roll')]).then(([t, h]) => {
+    if (!t.ok) { for (const s of ['[data-wished]', '[data-swapped]', '[data-honor]']) $(s).innerHTML = '<li>These lists show on the live test site.</li>'; return; }
+    $('[data-wished]').innerHTML = t.data.wished.map((b) => item(b, b.count === 1 ? 'member waiting' : 'members waiting')).join('') || '<li>Nothing yet.</li>';
+    $('[data-swapped]').innerHTML = t.data.swapped.map((b) => item(b, b.count === 1 ? 'swap' : 'swaps')).join('') || '<li>Nothing yet.</li>';
+    $('[data-honor]').innerHTML = (h.ok ? h.data : []).map((x) => `<li><strong>${esc(x.nickname)}</strong> <span class="muted">${x.mailed} book${x.mailed === 1 ? '' : 's'} mailed</span></li>`).join('') || '<li>Nobody has chosen to be listed yet.</li>';
+  });
+</script>

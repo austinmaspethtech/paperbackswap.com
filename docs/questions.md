@@ -53,3 +53,7 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 28. **Old URLs (Daniel):** the redirects from old paperbackswap.com addresses are a best guess (`src/server/redirects.js`). The old server's 200 most-visited URLs would confirm them before cutover.
 29. **Box-O-Books and Book Journal details (Liese):** built from the Kiosk description (box for box, no credits, both leave feedback; the Journal as a private reading log). What did the old Book Journal actually include?
 30. **PBS Market:** the 50¢ Kiosk fee is applied to each Market order (club-rules.md). Is that right, and who ships Market orders today?
+31. **Problem books (Liese):** when a book arrives damaged or smelly, does the sender still earn the credit? Today's build says yes and lets staff give the requester a credit back.
+32. **New-member bonus (Liese):** post 10 books for 2 Book Credits. Did the old site also give 2 Free Swaps?
+33. **Giving causes (Austin):** which causes should be listed (schools, military, In Memory, Friends of PBS), and where do the credits go in practice?
+34. **Daily Digest and offer emails (Liese):** were they on by default for new members on the old site?

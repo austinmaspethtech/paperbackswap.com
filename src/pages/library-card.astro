@@ -7,8 +7,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="My Library Card" current="/library-card/">
   <div class="card">
-    <p class="muted" style="color:var(--ink)">PaperBackSwap Library Card <span class="sample">Sample</span></p>
-    <h1 data-name>Margaret E.</h1>
+    <p class="muted" style="color:var(--ink)">PaperBackSwap Library Card <span class="sample" data-sample-only>Sample</span></p>
+    <h1 data-name><span data-sample-only>Margaret E.</span></h1>
     <p data-meta></p>
     <ul class="stamps" data-stamps aria-label="Stamps"></ul>
   </div>
@@ -24,13 +24,13 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p data-note></p>
   </section>
 
+  <p data-live-msg aria-live="polite" role="status" class="notice" hidden></p>
   <section class="panel" data-live-requests hidden>
     <h2>Books to mail</h2>
     <p class="muted">Say yes within {DEADLINES.respondDays} days. Once you say “I can mail,” you have {DEADLINES.mailByDaysAfterAccept} days to mail it and {DEADLINES.markMailedGraceDays} more to mark it mailed.</p>
     <ul class="req-list" data-live-tosend></ul>
     <h2>On the way to you</h2>
     <ul class="req-list" data-live-tome></ul>
-    <p data-live-msg aria-live="polite" role="status"></p>
   </section>
   <div data-sample-requests>
   <section class="panel">
@@ -46,6 +46,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
   <section class="panel">
     <h2>Your membership</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Membership comparison">
     <table>
       <thead><tr><th scope="col"></th>{Object.entries(MEMBERSHIPS).filter(([k]) => k !== 'guest').map(([k, m]) => <th scope="col" data-col={k}>{m.label}</th>)}</tr></thead>
       <tbody>
@@ -55,17 +56,19 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
         <tr><th scope="row">Post in the forums</th><td>Yes</td><td>Yes</td><td>Read only</td></tr>
       </tbody>
     </table>
+    </div>
     <p><a href={L(`/kiosk/`)}>Change or renew in the Kiosk</a></p>
   </section>
 
-  <p><a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
-  <p><button class="btn btn-plain" data-reset>Test only: put the Sample Member back to the start</button></p>
+  <p><a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/account/`)}>My Account</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/giving/`)}>Giving</a> · <a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
+  <p data-sample-only><button class="btn btn-plain" data-reset>Test only: put the Sample Member back to the start</button></p>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
 </Base>
 <script>
   import { getState, update, reset } from '../lib/store.js';
   import { MEMBERSHIPS } from '../lib/rules.js';
   import '../live/library-card.js';
+  import { isLive } from '../lib/api.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   function render() {
@@ -82,7 +85,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     document.querySelector('[data-ontheway]').innerHTML = s.onTheWay.length ? s.onTheWay.map((t, i) => `<li><strong><em>${by[t.slug].title}</em></strong> from ${t.from}. Did it arrive? One click lets the sender know, and they earn their credit. <button class="btn btn-primary" data-received="${i}">Mark as received</button></li>`).join('') : '<li>Nothing on the way yet.</li>';
     document.querySelectorAll('[data-col]').forEach((th) => th.style.background = th.dataset.col === s.membership ? 'var(--brand-yellow-soft)' : '');
   }
-  render();
+  if (!isLive()) render(); // the real site draws the signed-in member's card instead
   document.addEventListener('click', (e) => {
     const d = e.target.dataset || {};
     if (d.mailed !== undefined) {

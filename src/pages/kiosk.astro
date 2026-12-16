@@ -4,10 +4,11 @@ import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
 ---
 <Base title="Kiosk" current="/library-card/">
   <h1>Kiosk</h1>
-  <p class="lead">Memberships, Book Credits and PBS Money. Prices are stated once, plainly. <span class="tag">Sample: nothing can be bought on the test site</span></p>
+  <p class="lead">Memberships, Book Credits and PBS Money. <span class="tag">Nothing can be bought on the test site yet.</span></p>
   <div class="grid grid-2">
     <section class="panel">
       <h2>Memberships</h2>
+      <p class="notice" data-mine hidden></p>
       <p><strong>Standard, ${MEMBERSHIPS.standard.price} a year.</strong> No Swap Fees, and room for 500 wishes.</p>
       <p><strong>Limited, ${MEMBERSHIPS.limited.price} a year.</strong> 30 requests with no Swap Fee, then 99¢ each, and room for 200 wishes.</p>
       <p><strong>A la Carte, free.</strong> A 99¢ Swap Fee with each request, and room for 100 wishes.</p>
@@ -44,4 +45,13 @@ import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
     out.textContent = p === null ? 'You can buy between 1 and 30 credits a month.' : `${n} credit${n > 1 ? 's' : ''}: $${p.toFixed(2)}`;
   };
   input.addEventListener('input', show); show();
+  import { me } from '../lib/api.js';
+  import { MEMBERSHIPS } from '../lib/rules.js';
+  me().then((m) => {
+    if (!m) return;
+    const el = document.querySelector('[data-mine]');
+    const g = m.glance;
+    el.textContent = `You’re a ${MEMBERSHIPS[m.member.level]?.label || ''} member. You have ${g.credits} Book Credit${g.credits === 1 ? '' : 's'}, $${(g.moneyCents / 100).toFixed(2)} of PBS Money${g.freeSwaps ? ` and ${g.freeSwaps} Free Swaps` : ''}.`;
+    el.hidden = false;
+  });
 </script>

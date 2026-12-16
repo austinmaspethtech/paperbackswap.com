@@ -7,10 +7,22 @@ import { ClubError, one, num } from './db.js';
 
 const OPEN = ['requested', 'accepted', 'mailed'];
 const OPEN_SQL = `('requested', 'accepted', 'mailed')`; // inlined: a fixed list, never member input
+// A copy can be asked for only while its owner is active and not on Vacation Hold.
+export const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold)`;
 const dayStr = (d) => d.toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 
 // Who may move a request to each status. 'system' moves happen only in the sweep.
+// What a requester can say went wrong with a book that arrived.
+export const PROBLEMS = {
+  damaged: 'Damaged in the mail',
+  condition: 'Not in the condition the club asks for',
+  wrong_book: 'Wrong book or edition',
+  odor: 'Smoke, pet or musty smell',
+  pages: 'Missing or loose pages',
+  other: 'Something else',
+};
+
 const ACTOR = {
   accepted: 'sender', declined: 'sender', mailed: 'sender', canceled_by_sender: 'sender',
   canceled_by_requester: 'requester', received: 'requester', received_with_problem: 'requester',
@@ -41,12 +53,14 @@ const lockMember = (t, id) => t.query(`SELECT id FROM members WHERE id = $1 AND 
 
 /** Order a posted copy. Used directly from a book page and when a Wish List offer is accepted. */
 export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null) {
+  const freedCopies = [];
   const run = async (t) => {
     if (!(await lockMember(t, memberId))) throw new ClubError('not_a_member', 403);
     const copy = one(await t.query(
-      `SELECT pc.id, pc.member_id, e.format, e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+      `SELECT pc.id, pc.member_id, e.format, e.work_id, ${SENDER_OK} AS sender_ok FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
        WHERE pc.id = $1 AND pc.removed_at IS NULL FOR UPDATE OF pc`, [copyId]));
     if (!copy) throw new ClubError('copy_gone', 409);
+    if (!copy.sender_ok) throw new ClubError('sender_away', 409);
     if (num(copy.member_id) === memberId) throw new ClubError('own_copy');
     const busy = one(await t.query(`SELECT 1 FROM requests WHERE copy_id = $1 AND status IN ${OPEN_SQL}`, [copyId]));
     if (busy) throw new ClubError('copy_gone', 409);
@@ -62,10 +76,20 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
       [copyId, memberId, copy.member_id, plan.credits, now]));
     await writeEntries(t, plan.entries, req.id);
     if (offer) await t.query(`UPDATE wish_offers SET status = 'accepted', responded_at = $2 WHERE id = $1`, [offer.id, now]);
+    // Any other open offer of this book to the same member closes: they've ordered it. The copy goes to the next in line.
+    const others = await t.query(
+      `UPDATE wish_offers o SET status = 'withdrawn', responded_at = $3
+       FROM posted_copies p, editions e
+       WHERE o.member_id = $1 AND o.status = 'open' AND o.copy_id <> $4 AND p.id = o.copy_id AND e.isbn = p.isbn AND e.work_id = $2
+       RETURNING o.copy_id`, [memberId, copy.work_id, now, copyId]);
+    freedCopies.push(...others.map((o) => num(o.copy_id)));
     await t.query(`DELETE FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, copy.work_id]);
     return { requestId: num(req.id), credits: plan.credits };
   };
-  return t0 ? run(t0) : db.tx(run);
+  if (t0) return run(t0); // inside offerCopy's transaction: nothing else to close
+  const out = await db.tx(run);
+  for (const c of freedCopies) await offerCopy(db, c, now);
+  return out;
 }
 
 /** Move a request on (accept, decline, mailed, received, cancel). `actor` is a member id or 'system'. */
@@ -89,6 +113,13 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     await t.query(`UPDATE requests SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [req.id, ...cols.map((c) => set[c])]);
     await writeEntries(t, plan.entries, req.id);
 
+    if (to === 'received_with_problem') {
+      const what = PROBLEMS[extra.problem] || PROBLEMS.other;
+      const note = String(extra.details || '').replace(/\r/g, '').trim().slice(0, 2000);
+      await t.query(
+        `INSERT INTO support_tickets (member_id, subject, body, kind, request_id, created_at) VALUES ($1, $2, $3, 'problem', $4, $5)`,
+        [req.requesterId, `Problem with a received book: ${what}`, note || what, req.id, now]);
+    }
     if (to === 'received' || to === 'received_with_problem') {
       await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
       return null;
@@ -134,10 +165,10 @@ export async function placeInLine(db, memberId, workId) {
   return r ? num(r.place) : null;
 }
 
-async function availableCopies(q, workId) {
+export async function availableCopies(q, workId) {
   const rows = await q.query(
     `SELECT pc.id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
-     WHERE e.work_id = $1 AND pc.removed_at IS NULL
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND ${SENDER_OK}
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
        AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open')
      ORDER BY pc.posted_at, pc.id`, [workId]);
@@ -154,7 +185,7 @@ export async function offerCopy(db, copyId, now = new Date()) {
     const next = await db.tx(async (t) => {
       const copy = one(await t.query(
         `SELECT pc.id, pc.member_id, e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
-         WHERE pc.id = $1 AND pc.removed_at IS NULL FOR UPDATE OF pc`, [copyId]));
+         WHERE pc.id = $1 AND pc.removed_at IS NULL AND ${SENDER_OK} FOR UPDATE OF pc`, [copyId]));
       if (!copy) return { done: 'gone' };
       const busy = one(await t.query(
         `SELECT 1 FROM requests WHERE copy_id = $1 AND status IN ${OPEN_SQL}
@@ -182,7 +213,7 @@ export async function offerCopy(db, copyId, now = new Date()) {
           await t.query('ROLLBACK TO SAVEPOINT auto'); // can't afford it: a normal offer instead
         }
       }
-      await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'wish_offer', $2)`,
+      await t.query(`INSERT INTO email_outbox (member_id, template, data) SELECT $1, 'wish_offer', $2::jsonb FROM members WHERE id = $1 AND offer_email`,
         [w.member_id, JSON.stringify({ offerId: num(offer.id), copyId })]);
       return { done: 'offered', memberId: num(w.member_id), offerId: num(offer.id) };
     });
@@ -245,8 +276,10 @@ export async function glance(db, memberId) {
             count(*) FILTER (WHERE requester_id = $1 AND status = 'mailed')::int AS to_receive,
             count(*) FILTER (WHERE sender_id = $1 AND status = 'requested')::int AS to_answer
      FROM requests WHERE sender_id = $1 OR requester_id = $1`, [memberId]));
-  const offers = one(await db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE member_id = $1 AND status = 'open'`, [memberId])).n;
-  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers };
+  const o = one(await db.query(
+    `SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'accepted')::int AS granted
+     FROM wish_offers WHERE member_id = $1`, [memberId]));
+  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted };
 }
 
 /** The work an ISBN belongs to, or null. */
@@ -259,16 +292,28 @@ export async function workForIsbn(q, isbn) {
 export async function bookStatus(db, memberId, isbn) {
   const workId = await workForIsbn(db, isbn);
   if (!workId) return { known: false };
-  const mine = one(await db.query(`SELECT id FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, workId]));
-  const req = one(await db.query(
+  const mine = memberId && one(await db.query(`SELECT id FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, workId]));
+  const req = memberId && one(await db.query(
     `SELECT r.id, r.status FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
      WHERE r.requester_id = $1 AND e.work_id = $2 AND r.status IN ${OPEN_SQL} LIMIT 1`, [memberId, workId]));
   const others = one(await db.query(
     `SELECT count(*)::int AS n FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
-     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id IS DISTINCT FROM $2 AND ${SENDER_OK}
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
-       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)`, [workId, memberId])).n;
-  return { known: true, workId, copiesFree: others, onWishList: !!mine, place: mine ? await placeInLine(db, memberId, workId) : null, openRequest: req ? { id: num(req.id), status: req.status } : null };
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id IS DISTINCT FROM $2)`, [workId, memberId])).n;
+  const holders = await db.query(
+    `SELECT coalesce(m.nickname, m.first_name || ' ' || left(m.last_name, 1) || '.') AS name, m.joined_on, pc.condition_note, e.format
+     FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN members m ON m.id = pc.member_id
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id IS DISTINCT FROM $2 AND ${SENDER_OK}
+       AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id IS DISTINCT FROM $2)
+     ORDER BY pc.posted_at, pc.id LIMIT 10`, [workId, memberId]);
+  const waiting = one(await db.query(`SELECT count(*)::int AS n FROM wishes WHERE work_id = $1 AND member_id IS DISTINCT FROM $2`, [workId, memberId])).n;
+  return {
+    known: true, workId, copiesFree: others, waiting, onWishList: !!mine, place: mine ? await placeInLine(db, memberId, workId) : null,
+    openRequest: req ? { id: num(req.id), status: req.status } : null,
+    holders: holders.map((h) => ({ name: h.name, since: h.joined_on ? new Date(h.joined_on).getUTCFullYear() : null, note: h.condition_note, format: h.format })),
+  };
 }
 
 /** Order the first free copy of this book that isn't the member's own. */
@@ -277,7 +322,7 @@ export async function orderByIsbn(db, memberId, isbn, now = new Date()) {
   if (!workId) throw new ClubError('copy_gone', 409);
   const free = await db.query(
     `SELECT pc.id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
-     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2 AND ${SENDER_OK}
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
        AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)
      ORDER BY pc.posted_at, pc.id LIMIT 1`, [workId, memberId]);

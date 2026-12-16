@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Giving" current="/community/">
+  <h1>Giving</h1>
+  <p class="lead">Give Book Credits or PBS Money to schools, libraries, the military and other good causes. The club turns them into books for readers who need them.</p>
+  <p class="notice" data-sample-only>The causes listed on the live test site are Sample causes. The real list comes from the PaperBackSwap team.</p>
+  <ul class="req-list" data-causes><li>Loading the causes…</li></ul>
+  <form class="panel" data-give hidden>
+    <h2>Give</h2>
+    <p><label for="g-cause">To</label><br /><select id="g-cause" required></select></p>
+    <p style="display:flex;gap:16px;flex-wrap:wrap">
+      <span><label for="g-kind">What</label><br /><select id="g-kind"><option value="credit">Book Credits</option><option value="money_cents">PBS Money</option></select></span>
+      <span><label for="g-amount" data-amount-label>How many</label><br /><input id="g-amount" inputmode="decimal" required style="width:8em" value="1" /></span>
+    </p>
+    <p><label for="g-memory">In memory or honor of (optional)</label><br /><input id="g-memory" maxlength="120" style="width:100%" /></p>
+    <p class="muted" data-have></p>
+    <p><button class="btn btn-primary" type="submit">Give</button></p>
+  </form>
+  <p data-gate class="muted"><a href={L('/sign-in/')}>Sign in</a> to give.</p>
+  <p data-msg aria-live="polite" role="status"></p>
+</Base>
+<script>
+  import { me, api, say, esc } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  async function load() {
+    const r = await api('causes');
+    if (!r.ok) { $('[data-causes]').innerHTML = '<li>Giving works on the live test site.</li>'; return []; }
+    $('[data-causes]').innerHTML = r.data.map((c) => `<li><strong>${esc(c.name)}</strong><br>${esc(c.description)}<br><span class="muted">${c.givers} member${c.givers === 1 ? '' : 's'} have given ${c.credits} Book Credit${c.credits === 1 ? '' : 's'} and $${(c.moneyCents / 100).toFixed(2)}.</span></li>`).join('') || '<li>No causes are open just now.</li>';
+    return r.data;
+  }
+  const kind = () => $('#g-kind').value;
+  $('#g-kind').addEventListener('change', () => { $('[data-amount-label]').textContent = kind() === 'credit' ? 'How many' : 'How much ($)'; });
+  load().then(async (causes) => {
+    const m = await me();
+    if (!m || !causes.length) return;
+    $('[data-gate]').hidden = true;
+    const form = $('[data-give]');
+    form.hidden = false;
+    $('#g-cause').innerHTML = causes.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    const have = (g) => { $('[data-have]').textContent = `You have ${g.credits} Book Credit${g.credits === 1 ? '' : 's'} and $${(g.moneyCents / 100).toFixed(2)} of PBS Money.`; };
+    have(m.glance);
+    document.addEventListener('pbs:me', (e) => e.detail && have(e.detail.glance));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const raw = Number($('#g-amount').value);
+      const amount = kind() === 'credit' ? raw : Math.round(raw * 100);
+      const name = $('#g-cause').selectedOptions[0].textContent;
+      const what = kind() === 'credit' ? `${raw} Book Credit${raw === 1 ? '' : 's'}` : `$${raw.toFixed(2)} of PBS Money`;
+      if (!confirm(`Give ${what} to ${name}? Gifts can’t be taken back.`)) return;
+      const r = await api('give', { method: 'POST', body: { causeId: $('#g-cause').value, kind: kind(), amount, inMemoryOf: $('#g-memory').value } });
+      $('[data-msg]').textContent = r.ok ? `Thank you. ${what} went to ${r.data.cause}.` : say(r);
+      if (r.ok) { form.reset(); load(); }
+    });
+  });
+</script>

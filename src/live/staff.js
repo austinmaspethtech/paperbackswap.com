@@ -1,5 +1,6 @@
 // Staff Desk. The server checks staff status on every call; this page only arranges the tools.
 import { me, api, say, esc, when } from '../lib/api.js';
+import { STATUS, REASON, LEVEL, MEMBER_STATUS, actionWords } from '../lib/words.js';
 
 const $ = (s) => document.querySelector(s);
 let current = null; // member id on the record panel
@@ -14,6 +15,16 @@ const money = (c) => `$${(Number(c) / 100).toFixed(2)}`;
 const KIND = { credit: 'Book Credits', free_swap: 'Free Swaps', money_cents: 'PBS Money' };
 const SETTLE = { requested: ['expired', 'canceled_by_requester'], accepted: ['canceled_by_sender', 'canceled_by_requester', 'expired'], mailed: ['received', 'received_with_problem', 'lost'] };
 const LABEL = { expired: 'Expire', canceled_by_requester: 'Cancel (for requester)', canceled_by_sender: 'Cancel (for sender)', received: 'Mark received', received_with_problem: 'Received, problem', lost: 'Mark lost' };
+// What each settle step does, shown before staff confirm it.
+const EFFECT = {
+  expired: 'The requester gets their Book Credit back and the book goes back on the sender’s shelf.',
+  canceled_by_requester: 'The requester gets their Book Credit back and the book goes back on the sender’s shelf.',
+  canceled_by_sender: 'The requester gets their Book Credit back and the book comes off the sender’s shelf.',
+  received: 'The sender earns their Book Credit and the swap is finished.',
+  received_with_problem: 'The sender still earns their Book Credit, the swap is finished, and a problem report is added to Questions.',
+  lost: 'The requester gets their Book Credit back. The sender does not earn one. The book comes off the shelf.',
+};
+const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
 async function overview() {
   const r = await api('admin/overview');
@@ -32,30 +43,34 @@ async function record(id) {
   current = id;
   const d = r.data;
   $('[data-rec-name]').textContent = `${d.member.name}${d.member.nickname ? ` (${d.member.nickname})` : ''}`;
-  $('[data-rec-meta]').textContent = `Member #${d.member.id}${d.member.legacyId ? ` (old #${d.member.legacyId})` : ''} · ${d.member.email} · ${d.membership} · joined ${d.member.joinedOn} · ${d.member.status}${d.member.staff ? ' · staff' : ''}`;
+  $('[data-rec-meta]').textContent = `Member #${d.member.id}${d.member.legacyId ? ` (old #${d.member.legacyId})` : ''} · ${d.member.email} · ${LEVEL[d.membership] || d.membership} · joined ${day(d.member.joinedOn)} · ${MEMBER_STATUS[d.member.status] || d.member.status}${d.member.staff ? ' · staff' : ''}`;
   $('[data-rec-balances]').innerHTML = `<strong>${d.balances.credits}</strong> Book Credits · <strong>${d.balances.freeSwaps}</strong> Free Swaps · <strong>${money(d.balances.moneyCents)}</strong> PBS Money`;
   $('[data-rec-address]').textContent = d.address ? `Mailing address: ${[d.address.line1, d.address.line2, `${d.address.city}, ${d.address.state} ${d.address.zip}`].filter(Boolean).join(', ')}` : 'No mailing address on file.';
   $('#st-status').value = d.member.status;
-  $('[data-rec-requests] tbody').innerHTML = d.requests.map((q) => `<tr><td>${q.id}</td><td>${esc(q.title)}</td><td>${q.role}</td><td>${esc(q.status)}</td>
+  $('[data-rec-requests] tbody').innerHTML = d.requests.map((q) => `<tr><td>${q.id}</td><td>${esc(q.title)}</td><td>${q.role}</td><td>${esc(STATUS[q.status] || q.status)}</td>
     <td>${(SETTLE[q.status] || []).map((to) => `<button type="button" class="btn btn-plain" data-settle="${q.id}" data-to="${to}">${LABEL[to]}</button>`).join(' ') || '–'}</td></tr>`).join('') || '<tr><td colspan="5">No requests.</td></tr>';
-  $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(l.reason)}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
-  $('[data-rec-actions]').innerHTML = d.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(a.action)} ${esc(a.target || '')} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';
+  $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(REASON[l.reason] || l.reason)}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
+  $('[data-rec-actions]').innerHTML = d.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';
   $('[data-record]').hidden = false;
 }
 
 async function ticketsAndLog() {
   const t = await api('admin/tickets');
   if (t.ok) {
-    $('[data-tickets]').innerHTML = t.data.length ? t.data.map((x) => `<div class="panel"><p><strong>${esc(x.subject)}</strong> · ${when(x.at, true)} · from ${x.memberId ? `<button type="button" class="linkish" data-open="${x.memberId}">${esc(x.replyTo)}</button>` : esc(x.replyTo)}</p>
+    $('[data-tickets]').innerHTML = t.data.length ? t.data.map((x) => `<div class="panel"><p>${x.kind === 'problem' ? '<span class="tag">Problem report</span> ' : ''}<strong>${esc(x.subject)}</strong> · ${when(x.at, true)} · from ${x.memberId ? `<button type="button" class="linkish" data-open="${x.memberId}">${esc(x.replyTo)}</button>` : esc(x.replyTo)}</p>
+      ${x.book ? `<p>Book: <em>${esc(x.book)}</em>, sent by ${esc(x.sender || 'another member')} (request ${x.requestId}).</p>` : ''}
       <p style="white-space:pre-line">${esc(x.body)}</p>
-      <p><label for="tn-${x.id}">Note (what you did)</label> <input id="tn-${x.id}" data-tnote="${x.id}" minlength="3" style="width:60%"> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="answered">Mark answered</button> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="closed">Close</button></p></div>`).join('')
+      <p><label for="tr-${x.id}">Reply to the member (they see it on their Help page${x.memberId ? '' : ' and by email'})</label><br><textarea id="tr-${x.id}" data-treply="${x.id}" rows="3" maxlength="5000" style="width:100%"></textarea></p>
+      <p><label for="tn-${x.id}">Staff note (what you did, for the log)</label> <input id="tn-${x.id}" data-tnote="${x.id}" minlength="3" style="width:60%"></p>
+      <p><button type="button" class="btn btn-primary" data-ticket="${x.id}" data-status="answered">Send reply and mark answered</button> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="closed">Close without reply</button>
+      ${x.kind === 'problem' && x.memberId ? `<button type="button" class="btn btn-plain" data-refund="${x.memberId}" data-refund-ticket="${x.id}">Give the requester a Book Credit back</button>` : ''}</p></div>`).join('')
       : '<p>No open questions.</p>';
   }
   const mo = await api('admin/market/orders');
   if (mo.ok) $('[data-market-orders]').innerHTML = mo.data.map((o) => `<li>Order ${o.id}: ${esc(o.title)} × ${o.quantity} for <button type="button" class="linkish" data-open="${o.memberId}">${esc(o.name)}</button>, ${when(o.orderedAt, true)}
     <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="shipped">Mark shipped</button> <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="canceled">Cancel and refund</button></li>`).join('') || '<li>No orders waiting.</li>';
   const l = await api('admin/actions');
-  if (l.ok) $('[data-log]').innerHTML = l.data.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(a.action)} ${esc(a.target || '')}${a.memberId ? ` (member #${a.memberId})` : ''} · “${esc(a.note)}”</li>`).join('') || '<li>Nothing yet.</li>';
+  if (l.ok) $('[data-log]').innerHTML = l.data.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))}${a.memberId ? ` (member #${a.memberId})` : ''} · “${esc(a.note)}”</li>`).join('') || '<li>Nothing yet.</li>';
 }
 
 me().then(async (m) => {
@@ -82,11 +97,29 @@ me().then(async (m) => {
     const ticket = e.target.closest('[data-ticket]');
     if (open) { await record(open.dataset.open); $('[data-record]').scrollIntoView(); }
     if (settle) {
-      const note = prompt(`Reason for “${LABEL[settle.dataset.to]}” on request ${settle.dataset.settle}:`);
-      if (!note) return;
-      const r = await api(`admin/requests/${settle.dataset.settle}`, { method: 'POST', body: { to: settle.dataset.to, note } });
-      tell(r.ok ? 'Request settled. Credits moved as the club rules say.' : say(r));
+      const box = $('[data-settle-box]');
+      box.innerHTML = `<p><strong>${LABEL[settle.dataset.to]}, request ${settle.dataset.settle}.</strong> ${EFFECT[settle.dataset.to]}</p>
+        <p><label for="settle-note">Reason (goes in the staff log)</label><br><input id="settle-note" minlength="3" maxlength="500" style="width:100%"></p>
+        <p><button type="button" class="btn btn-primary" data-settle-go="${settle.dataset.settle}" data-to="${settle.dataset.to}">Do it</button> <button type="button" class="btn btn-plain" data-settle-cancel>Never mind</button></p>`;
+      box.hidden = false;
+      box.querySelector('input').focus();
+    }
+    if (e.target.closest('[data-settle-cancel]')) $('[data-settle-box]').hidden = true;
+    const go = e.target.closest('[data-settle-go]');
+    if (go) {
+      const note = $('#settle-note').value;
+      const r = await api(`admin/requests/${go.dataset.settleGo}`, { method: 'POST', body: { to: go.dataset.to, note } });
+      tell(r.ok ? 'Done. Credits moved as the club rules say.' : say(r));
+      if (r.ok) $('[data-settle-box]').hidden = true;
       await record(current); await overview(); await ticketsAndLog();
+    }
+    const refund = e.target.closest('[data-refund]');
+    if (refund) {
+      const note = $(`[data-tnote="${refund.dataset.refundTicket}"]`).value || `Problem report ${refund.dataset.refundTicket}: credit back`;
+      if (!confirm('Add 1 Book Credit to the requester’s card? It goes in the staff log.')) return;
+      const r = await api(`admin/members/${refund.dataset.refund}/adjust`, { method: 'POST', body: { kind: 'credit', amount: 1, note } });
+      tell(r.ok ? 'Added 1 Book Credit to the requester.' : say(r));
+      await ticketsAndLog();
     }
     const morder = e.target.closest('[data-morder]');
     if (morder) {
@@ -97,8 +130,10 @@ me().then(async (m) => {
       await overview(); await ticketsAndLog();
     }
     if (ticket) {
-      const note = $(`[data-tnote="${ticket.dataset.ticket}"]`).value;
-      const r = await api(`admin/tickets/${ticket.dataset.ticket}`, { method: 'POST', body: { status: ticket.dataset.status, note } });
+      const reply = ticket.dataset.status === 'answered' ? $(`[data-treply="${ticket.dataset.ticket}"]`).value.trim() : '';
+      if (ticket.dataset.status === 'answered' && !reply) { tell('Please write a reply first. The member will see it on their Help page.'); return; }
+      const note = $(`[data-tnote="${ticket.dataset.ticket}"]`).value || (reply ? 'Replied to the member' : '');
+      const r = await api(`admin/tickets/${ticket.dataset.ticket}`, { method: 'POST', body: { status: ticket.dataset.status, note, reply: reply || undefined } });
       tell(r.ok ? 'Saved.' : say(r));
       await overview(); await ticketsAndLog();
     }
@@ -106,7 +141,7 @@ me().then(async (m) => {
 
   $('[data-adjust]').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const r = await api(`admin/members/${current}/adjust`, { method: 'POST', body: { kind: $('#adj-kind').value, amount: Number($('#adj-amount').value), note: $('#adj-note').value } });
+    const r = await api(`admin/members/${current}/adjust`, { method: 'POST', body: { kind: $('#adj-kind').value, amount: $('#adj-kind').value === 'money_cents' ? Math.round(Number($('#adj-amount').value) * 100) : Number($('#adj-amount').value), note: $('#adj-note').value } });
     tell(r.ok ? 'Balance adjusted and logged.' : say(r));
     if (r.ok) { e.target.reset(); await record(current); await ticketsAndLog(); }
   });

@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Cover from '../../components/Cover.astro';
+import BookLiveSections from '../../components/BookLiveSections.astro';
 import { books } from '../../data/catalog.js';
 import { SAMPLE_MEMBERS } from '../../lib/sample.js';
 export function getStaticPaths() {
@@ -12,8 +13,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
 ---
 <Base title={book.title} current="/find/">
-  <div class="grid grid-2">
-    <div style="max-width:260px"><Cover book={book} /></div>
+  <div class="grid grid-2 book-top">
+    <div class="book-cover"><Cover book={book} size="L" /></div>
     <div>
       <h1><em>{book.title}</em></h1>
       <p class="lead">by {book.author}</p>
@@ -21,13 +22,15 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
       <p class="muted">ISBN {book.isbns.join(' · ')}{book.isbns.length > 1 ? ' (editions grouped together)' : ''}</p>
       <div class="panel">
         <p data-avail data-copies={book.copies}>{book.copies > 0 ? 'Available now.' : 'No copies right now. Add it to your Wish List and we’ll let you know the moment one is posted.'}</p>
-        <p><strong>{book.wishers} members</strong> are waiting for this one. If it’s on your shelf, someone would love it.</p>
+        <p data-sample-only><strong>{book.wishers} members</strong> are waiting for this one. If it’s on your shelf, someone would love it. <span class="sample">Sample</span></p>
+        <p data-waiting data-live-only></p>
         <p data-cost class="muted"></p>
         <p style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" data-order hidden={book.copies === 0}>Order This Book</button>
           <button class="btn btn-plain" data-wish>+ Wish List</button>
         </p>
-        <p data-msg aria-live="polite"></p>
+        <div data-msg aria-live="polite"></div>
+        <BookLiveSections />
       </div>
     </div>
   </div>
@@ -38,12 +41,12 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     <p class="muted" data-credit></p>
   </section>
   {holders.length > 0 && (
-    <section class="panel">
+    <section class="panel" data-sample-only>
       <h2>On these members’ shelves <span class="sample">Sample</span></h2>
       <ul>{holders.map((m) => <li>{m.name} of {m.town}, member since {m.since}</li>)}</ul>
     </section>
   )}
-  <section class="panel">
+  <section class="panel" data-sample-only>
     <h2>What members say <span class="sample">Sample</span></h2>
     <p class="later">Member reviews will appear here. <span class="tag">Coming later</span></p>
   </section>
@@ -78,30 +81,28 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     : cost.usesFreeSwap ? `Uses ${credits} and one Free Swap. You have ${s.credits} credits.`
     : cost.fee ? `Uses ${credits} and a 99¢ Swap Fee from your PBS Money. You have ${s.credits} credits.`
     : `Uses ${credits}. You have ${s.credits}.`;
-  // Signed in on the live site: real copies, real ordering, real Wish List. Otherwise the sample below.
-  import { me, api, say } from '../../lib/api.js';
-  let live = false;
+  // The real site: live copies, ordering, Wish List, lists and reviews (src/live/book.js). Otherwise the sample below.
+  import { isLive, me, api, say } from '../../lib/api.js';
+  import { liveBook } from '../../live/book.js';
+  const live = isLive();
   const isbn = book.isbns[0];
-  const orderBtn = document.querySelector('[data-order]');
-  me().then(async (m) => {
-    if (!m) return;
-    const st = await api(`books/${isbn}/status`);
-    if (!st.ok || !st.data.known) return; // not in the club's catalog yet: keep the sample view
-    live = true;
-    const d = st.data;
-    const c = m.glance.credits;
-    avail.textContent = d.openRequest ? 'You’ve already requested this one.' : d.copiesFree > 0 ? `${d.copiesFree} ${d.copiesFree > 1 ? 'copies' : 'copy'} on members’ shelves right now.` : 'No copies right now. Add it to your Wish List and we’ll let you know the moment one is posted.';
-    costEl.textContent = `Uses ${book.format === 'Audio CD' ? 2 : 1} Book Credit${book.format === 'Audio CD' ? 's' : ''}. You have ${c}.`;
-    orderBtn.hidden = !(d.copiesFree > 0) || !!d.openRequest;
-    if (d.onWishList) msg.textContent = `It’s on your Wish List. You’re #${d.place} in line.`;
-  });
-  orderBtn?.addEventListener('click', async () => {
-    if (!live) return;
-    orderBtn.disabled = true;
-    const r = await api(`books/${isbn}/order`, { method: 'POST' });
-    msg.textContent = r.ok ? 'Requested. The member who has it has 4 days to say yes, and we’ll tell you when it’s on its way.' : say(r);
-    if (!r.ok) orderBtn.disabled = false;
-  });
+  if (live) {
+    costEl.textContent = '';
+    avail.textContent = 'Checking the shelves…';
+    document.querySelector('[data-order]').hidden = true;
+    liveBook({ isbn, title: book.title, audio: book.format === 'Audio CD' }).then(async (ok) => {
+      if (ok) return;
+      // Not in the club's catalog yet: nobody has posted it. Members can still wish for it.
+      avail.textContent = 'No member has posted this book yet. Add it to your Wish List and we’ll offer you the first copy posted.';
+      const m = await me();
+      const w = document.querySelector('[data-wish]');
+      if (!m) { w.hidden = true; costEl.innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to add it to your Wish List.`; return; }
+      w.addEventListener('click', async () => {
+        const r = await api(`books/${isbn}/wish`, { method: 'POST' });
+        msg.textContent = r.ok ? `On your Wish List. You’re #${r.data.place || 1} in line.` : say(r);
+      });
+    });
+  }
   document.querySelector('[data-order]')?.addEventListener('click', () => {
     if (live) return;
     if (!cost.allowed) {
@@ -113,16 +114,11 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     document.querySelector('[data-order]').disabled = true;
   });
   document.querySelector('[data-wish]').addEventListener('click', async () => {
-    if (live) {
-      const r = await api(`books/${isbn}/wish`, { method: 'POST' });
-      msg.innerHTML = '';
-      msg.textContent = r.ok ? (r.data.place ? `On your Wish List. You’re #${r.data.place} in line.` : 'It’s on your Wish List, and a copy is being offered to you now. Check your Wish List.') : say(r);
-      return;
-    }
+    if (live) return;
     const st = getState();
     if (st.wishes.some((w) => w.slug === book.slug)) { msg.textContent = 'It’s already on your Wish List.'; return; }
     if (!canAddWish(st.wishes.length, st.membership)) { msg.textContent = `Your Wish List is full (${MEMBERSHIPS[st.membership].wishLimit}). Remove one to make room.`; return; }
     update((x) => ({ ...x, wishes: [...x.wishes, { id: 'w' + Date.now(), slug: book.slug, addedAt: new Date().toISOString().slice(0, 10) }] }));
-    msg.innerHTML = `Added to your Wish List. You’re #${book.wishers + 1} in line. <a href="${L('/wish-list/')}">See your Wish List</a>`;
+    msg.innerHTML = `Added to your Wish List. You’re #${book.wishers + 1} in line. <a href="${document.documentElement.dataset.root}wish-list/index.html">See your Wish List</a>`;
   });
 </script>

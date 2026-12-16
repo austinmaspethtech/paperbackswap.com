@@ -3,12 +3,13 @@
 import { ClubError, num } from './db.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut } from './auth.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
-import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn } from './club.js';
+import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf } from './club.js';
 import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from './member.js';
-import { forums, topics, topic, newTopic, reply, askTeam } from './community.js';
+import { forums, topics, topic, newTopic, reply, askTeam, myQuestions } from './community.js';
 import * as admin from './admin.js';
 import { searchBooks } from './search.js';
 import * as svc from './services.js';
+import * as acct from './account.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
@@ -46,6 +47,7 @@ const ROUTES = [
     if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
     return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
   }],
+  ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
 
   ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit') }), 200, { 'cache-control': 'public, max-age=60' })],
@@ -56,16 +58,21 @@ const ROUTES = [
   ['GET', `/api/topics/${ID}`, 'public', async (c) => json(await topic(c.db, num(c.m[1])))],
   ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now))],
   ['POST', `/api/topics/${ID}`, 'member', async (c) => json(await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
+  ['GET', '/api/help/mine', 'member', async (c) => json(await myQuestions(c.db, c.me.id))],
   ['POST', '/api/help/ask', 'public', async (c) => json(await askTeam(c.db, c.me?.id || null, c.body, c.now))],
 
   // The member's own things
-  ['GET', '/api/me', 'member', async (c) => json({ member: c.me, glance: await glance(c.db, c.me.id) })],
-  ['GET', `/api/books/${ISBN}/status`, 'member', async (c) => json(await bookStatus(c.db, c.me.id, isbnOr400(c.m[1])))],
+  ['GET', '/api/me', 'member', async (c) => {
+    const [x] = await c.db.query(`SELECT joined_on, vacation_hold FROM members WHERE id = $1`, [c.me.id]);
+    const member = { ...c.me, level: await membershipOf(c.db, c.me.id, c.now), joinedOn: x?.joined_on ? new Date(x.joined_on).toISOString().slice(0, 10) : null, vacation: !!x?.vacation_hold };
+    return json({ member, glance: await glance(c.db, c.me.id) });
+  }],
+
   ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now))],
   ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now))],
-  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking }))],
+  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details }))],
   ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
   ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
   ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
@@ -102,7 +109,24 @@ const ROUTES = [
   ['POST', `/api/admin/requests/${ID}`, 'staff', async (c) => json(await admin.settleRequest(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['POST', '/api/admin/moderate', 'staff', async (c) => json(await admin.moderate(c.db, c.me.id, c.body.kind, num(c.body.id), c.body.hidden, c.body.note))],
   ['GET', '/api/admin/tickets', 'staff', async (c) => json(await admin.tickets(c.db, c.url.searchParams.get('status') || 'open'))],
-  ['POST', `/api/admin/tickets/${ID}`, 'staff', async (c) => json(await admin.closeTicket(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note))],
+  ['POST', `/api/admin/tickets/${ID}`, 'staff', async (c) => json(await admin.closeTicket(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note, c.body.reply))],
+  // My Account, history, lists, Giving, reviews, Top 100s and Honor Roll.
+  ['GET', '/api/account', 'member', async (c) => json(await acct.account(c.db, c.me.id, c.now))],
+  ['POST', '/api/account/profile', 'member', async (c) => json(await acct.updateProfile(c.db, c.me.id, c.body))],
+  ['POST', '/api/account/address', 'member', async (c) => json(await acct.updateAddress(c.db, c.me.id, c.body))],
+  ['POST', '/api/account/prefs', 'member', async (c) => json(await acct.setPrefs(c.db, c.me.id, c.body))],
+  ['POST', '/api/account/vacation', 'member', async (c) => json(await acct.setVacation(c.db, c.me.id, c.body.on === true, c.now))],
+  ['GET', '/api/history', 'member', async (c) => json(await acct.history(c.db, c.me.id, { before: c.url.searchParams.get('before') }))],
+  ['GET', '/api/lists', 'member', async (c) => json(await acct.myLists(c.db, c.me.id))],
+  ['POST', '/api/lists', 'member', async (c) => json(await acct.addToList(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
+  ['POST', `/api/lists/${ID}/remove`, 'member', async (c) => json(await acct.removeFromList(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/causes', 'public', async (c) => json(await acct.causes(c.db))],
+  ['POST', '/api/give', 'member', async (c) => json(await acct.give(c.db, c.me.id, c.body, c.now))],
+  ['GET', `/api/works/${ID}/my-review`, 'member', async (c) => json({ review: await acct.myReview(c.db, c.me.id, num(c.m[1])) })],
+  ['POST', `/api/works/${ID}/review`, 'member', async (c) => json(await acct.writeReview(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/works/${ID}/review/remove`, 'member', async (c) => json(await acct.removeReview(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/top-100', 'public', async (c) => json(await acct.top100(c.db), 200, { 'cache-control': 'public, max-age=600' })],
+  ['GET', '/api/honor-roll', 'public', async (c) => json(await acct.honorRoll(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 

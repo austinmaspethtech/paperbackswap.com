@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="My History" current="/library-card/">
+  <h1>My History</h1>
+  <p class="lead">Every Book Credit, Free Swap and cent of PBS Money in and out, and every swap you’ve finished.</p>
+  <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your history.</p>
+  <div data-member-area hidden>
+    <p class="lead" data-totals></p>
+    <section class="panel">
+      <h2>Credits and PBS Money</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Credits and PBS Money">
+        <table><thead><tr><th scope="col">Date</th><th scope="col">What happened</th><th scope="col">Book</th><th scope="col">Change</th></tr></thead><tbody data-ledger></tbody></table>
+      </div>
+      <p><button type="button" class="btn btn-plain" data-more hidden>Show older</button></p>
+    </section>
+    <section class="panel">
+      <h2>Finished swaps</h2>
+      <ul class="req-list" data-swaps></ul>
+    </section>
+  </div>
+</Base>
+<script>
+  import { me, api, esc, when } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const STATUS = {
+    received: 'arrived', received_with_problem: 'arrived with a problem', declined: 'declined', expired: 'expired (no answer in time)',
+    canceled_by_requester: 'canceled by the requester', canceled_by_sender: 'canceled by the sender', lost: 'marked lost in the mail',
+  };
+  const change = (e) => {
+    const sign = e.amount > 0 ? '+' : '−';
+    const n = Math.abs(e.amount);
+    if (e.kind === 'money_cents') return `${sign}$${(n / 100).toFixed(2)}`;
+    return `${sign}${n} ${e.kind === 'credit' ? (n === 1 ? 'Book Credit' : 'Book Credits') : (n === 1 ? 'Free Swap' : 'Free Swaps')}`;
+  };
+  let before = null;
+  async function more() {
+    const r = await api(`history${before ? `?before=${before}` : ''}`);
+    if (!r.ok) return false;
+    const d = r.data;
+    if (!before) {
+      $('[data-totals]').textContent = `You’ve mailed ${d.totals.sent} book${d.totals.sent === 1 ? '' : 's'} and received ${d.totals.received}.`;
+      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? 'You sent it' : 'Sent to you'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}</li>`).join('') || '<li>No finished swaps yet.</li>';
+    }
+    $('[data-ledger]').insertAdjacentHTML('beforeend', d.entries.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${change(e)}</td></tr>`).join('') || (before ? '' : '<tr><td colspan="4">Nothing yet.</td></tr>'));
+    before = d.more;
+    $('[data-more]').hidden = !before;
+    return true;
+  }
+  me().then(async (m) => {
+    if (!m || !(await more())) return;
+    $('[data-gate]').hidden = true;
+    $('[data-member-area]').hidden = false;
+    $('[data-more]').addEventListener('click', more);
+  });
+</script>

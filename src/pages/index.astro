@@ -10,8 +10,8 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 ---
 <Base title="Home" current="/">
   <section class="panel">
-    <h1 data-greeting>Welcome back, Margaret.</h1>
-    <p class="lead" data-waiting>You have 1 book to mail and 1 on its way to you.</p>
+    <h1 data-greeting>Welcome to PaperBackSwap.</h1>
+    <p class="lead" data-waiting>A book club by mail, run by readers since 2004. Post the books you’re done with. Request the ones you’ve been looking for.</p>
     <form action={L(`/find/`)} role="search" style="display:flex;gap:8px;flex-wrap:wrap">
       <label for="q-home" class="skip">Search books</label>
       <input id="q-home" type="search" name="q" placeholder="What are you looking for?" style="flex:1;min-width:200px" />
@@ -47,13 +47,15 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 
   <section aria-labelledby="wished">
     <h2 id="wished">Most wished for</h2>
-    <ul class="shelf">
+    <ul class="shelf" data-live-only data-most-wished></ul>
+    <p data-live-only><a href={L('/top-100/')}>See the Top 100s</a> · <a href={L('/club-wish-list/')}>Club Wish List</a></p>
+    <ul class="shelf" data-sample-only>
       {mostWished.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.wishers} members waiting</span></li>)}
     </ul>
   </section>
 
   <div class="grid grid-2" style="margin-top:24px">
-    <section class="panel" aria-labelledby="honor">
+    <section class="panel" aria-labelledby="honor" data-sample-only>
       <h2 id="honor">December Honor Roll <span class="sample">Sample</span></h2>
       <p><strong>Member of the Month: {SAMPLE_MEMBERS[2].name}</strong> of {SAMPLE_MEMBERS[2].town}, in the club since {SAMPLE_MEMBERS[2].since}. She mailed 38 books this month, every one wrapped like a gift.</p>
       <p><a href={L(`/community/`)}>See the whole Honor Roll</a></p>
@@ -68,16 +70,30 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 </Base>
 <script>
   import { getState } from '../lib/store.js';
-  const s = getState();
+  import { me, api, esc, isLive } from '../lib/api.js';
   const g = document.querySelector('[data-greeting]');
   const w = document.querySelector('[data-waiting]');
-  if (s.membership === 'guest') {
-    g.textContent = 'Welcome to PaperBackSwap.';
-    w.textContent = 'A book club by mail, run by readers since 2004. Post the books you’re done with. Request the ones you’ve been looking for.';
-  } else {
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  function greet(name, { toMail = 0, toReceive = 0, toAnswer = 0, offers = 0 }) {
+    g.textContent = `Welcome back, ${name}.`;
     const parts = [];
-    if (s.toMail.length) parts.push(`${s.toMail.length} book${s.toMail.length > 1 ? 's' : ''} to mail`);
-    if (s.onTheWay.length) parts.push(`${s.onTheWay.length} on its way to you`);
-    w.textContent = parts.length ? `You have ${parts.join(' and ')}.` : 'Nothing is waiting on you today. A good day to browse.';
+    if (toAnswer) parts.push(`${plural(toAnswer, 'request')} to answer`);
+    if (offers) parts.push(`${plural(offers, 'Wish List offer')} waiting`);
+    if (toMail) parts.push(`${plural(toMail, 'book')} to mail`);
+    if (toReceive) parts.push(`${toReceive === 1 ? '1 book' : `${toReceive} books`} on the way to you`);
+    w.textContent = parts.length ? `You have ${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Nothing is waiting on you today. A good day to browse.';
+  }
+  if (!isLive()) {
+    const s = getState();
+    if (s.membership !== 'guest') greet('Margaret', { toMail: s.toMail.length, toReceive: s.onTheWay.length });
+  } else {
+    me().then((m) => { if (m) greet(m.member.nickname || m.member.firstName, m.glance); });
+    const root = document.documentElement.dataset.root;
+    api('top-100').then((r) => {
+      const box = document.querySelector('[data-most-wished]');
+      const list = r.ok ? r.data.wished.slice(0, 6) : [];
+      box.innerHTML = list.length ? list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="https://covers.openlibrary.org/b/isbn/${b.isbn}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><span class="t">${esc(b.title)}</span></a><span class="muted">${plural(b.count, 'member')} waiting</span></li>`).join('')
+        : '<li>Nothing on members’ Wish Lists yet.</li>';
+    });
   }
 </script>

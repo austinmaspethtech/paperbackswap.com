@@ -17,9 +17,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p>What’s the book you’ve never found at a thrift store? Start there.</p>
     <p><a class="btn btn-primary" href={L(`/find/`)}>Find a book</a></p>
   </div>
-  <p data-live-msg aria-live="polite" role="status"></p>
+  <div data-live-msg aria-live="polite" role="status"></div>
   <p class="muted">The line is first come, first served by the date you wished. If someone ahead of you was on hold or on vacation, they step back in at their old place when they return.</p>
-  <p><button class="btn btn-plain" data-grant>Test only: grant a wish</button></p>
+  <p data-sample-only><button class="btn btn-plain" data-grant>Test only: grant a wish</button></p>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
 </Base>
 <script>

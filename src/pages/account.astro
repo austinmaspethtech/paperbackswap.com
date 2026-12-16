@@ -1,0 +1,102 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="My Account" current="/library-card/">
+  <h1>My Account</h1>
+  <p class="lead">Your name, mailing address, email choices and Vacation Hold.</p>
+  <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your account. <span data-sample-only>(Account settings work on the live test site.)</span></p>
+  <div data-member-area hidden>
+    <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+
+    <section class="panel">
+      <h2>Vacation Hold</h2>
+      <p data-vac-status></p>
+      <p class="muted">While you’re away, nobody can request the books on your Bookshelf, and Wish List offers wait for you (auto-request wishes still order for you). Your place in every line is kept.</p>
+      <p><button type="button" class="btn btn-primary" data-vacation></button></p>
+    </section>
+
+    <form class="panel" data-profile>
+      <h2>Your name</h2>
+      <p class="muted">Your first name (or nickname) is what other members see. Your last name goes on mailing labels only.</p>
+      <p><label for="a-first">First name</label><br /><input id="a-first" name="firstName" autocomplete="given-name" maxlength="60" required /></p>
+      <p><label for="a-last">Last name</label><br /><input id="a-last" name="lastName" autocomplete="family-name" maxlength="60" required /></p>
+      <p><label for="a-nick">Nickname (optional)</label><br /><input id="a-nick" name="nickname" maxlength="30" /></p>
+      <p class="muted">Email: <span data-email></span>. To change it, please ask the team on the <a href={L('/help/')}>Help</a> page.</p>
+      <p><button class="btn btn-primary" type="submit">Save my name</button></p>
+    </form>
+
+    <form class="panel" data-address>
+      <h2>Mailing address</h2>
+      <p class="muted">Members only see it once they’ve agreed to mail you a book. For APO, FPO or DPO addresses, use AA, AE or AP as the state.</p>
+      <p><label for="a-line1">Street address</label><br /><input id="a-line1" name="line1" autocomplete="address-line1" maxlength="120" required style="width:100%" /></p>
+      <p><label for="a-line2">Apartment, suite, unit (optional)</label><br /><input id="a-line2" name="line2" autocomplete="address-line2" maxlength="120" style="width:100%" /></p>
+      <p style="display:flex;gap:16px;flex-wrap:wrap">
+        <span><label for="a-city">City</label><br /><input id="a-city" name="city" autocomplete="address-level2" maxlength="60" required /></span>
+        <span><label for="a-state">State</label><br /><input id="a-state" name="state" autocomplete="address-level1" maxlength="2" required style="width:5em;text-transform:uppercase" /></span>
+        <span><label for="a-zip">ZIP code</label><br /><input id="a-zip" name="zip" autocomplete="postal-code" inputmode="numeric" maxlength="10" required style="width:8em" /></span>
+      </p>
+      <p><button class="btn btn-primary" type="submit">Save my address</button></p>
+    </form>
+
+    <form class="panel" data-prefs>
+      <h2>Email and privacy</h2>
+      <p><input type="checkbox" id="p-offerEmail" name="offerEmail" /> <label for="p-offerEmail">Email me when a book on my Wish List is offered to me (you have 48 hours to answer)</label></p>
+      <p><input type="checkbox" id="p-digestEmail" name="digestEmail" /> <label for="p-digestEmail">Send me the Daily Digest: one email a day with anything waiting on me</label></p>
+      <p><input type="checkbox" id="p-honorRoll" name="honorRoll" /> <label for="p-honorRoll">Show my nickname on the Honor Roll (needs a nickname)</label></p>
+      <p class="muted">Emails about your own swaps (a request to answer, a book on its way) always go out.</p>
+      <p><button class="btn btn-primary" type="submit">Save my choices</button></p>
+    </form>
+
+    <section class="panel">
+      <h2>Your membership</h2>
+      <p data-my-membership></p>
+      <p><a href={L('/kiosk/')}>Renew or change it in the Kiosk</a> · <a href={L('/history/')}>My History</a> · <a href={L('/my-lists/')}>My Book Lists</a></p>
+    </section>
+  </div>
+</Base>
+<script>
+  import { me, api, say } from '../lib/api.js';
+  import { MEMBERSHIPS } from '../lib/rules.js';
+  const $ = (s) => document.querySelector(s);
+  const msg = $('[data-msg]');
+  const tell = (t) => { msg.textContent = t; msg.hidden = !t; msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  let a;
+  async function load() {
+    const r = await api('account');
+    if (!r.ok) return false;
+    a = r.data;
+    $('#a-first').value = a.firstName; $('#a-last').value = a.lastName; $('#a-nick').value = a.nickname || '';
+    $('[data-email]').textContent = a.email;
+    if (a.address) for (const k of ['line1', 'line2', 'city', 'state', 'zip']) $(`#a-${k}`).value = a.address[k] || '';
+    for (const k of ['offerEmail', 'digestEmail', 'honorRoll']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];
+    $('[data-vac-status]').textContent = a.vacation ? `You’re on Vacation Hold${a.vacationSince ? ` since ${new Date(a.vacationSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Welcome back whenever you’re ready.` : 'You’re home and swapping.';
+    $('[data-vacation]').textContent = a.vacation ? 'I’m back: end my Vacation Hold' : 'Start my Vacation Hold';
+    const level = MEMBERSHIPS[a.membership.level]?.label || 'Member';
+    $('[data-my-membership]').textContent = `${level}${a.membership.endsOn ? `, renews ${new Date(a.membership.endsOn + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}. Member since ${new Date(a.joinedOn + 'T12:00:00').getFullYear()}.`;
+    return true;
+  }
+  me().then(async (m) => {
+    if (!m || !(await load())) return;
+    $('[data-gate]').hidden = true;
+    $('[data-member-area]').hidden = false;
+    const form = (sel, path, body, ok) => $(sel).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api(path, { method: 'POST', body: body(e.target) });
+      tell(r.ok ? ok(r.data) : say(r));
+      if (r.ok) load();
+    });
+    form('[data-profile]', 'account/profile', (f) => ({ firstName: f.firstName.value, lastName: f.lastName.value, nickname: f.nickname.value }), () => 'Saved. Thank you.');
+    form('[data-address]', 'account/address', (f) => ({ line1: f.line1.value, line2: f.line2.value, city: f.city.value, state: f.state.value, zip: f.zip.value }),
+      (d) => d.military ? 'Saved. We’ve marked it as a military address, so senders know to use the customs form.' : 'Saved. Books will come to this address.');
+    form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked }), () => 'Your choices are saved.');
+    $('[data-vacation]').addEventListener('click', async () => {
+      const on = !a.vacation;
+      if (on && !confirm('Start your Vacation Hold? Nobody can request your books until you come back.')) return;
+      const r = await api('account/vacation', { method: 'POST', body: { on } });
+      tell(r.ok ? (on ? 'Enjoy your time away. Your books are paused until you come back.' : `Welcome back. Your books are available again${r.data.offered ? `, and ${r.data.offered} ${r.data.offered === 1 ? 'has' : 'have'} been offered to members who were waiting` : ''}.`) : say(r));
+      load();
+    });
+  });
+</script>

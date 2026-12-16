@@ -8,7 +8,7 @@ import Base from '../layouts/Base.astro';
     <ul class="check" data-list></ul>
     <p data-progress></p>
   </div>
-  <div class="panel">
+  <div class="panel" data-sample-only>
     <h2>A note from your Tour Guide <span class="sample">Sample</span></h2>
     <p>Hello and welcome. I’m Dale, and I’ve been swapping since 2014. If anything is confusing, I’m happy to help.</p>
     <p class="later">Send Dale a message <span class="tag">Coming later</span></p>
@@ -16,17 +16,39 @@ import Base from '../layouts/Base.astro';
 </Base>
 <script>
   import { getState } from '../lib/store.js';
-  const s = getState();
-  const items = [
-    ['Post 5 books to your Bookshelf', s.bookshelf.length >= 5, '/bookshelf/'],
-    ['Add 10 books to your Wish List', s.wishes.length >= 10, '/find/'],
-    ['Say hello in the forums', !!s.saidHello, '/community/'],
-    ['Mail your first book', s.booksMailed > 0, '/library-card/'],
-    ['Get your first Stamp', s.stamps.length > 0, '/library-card/'],
-  ];
+  import { NEW_MEMBER_BONUS } from '../lib/rules.js';
+  import { me, api, isLive } from '../lib/api.js';
   import { linkFrom } from '../lib/link.js';
   const L = (p) => linkFrom(document.documentElement.dataset.root, p);
-  document.querySelector('[data-list]').innerHTML = items.map(([t, done, href]) => `<li class="${done ? 'done' : ''}"><a href="${L(href)}">${t}</a></li>`).join('');
-  const n = items.filter((i) => i[1]).length;
-  document.querySelector('[data-progress]').textContent = `${n} of ${items.length} done. There’s no rush.`;
+  const draw = (items) => {
+    document.querySelector('[data-list]').innerHTML = items.map(([t, done, href]) => `<li class="${done ? 'done' : ''}"><a href="${L(href)}">${t}</a>${done ? ' <span class="skip">(done)</span>' : ''}</li>`).join('');
+    const n = items.filter((i) => i[1]).length;
+    document.querySelector('[data-progress]').textContent = `${n} of ${items.length} done. There’s no rush.`;
+  };
+  const post = `Post ${NEW_MEMBER_BONUS.postAtLeast} books to your Bookshelf (we’ll add ${NEW_MEMBER_BONUS.credits} Book Credits to start you off)`;
+  if (!isLive()) {
+    const s = getState();
+    draw([
+      [post, s.bookshelf.length >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
+      ['Add 10 books to your Wish List', s.wishes.length >= 10, '/find/'],
+      ['Say hello in the forums', !!s.saidHello, '/community/'],
+      ['Mail your first book', s.booksMailed > 0, '/library-card/'],
+      ['Check your mailing address', false, '/account/'],
+    ]);
+  } else {
+    me().then(async (m) => {
+      if (!m) {
+        document.querySelector('[data-progress]').innerHTML = `<a href="${L('/sign-in/')}">Sign in</a> to see your own checklist.`;
+        return;
+      }
+      const [shelf, wishes, hist, acct] = await Promise.all([api('bookshelf'), api('wishes'), api('history'), api('account')]);
+      draw([
+        [post, (shelf.data?.length || 0) >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
+        ['Add 10 books to your Wish List', (wishes.data?.length || 0) >= 10, '/find/'],
+        ['Say hello in the forums', false, '/community/'],
+        ['Mail your first book', (hist.data?.totals?.sent || 0) > 0, '/library-card/'],
+        ['Check your mailing address', !!acct.data?.address, '/account/'],
+      ]);
+    });
+  }
 </script>

@@ -77,6 +77,17 @@ try {
       ['Sample: A Thank-You Book', 'Sample Author', 'mab', 199, 20, 'Sample Member Appreciation Book.'],
     ]) await q(`INSERT INTO market_items (title, author, kind, price_cents, stock, blurb) VALUES ($1, $2, $3, $4, $5, $6)`, [title, author, kind, price, stock, blurb]);
   }
+  if (!(await q(`SELECT 1 FROM causes LIMIT 1`)).length) {
+    for (const [slug, name, description] of [
+      ['sample-schools', 'Sample: School libraries', 'Sample cause. Book Credits go to school librarians who request books for their shelves.'],
+      ['sample-military', 'Sample: Books for the military', 'Sample cause. Books mailed to service members overseas.'],
+      ['sample-in-memory', 'Sample: In Memory', 'Sample cause. Give in memory of a reader you miss.'],
+      ['sample-friends', 'Sample: Friends of PBS', 'Sample cause. Helps members who are going through a hard time keep swapping.'],
+    ]) await q(`INSERT INTO causes (slug, name, description) VALUES ($1, $2, $3)`, [slug, name, description]);
+  }
+  // Sample nicknames so the Honor Roll has someone on it once they mail books.
+  await q(`UPDATE members SET nickname = 'SampleSam', honor_roll = true WHERE email = 'sample-sender@example.test' AND nickname IS NULL`);
+  await q(`UPDATE members SET nickname = 'SampleShelby', honor_roll = true WHERE email = 'sample-shelf@example.test' AND nickname IS NULL`);
   await c.query('COMMIT');
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
 } catch (e) {

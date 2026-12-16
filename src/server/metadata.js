@@ -26,6 +26,14 @@ export function cleanText(s, max = 2000) {
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
     .replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  // Open Library descriptions often end with a "----" line and "Also contained in:" links. Keep the story only.
+  t = t.split(/\n\s*-{3,}\s*\n|\n\s*-{3,}\s*$/)[0]
+    .replace(/^\s*(Also contained in|See also|Contains):?.*$/gim, '')
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)]*\)/g, '$1')   // [text](link) -> text
+    .replace(/\[\d+\]:\s*\S+/g, '').replace(/\[(\d+)\]/g, '')     // reference-style links
+    .replace(/https?:\/\/\S+/g, '')                                // bare links
+    .replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/^#+\s*/gm, '')
+    .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if (!t) return null;
   if (t.length > max) t = t.slice(0, t.lastIndexOf(' ', max)) + '…';
   return t;
@@ -48,14 +56,16 @@ export const SOURCES = {
       const w = await getJson(f, `https://openlibrary.org${d.key}.json`).catch(() => null);
       description = cleanText(w?.description);
     }
+    // This exact edition's publisher and pages (the search result mixes every edition, even foreign ones).
+    const ed = await getJson(f, `https://openlibrary.org/isbn/${isbn}.json`).catch(() => null);
     return {
       title: d.title || null,
       authors: (d.author_name || []).join('; ') || null,
       description,
       cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
-      publisher: d.publisher?.[0] || null,
-      published: d.first_publish_year ? String(d.first_publish_year) : null,
-      pages: d.number_of_pages_median || null,
+      publisher: (Array.isArray(ed?.publishers) && ed.publishers[0]) || d.publisher?.[0] || null,
+      published: (typeof ed?.publish_date === 'string' && ed.publish_date.slice(0, 40)) || (d.first_publish_year ? String(d.first_publish_year) : null),
+      pages: (Number.isInteger(ed?.number_of_pages) && ed.number_of_pages) || d.number_of_pages_median || null,
     };
   },
   async googlebooks(isbn, { fetch: f, env }) {
@@ -131,7 +141,7 @@ const CREDIT = { openlibrary: 'Open Library', googlebooks: 'Google Books', isbnd
 function shape(r) {
   return {
     isbn: r.isbn, found: !!r.found, title: r.title, authors: r.authors, publisher: r.publisher, published: r.published, pages: r.pages == null ? null : Number(r.pages),
-    description: r.description, descriptionCredit: CREDIT[r.description_source] || null,
+    description: cleanText(r.description), descriptionCredit: CREDIT[r.description_source] || null,
     coverUrl: r.cover_url, coverCredit: CREDIT[r.cover_source] || null,
   };
 }
