@@ -65,8 +65,9 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
   </section>
 
   <section aria-labelledby="talk" class="panel">
-    <h2 id="talk">What members are talking about <span class="sample">Sample</span></h2>
-    <ul class="check">
+    <h2 id="talk">What members are talking about <span class="sample" data-sample-only>Sample</span></h2>
+    <ul class="check" data-live-only data-talk><li>Loading…</li></ul>
+    <ul class="check" data-sample-only>
       {SAMPLE_POSTS.map((p) => (
         <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a> {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
       ))}
@@ -75,7 +76,8 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
 
   <section aria-labelledby="posted">
     <h2 id="posted">On members’ shelves now</h2>
-    <ul class="shelf">
+    <ul class="shelf" data-live-only data-just-posted></ul>
+    <ul class="shelf" data-sample-only>
       {justPosted.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.author}</span></li>)}
     </ul>
   </section>
@@ -92,7 +94,8 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
   <div style="margin-top:24px">
     <section class="panel" aria-labelledby="numbers">
       <h2 id="numbers">The club in numbers</h2>
-      <ul>
+      <ul data-live-only data-numbers></ul>
+      <ul data-sample-only>
         {CLUB_NUMBERS.map(([n, label]) => <li><strong>{n}</strong> {label}</li>)}
       </ul>
     </section>
@@ -131,6 +134,24 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
         d.reviewOfWeek && card('Review of the Week', `<h3><a href="${root}book/index.html?isbn=${esc(d.reviewOfWeek.book?.isbn)}"><em>${esc(d.reviewOfWeek.book?.title)}</em></a></h3><blockquote>“${esc(d.reviewOfWeek.excerpt)}”</blockquote><p class="muted">${esc(d.reviewOfWeek.by)} · ${plural(d.reviewOfWeek.helpful, 'member')} found this helpful</p>`),
       ].filter(Boolean);
       box.innerHTML = cards.join('') || '<p>The club’s picks show here once members start swapping.</p>';
+    });
+    const cover = (b) => `<div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="https://covers.openlibrary.org/b/isbn/${esc(b.isbn)}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>`;
+    api('home').then((r) => {
+      if (!r.ok) return;
+      const d = r.data;
+      document.querySelector('[data-talk]').innerHTML = d.talk.length
+        ? d.talk.map((t) => `<li class="done" style="list-style:none"><a href="${root}community/index.html?topic=${t.topicId}">${esc(t.title)}</a> ${esc(t.by)}: “${esc(t.excerpt)}” <span class="muted">${plural(t.replies, 'reply', 'replies')}</span></li>`).join('')
+        : `<li style="list-style:none">The forums are quiet so far. <a href="${root}community/index.html">Start a conversation</a>.</li>`;
+      document.querySelector('[data-just-posted]').innerHTML = d.justPosted.length
+        ? d.justPosted.map((b) => `<li><a href="${root}book/index.html?isbn=${esc(b.isbn)}">${cover(b)}<span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}</span></li>`).join('')
+        : '<li>No books posted in the last two weeks yet.</li>';
+      const n = d.numbers, fmt = (x) => Number(x).toLocaleString('en-US');
+      document.querySelector('[data-numbers]').innerHTML = [
+        [fmt(n.members), n.members === 1 ? 'active member' : 'active members'],
+        [fmt(n.onShelves), 'books on members’ shelves today'],
+        [fmt(n.swapped), 'books swapped on the new site'],
+        ...(n.tripDays ? [[`${n.tripDays} days`, 'average trip for a book lately']] : []),
+      ].map(([a, b]) => `<li><strong>${a}</strong> ${b}</li>`).join('');
     });
     api('top-100').then((r) => {
       const box = document.querySelector('[data-most-wished]');

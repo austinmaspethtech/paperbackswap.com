@@ -2,6 +2,7 @@
 // Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
 import { recentChecks } from './ledger-check.js';
+import { homeSections } from './home.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
@@ -92,7 +93,7 @@ const ROUTES = [
     return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=3600' });
   }],
   ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
-  ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'private, no-cache' })],
 
   ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit'), format: ['paperback', 'hardcover', 'audio_cd', 'other'].includes(c.url.searchParams.get('format')) ? c.url.searchParams.get('format') : null }), 200, { 'cache-control': 'public, max-age=60' })],
 
@@ -152,6 +153,7 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
+  ['GET', '/api/home', 'public', async (c) => json(await homeSections(c.db, c.now), 200, { 'cache-control': 'public, max-age=120' })],
   ['GET', '/api/site', 'public', async (c) => json(await readOnlyState(c.db, c.env), 200, { 'cache-control': 'no-store' })],
   ['POST', '/api/admin/read-only', 'staff', async (c) => json(await setReadOnly(c.db, c.me.id, !!c.body.on, c.body.message))],
   ['GET', '/api/admin/ledger-checks', 'staff', async (c) => json(await recentChecks(c.db))],
