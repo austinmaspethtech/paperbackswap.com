@@ -1,6 +1,7 @@
 // A book page on the real site: live copies, who has it, place in line, ordering with a confirm step,
 // Wish List, Reminder List / TBR Pile / Books I've Read, and member reviews.
 import { me, api, say, esc, when, onMe } from '../lib/api.js';
+import { smilies, reactionBar, wireReactions } from './fun.js';
 
 const $ = (s) => document.querySelector(s);
 const root = () => document.documentElement.dataset.root;
@@ -112,9 +113,11 @@ async function reviews(box, workId, m) {
       if (!m || !x.body || x.by === myName) return x.helpful ? `<br>${n}` : '';
       return `<br><button type="button" class="btn btn-plain mark-btn" data-helpful="${x.id}" aria-pressed="${marked.has(x.id)}" aria-label="Mark ${esc(x.by)}’s review helpful">${marked.has(x.id) ? '✓ Helpful' : 'Helpful'}</button>${n}`;
     };
-    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${esc(x.body)}</span>` : ''}${helpful(x)}</li>`).join('');
+    const rx = d.reviews.length ? (await api(`reactions?kind=review&ids=${d.reviews.map((x) => x.id).join(',')}`)).data || {} : {};
+    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${smilies(esc(x.body))}</span>` : ''}${helpful(x)}${reactionBar('review', x.id, rx[x.id], !!m)}</li>`).join('');
   };
   await load();
+  wireReactions(list, (t) => { box.querySelector('[data-review-msg]').textContent = t; });
   list.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-helpful]');
     if (!b) return;

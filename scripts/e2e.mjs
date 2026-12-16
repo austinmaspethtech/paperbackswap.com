@@ -239,6 +239,18 @@ try {
   await page.click('[data-thank]');
   await page.waitForSelector('[data-thank][aria-pressed="true"]');
   check('thanks a forum post', (await text('[data-forum-body]')).includes('1 member says thank you'));
+  await page.click('[data-react^="post:"][data-react$=":love"]');
+  await page.waitForSelector('[data-react$=":love"][aria-pressed="true"]');
+  check('reacts to a post with an emoji', (await page.innerText('[data-react$=":love"] [data-n]')).trim() === '1');
+  await page.click('.smilie-picker summary');
+  await page.click('[data-smilie="wave"]');
+  check('the smilie picker adds a code', (await page.inputValue('#rbody')).includes(':wave:'));
+  await page.fill('#rbody', 'Sample reply with a smilie :wave: and a photo.');
+  await page.setInputFiles('#rphotos', { name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await page.fill('#rphotos-alt', 'Sample: a tiny test picture');
+  await page.click('[data-reply-live] button.btn-primary');
+  await page.waitForSelector('text=will show once the team has had a look');
+  check('reply shows the smilie and the waiting photo', (await page.$$('img.smilie')).length > 0 && (await page.$$('.post-photos img')).length === 1);
   await go('stamps/');
   await page.waitForSelector('[data-worm]:not([hidden])');
   check('Stamps page shows the member’s own Bookworm', (await text('[data-worm]')).includes('Little Bookworm') && (await text('[data-stamp-id="received_1"]')).includes('Earned'));
@@ -259,7 +271,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

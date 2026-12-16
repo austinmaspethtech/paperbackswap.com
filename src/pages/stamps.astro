@@ -27,7 +27,7 @@ const sampleIds = new Set(sample.earned.map((s) => s.id));
     <p data-live-only data-worm-signin hidden><a href={L('/sign-in/')}>Sign in</a> to see your own Bookworm and Stamps.</p>
     <h3>Next Stamps to earn</h3>
     <ul class="check" data-next>
-      {sample.next.filter((s) => !['memberOfWeek', 'years'].includes(s.stat)).slice(0, 4).map((s) => <li><strong>{s.name}</strong>: {s.says} <span class="muted">{s.toGo} to go</span></li>)}
+      {sample.next.filter((s) => !['memberOfWeek', 'years', 'welcomedBack'].includes(s.stat)).slice(0, 4).map((s) => <li><strong>{s.name}</strong>: {s.says} <span class="muted">{s.toGo} to go</span></li>)}
     </ul>
     <p data-honor-line class="muted">Your Stamps show on the <a href={L('/honor-roll/')}>Honor Roll</a> only if you choose it on <a href={L('/account/')}>My Account</a>.</p>
   </section>

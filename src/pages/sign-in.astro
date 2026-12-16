@@ -57,7 +57,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   let humanToken = null;
 
   const show = (form) => { for (const f of [pwForm, emailForm, codeForm]) f.hidden = f !== form; };
-  const goNext = () => {
+  const goNext = (data = {}) => {
+    if (data.welcomeBack) { msg.textContent = 'Welcome back. Taking you to see what came over from the old site…'; location.href = root + 'welcome-back/index.html'; return; }
     msg.textContent = 'You’re signed in. Taking you to your Library Card…';
     const next = new URLSearchParams(location.search).get('next');
     location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'library-card/index.html';
@@ -74,7 +75,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const body = { email: pwForm.email.value.trim(), password: pwForm.password.value, humanToken: humanToken ? humanToken() : undefined };
     const r = await api('sign-in/password', { method: 'POST', body });
     if (r.offline) { msg.textContent = 'Signing in works on the live test site, not in this preview.'; return; }
-    if (r.ok) return goNext();
+    if (r.ok) return goNext(r.data);
     if (r.data?.error === 'human_check') {
       humanToken = await showHumanCheck(humanBox, offerCode);
       msg.textContent = humanToken ? 'Please tick the “I’m not a robot” box, then press Sign In again.' : say(r);
@@ -99,7 +100,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     e.preventDefault();
     const r = await api('sign-in/finish', { method: 'POST', body: { email, code: codeForm.code.value } });
     if (!r.ok) { msg.textContent = say(r); return; }
-    goNext();
+    goNext(r.data);
   });
   document.querySelector('[data-again]').addEventListener('click', () => { show(emailForm); msg.textContent = ''; emailForm.email.focus(); });
 </script>

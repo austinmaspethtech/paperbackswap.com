@@ -1,6 +1,7 @@
 // Discussion Forums on the live site. Anyone can read; Standard and Limited members can post.
 // Views: the list of forums, one forum's topics (?forum=slug), or one topic (?topic=id).
 import { me, api, say, esc, when } from '../lib/api.js';
+import { smilies, reactionBar, wireReactions, smiliePicker, wireSmilies, photoField, uploadPhotos, photoStrip } from './fun.js';
 const thanksLine = (n) => (n ? `${n} ${n === 1 ? 'member says' : 'members say'} thank you` : '');
 
 const $ = (s) => document.querySelector(s);
@@ -13,7 +14,7 @@ function body(text) {
   const flush = () => { if (quote.length) { out.push(`<blockquote class="quote">${quote.map(esc).join('<br>')}</blockquote>`); quote = []; } };
   for (const line of String(text).split('\n')) {
     if (/^>\s?/.test(line)) quote.push(line.replace(/^>\s?/, ''));
-    else { flush(); out.push(`<span>${esc(line)}</span><br>`); }
+    else { flush(); out.push(`<span>${smilies(esc(line))}</span><br>`); }
   }
   flush();
   return out.join('');
@@ -32,12 +33,12 @@ async function show() {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
         <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
-          <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
+          <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${photoStrip(x.photos)}${reactionBar('post', x.id, x.reactions, !!member)}${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
             : `<button type="button" class="btn btn-plain mark-btn" data-thank="${x.id}" aria-pressed="${!!x.thanked}" aria-label="Thank ${esc(x.by)} for post #${x.id}">${x.thanked ? '✓ Thanked' : 'Thank you'}</button>`}
             <span class="muted" data-thanks-n="${x.id}">${thanksLine(x.thanks)}</span></p>` : (x.thanks ? `<p class="muted">${thanksLine(x.thanks)}</p>` : '')}</li>`).join('')}</ol>
-        ${t.locked ? '<p>This topic is closed to new replies.</p>' : member ? `<form data-reply-live><p><label for="rbody">Your reply</label><br><textarea id="rbody" rows="4" style="width:100%" maxlength="5000" required></textarea></p><p><button class="btn btn-primary">Post reply</button></p></form>` : signInLine()}`;
+        ${t.locked ? '<p>This topic is closed to new replies.</p>' : member ? `<form data-reply-live><p><label for="rbody">Your reply</label><br><textarea id="rbody" rows="4" style="width:100%" maxlength="5000" required></textarea></p>${smiliePicker('rbody')}${photoField('rphotos')}<p><button class="btn btn-primary">Post reply</button></p></form>` : signInLine()}`;
     }
   } else if (p.get('forum')) {
     const r = await api(`forums/${encodeURIComponent(p.get('forum'))}`);
@@ -51,6 +52,7 @@ async function show() {
         ${member ? `<form data-new-topic style="margin-top:16px"><h3>Start a topic</h3>
           <p><label for="ttitle">Topic title</label><br><input id="ttitle" maxlength="120" required style="width:100%"></p>
           <p><label for="tbody">Your post</label><br><textarea id="tbody" rows="4" maxlength="5000" required style="width:100%"></textarea></p>
+          ${smiliePicker('tbody')}${photoField('tphotos')}
           <p><button class="btn btn-primary">Post topic</button></p></form>` : signInLine()}`;
     }
   } else {
@@ -78,6 +80,8 @@ function signInLine() {
 
 show().then((ok) => {
   if (!ok) return;
+  wireReactions(box(), (t) => { const m = $('[data-forum-msg]'); if (m) m.textContent = t; });
+  wireSmilies(box());
   box().addEventListener('click', async (e) => {
     const msg = $('[data-forum-msg]');
     const quote = e.target.closest('[data-quote]');
@@ -127,10 +131,10 @@ show().then((ok) => {
     let r;
     if (e.target.matches('[data-new-topic]')) {
       r = await api(`forums/${p.get('forum')}`, { method: 'POST', body: { title: $('#ttitle').value, body: $('#tbody').value } });
-      if (r.ok) { location.search = here({ topic: r.data.topicId }); return; }
+      if (r.ok) { await uploadPhotos(r.data.postId, 'tphotos'); location.search = here({ topic: r.data.topicId }); return; }
     } else if (e.target.matches('[data-reply-live]')) {
       r = await api(`topics/${p.get('topic')}`, { method: 'POST', body: { body: $('#rbody').value } });
-      if (r.ok) { await show(); return; }
+      if (r.ok) { const note = await uploadPhotos(r.data.postId, 'rphotos'); await show(); if (note) $('[data-forum-msg]').textContent = note; return; }
     }
     if (r && !r.ok) msg.textContent = say(r);
   });

@@ -43,14 +43,15 @@ async function counts(db, who, params, since = EPOCH) {
        EXISTS (SELECT 1 FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id
           WHERE p.member_id = m.id AND f.slug = 'hello' AND NOT p.hidden AND NOT t.hidden AND p.created_at >= $1) AS said_hello,
        (SELECT count(*) FROM donations d WHERE d.member_id = m.id AND d.created_at >= $1)::int AS gifts,
-       (SELECT count(*) FROM spotlights s WHERE s.kind = 'member_week' AND s.member_id = m.id AND s.created_at >= $1)::int AS member_of_week
+       (SELECT count(*) FROM spotlights s WHERE s.kind = 'member_week' AND s.member_id = m.id AND s.created_at >= $1)::int AS member_of_week,
+       (m.welcomed_back_at IS NOT NULL AND m.welcomed_back_at >= $1) AS welcomed_back
      FROM members m WHERE ${who}`, [since, ...params]);
   return rows;
 }
 
 const statsOf = (r, now) => ({
   mailed: r.mailed, received: r.received, wishesGranted: r.wishes_granted, reviews: r.reviews, helpful: r.helpful,
-  thanks: r.thanks, posts: num(r.posts), saidHello: r.said_hello ? 1 : 0, gifts: r.gifts, memberOfWeek: r.member_of_week,
+  thanks: r.thanks, posts: num(r.posts), saidHello: r.said_hello ? 1 : 0, gifts: r.gifts, memberOfWeek: r.member_of_week, welcomedBack: r.welcomed_back ? 1 : 0,
   years: yearsBetween(r.joined_on, now),
 });
 
@@ -66,7 +67,7 @@ export async function myStamps(db, memberId, now = new Date()) {
   return {
     stats,
     stamps: earned.map(stampOut),
-    next: next.filter((s) => s.stat !== 'memberOfWeek' && s.stat !== 'years').slice(0, 4).map((s) => ({ ...stampOut(s), have: s.have, toGo: s.toGo })),
+    next: next.filter((s) => !['memberOfWeek', 'years', 'welcomedBack'].includes(s.stat)).slice(0, 4).map((s) => ({ ...stampOut(s), have: s.have, toGo: s.toGo })),
     bookworm: bookwormFor(earned.length),
     welcome: await welcomeStatus(db, memberId),
     onHonorRoll: !!(hon?.honor_roll && hon?.nickname),
@@ -250,6 +251,14 @@ export async function spotlights(db, now = new Date()) {
       `SELECT h.review_id, count(*)::int AS n FROM review_helpful h JOIN reviews v ON v.id = h.review_id
        WHERE h.created_at >= $1 AND NOT v.hidden AND char_length(coalesce(v.body, '')) >= $2 GROUP BY h.review_id ORDER BY n DESC, h.review_id LIMIT 1`, [ago(7), MEANINGFUL_REVIEW_CHARS]));
     if (v) out.reviewOfWeek = await reviewOut(v.review_id, null, false);
+  }
+  // Pictures staff added to a chosen spotlight, and Member of the Week's Bookworm.
+  const KEY = { member_week: 'memberOfWeek', book_day: 'bookOfDay', book_week: 'bookOfWeek', book_month: 'bookOfMonth', topic_week: 'hotTopic', review_week: 'reviewOfWeek' };
+  for (const [kind, key] of Object.entries(KEY)) {
+    if (out[key]?.chosen && chosen[kind]?.photo_id) out[key].photoId = num(chosen[kind].photo_id);
+  }
+  if (out.memberOfWeek) {
+    try { out.memberOfWeek.bookworm = (await memberStamps(db, out.memberOfWeek.nickname, now)).bookworm; } catch { /* not listed */ }
   }
   return out;
 }

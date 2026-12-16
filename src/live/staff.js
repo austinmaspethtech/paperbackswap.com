@@ -1,6 +1,7 @@
 // Staff Desk. The server checks staff status on every call; this page only arranges the tools.
 import { me, api, say, esc, when } from '../lib/api.js';
 import { STATUS, REASON, LEVEL, MEMBER_STATUS, actionWords } from '../lib/words.js';
+import { shrink } from './fun.js';
 
 const $ = (s) => document.querySelector(s);
 let current = null; // member id on the record panel
@@ -25,6 +26,17 @@ const EFFECT = {
   lost: 'The requester gets their Book Credit back. The sender does not earn one. The book comes off the shelf.',
 };
 const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+
+async function photoQueue() {
+  const r = await api('admin/photos');
+  if (!r.ok) return;
+  const root = document.documentElement.dataset.root;
+  $('[data-photo-queue]').innerHTML = r.data.map((p) => `<li data-photo-row="${p.id}"><img src="${root}api/photos/${p.id}" alt="${esc(p.alt || 'Photo from a member')}" style="max-width:200px;height:auto;display:block">
+    From <strong>${esc(p.by)}</strong> in <a href="${root}community/index.html?topic=${p.topicId}">topic ${p.topicId}</a>, post #${p.postId}. ${p.alt ? `Described as “${esc(p.alt)}”.` : 'No description.'}
+    <br><button type="button" class="btn btn-primary" data-photo="${p.id}" data-decision="approved">Approve</button>
+    <label for="ph-note-${p.id}" class="skip">Reason for removing</label><input id="ph-note-${p.id}" placeholder="Reason, if removing" maxlength="200">
+    <button type="button" class="btn btn-plain" data-photo="${p.id}" data-decision="removed">Remove</button></li>`).join('') || '<li>No photos waiting.</li>';
+}
 
 async function spots() {
   const r = await api('admin/spotlights');
@@ -184,6 +196,22 @@ me().then(async (m) => {
     if (r.ok) { e.target.reset(); await ticketsAndLog(); }
   });
   spots();
+  photoQueue();
+  $('[data-photo-queue]').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-photo]');
+    if (!b) return;
+    const r = await api(`admin/photos/${b.dataset.photo}`, { method: 'POST', body: { decision: b.dataset.decision, note: $(`#ph-note-${b.dataset.photo}`).value } });
+    tell(r.ok ? (b.dataset.decision === 'approved' ? 'Approved. Members can see it now.' : 'Removed and logged.') : say(r));
+    if (r.ok) { await photoQueue(); await ticketsAndLog(); }
+  });
+  $('[data-spot-photo]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let data;
+    try { data = await shrink($('#spp-file').files[0]); } catch { tell('That picture couldn’t be read. Try a JPEG or PNG.'); return; }
+    const r = await api('admin/spotlights/photo', { method: 'POST', body: { kind: $('#spp-kind').value, data, alt: $('#spp-alt').value } });
+    tell(r.ok ? 'Picture added to the spotlight and logged.' : say(r));
+    if (r.ok) { e.target.reset(); await ticketsAndLog(); }
+  });
   $('[data-spot-suggest]').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pick-member]');
     if (!b) return;
