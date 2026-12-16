@@ -1,5 +1,5 @@
 // Sign-in with an emailed one-time code, and cookie sessions. Codes and session tokens are
-// stored only as SHA-256 hashes. Passwords come later, once Len's export shows the old hash scheme.
+// stored only as SHA-256 hashes. Passwords come later, once the member export (Daniel) shows the old hash scheme.
 import { ClubError, one, num } from './db.js';
 
 export const AUTH = {
@@ -89,9 +89,9 @@ export async function finishSignIn(db, email, code, now = new Date()) {
 export async function memberForSession(db, token, now = new Date()) {
   if (!token) return null;
   const m = one(await db.query(
-    `SELECT m.id, m.first_name, m.nickname FROM sessions s JOIN members m ON m.id = s.member_id
+    `SELECT m.id, m.first_name, m.nickname, m.is_staff FROM sessions s JOIN members m ON m.id = s.member_id
      WHERE s.token_hash = $1 AND s.expires_at > $2 AND m.status = 'active'`, [await sha256(token), now]));
-  return m && { id: num(m.id), firstName: m.first_name, nickname: m.nickname };
+  return m && { id: num(m.id), firstName: m.first_name, nickname: m.nickname, isStaff: !!m.is_staff };
 }
 
 export async function signOut(db, token) {

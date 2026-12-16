@@ -39,5 +39,29 @@ export const SAY = {
   wish_limit: 'Your Wish List is full. Remove one to make room.',
   not_set_up: 'This part of the site isn’t switched on yet.',
   server: 'Something went wrong on our end. Please try again in a minute.',
+  bad_isbn: 'That doesn’t look like an ISBN. It’s the 10 or 13 digits on the back cover or copyright page.',
+  unknown_isbn: 'We couldn’t find that ISBN in any book list. Check the digits, or post it later when entering books by hand arrives.',
+  copy_requested: 'Someone has requested that copy, so it has to stay until the swap is done.',
+  offer_closed: 'That offer has closed. The book went to the next member in line.',
+  not_now_used: 'You’ve already used Not Now for this book. You can accept it or decline it.',
+  read_only_forums: 'A la Carte members can read the forums. Standard and Limited members can post.',
+  topic_locked: 'This topic is closed to new replies.',
+  too_short: 'Please write a little more.',
+  too_many_questions: 'We’ve got your questions. Please give us a little time to answer.',
+  staff_only: 'This page is for PaperBackSwap staff.',
+  note_needed: 'Please add a short reason. It goes in the staff log.',
+  would_go_negative: 'That would take the balance below zero.',
+  bad_amount: 'That amount isn’t allowed.',
+  bad_status: 'That step isn’t possible for this request right now.',
+  not_yours: 'That one belongs to another member.',
+  not_found: 'We couldn’t find that. It may have been removed.',
+  not_yourself: 'Staff can’t change their own account status.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
+
+/** Escape text before putting it into HTML. */
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** "Dec 14" style dates in the member's own time zone. */
+export const when = (iso, withTime = false) =>
+  iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleString('en-US', withTime ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' }) : '';

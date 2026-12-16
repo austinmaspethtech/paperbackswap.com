@@ -1,0 +1,74 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Staff Desk">
+  <h1>Staff Desk</h1>
+  <p class="lead">Tools for the PaperBackSwap team. Every change asks for a reason and goes in the staff log.</p>
+  <p data-gate>Checking that you’re signed in as staff…</p>
+  <div data-staff hidden>
+    <section class="panel">
+      <h2>The club today</h2>
+      <ul class="glance-list" data-overview></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Find a member</h2>
+      <form data-find style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p style="flex:1;min-width:220px"><label for="find-q">Email, name, nickname or member number</label><br /><input id="find-q" required minlength="2" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Search</button></p>
+      </form>
+      <table data-results hidden><thead><tr><th scope="col">Member</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Joined</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section class="panel" data-record hidden>
+      <h2 data-rec-name></h2>
+      <p data-rec-meta></p>
+      <p data-rec-balances></p>
+      <p data-rec-address class="muted"></p>
+      <form data-adjust class="panel">
+        <h3>Adjust a balance</h3>
+        <p><label for="adj-kind">What</label><br /><select id="adj-kind"><option value="credit">Book Credits</option><option value="free_swap">Free Swaps</option><option value="money_cents">PBS Money (cents)</option></select></p>
+        <p><label for="adj-amount">Amount (use a minus sign to take away)</label><br /><input id="adj-amount" type="number" step="1" required /></p>
+        <p><label for="adj-note">Reason (goes in the staff log)</label><br /><input id="adj-note" required minlength="3" maxlength="500" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Adjust</button></p>
+      </form>
+      <form data-status class="panel">
+        <h3>Account status</h3>
+        <p><label for="st-status">Status</label><br /><select id="st-status"><option value="active">Active</option><option value="frozen">Frozen (can’t sign in)</option><option value="closed">Closed</option></select></p>
+        <p><label for="st-note">Reason</label><br /><input id="st-note" required minlength="3" maxlength="500" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Save status</button></p>
+      </form>
+      <h3>Requests</h3>
+      <table data-rec-requests><thead><tr><th scope="col">#</th><th scope="col">Book</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Settle</th></tr></thead><tbody></tbody></table>
+      <h3>Ledger (newest first)</h3>
+      <table data-rec-ledger><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Amount</th><th scope="col">Why</th></tr></thead><tbody></tbody></table>
+      <h3>Staff notes on this member</h3>
+      <ul data-rec-actions></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Questions from members</h2>
+      <div data-tickets></div>
+    </section>
+
+    <section class="panel">
+      <h2>Forums</h2>
+      <form data-moderate style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p><label for="mod-kind">Hide or show a</label><br /><select id="mod-kind"><option value="post">Post</option><option value="topic">Topic</option></select></p>
+        <p><label for="mod-id">Number</label><br /><input id="mod-id" type="number" min="1" required style="width:8em" /></p>
+        <p><label for="mod-hidden">Action</label><br /><select id="mod-hidden"><option value="true">Hide</option><option value="false">Show again</option></select></p>
+        <p style="flex:1;min-width:200px"><label for="mod-note">Reason</label><br /><input id="mod-note" required minlength="3" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Save</button></p>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Staff log</h2>
+      <ul data-log></ul>
+    </section>
+    <p data-staff-msg aria-live="polite" role="status" class="notice" hidden></p>
+  </div>
+</Base>
+<script>
+  import '../live/staff.js';
+</script>

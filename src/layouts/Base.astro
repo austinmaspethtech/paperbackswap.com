@@ -120,6 +120,7 @@ const nav = [
       out.type = 'button'; out.className = 'linkish'; out.textContent = 'Sign out';
       out.addEventListener('click', async () => { await api('sign-out', { method: 'POST' }); location.reload(); });
       acct.append(out);
+      if (m.member.isStaff) { const st = document.createElement('a'); st.href = `${document.documentElement.dataset.root}staff/index.html`; st.textContent = 'Staff Desk'; acct.append(' · ', st); }
       const g = m.glance;
       const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
       set('credits', String(g.credits));

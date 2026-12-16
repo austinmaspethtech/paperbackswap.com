@@ -12,12 +12,12 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Cloudflare: `wrangler.jsonc` serves `dist/` as static assets (Workers), with a noindex header in `public/_headers`. Austin is connecting the repo in the Cloudflare dashboard.
 - Server (in `src/server/`, run by `worker/index.js` on Cloudflare): sign-in with an emailed 6-digit code and 30-day cookie sessions; requests (order, accept, decline, mailed, received, cancel) with ledger entries; Wish List place in line and 48-hour offers, Not Now, Decline and auto-request; a 15-minute sweep that expires requests and offers and marks lost books. Email goes to an `email_outbox` table (test mode). Migration `002_signin_offers.sql`. No pages use it yet.
 - Real book details: `GET /api/books/{isbn}` looks up covers and descriptions (Open Library, then Google Books; ISBNdb slot) and saves them in `book_metadata` (migration 003). Book covers on the site now load from Open Library by ISBN. A `reviews` table and `work_ratings` view wait for the imported reviews.
-- Pages on the live site: a Sign In page (emailed code); the top band shows who's signed in with Sign out; the at-a-glance strip shows real numbers; book pages order and add to the Wish List for real when signed in. Other pages still use the sample data. Sample members (Rosa, Lee, Sam, Shelby, all @example.test) and the 20 sample books are loaded into the test database by `scripts/seed-sample.mjs` in CI.
-- Checks: 62 tests (`npm test`), 25 of them run the server against an in-memory Postgres (PGlite); `npm run check` builds 33 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page, color contrast, and no cut-off titles.
+- Pages on the live site, when signed in: Sign In (emailed code); signed-in band with Sign out; real at-a-glance numbers; book pages order and wish for real; My Library Card answers, mails (with the address shown only after saying yes), marks received or received with a problem, and cancels; My Wish List shows place in line and 48-hour offers (Yes / Not now / No thanks), auto-request, hold and remove; My Bookshelf posts by ISBN (unknown ISBNs are looked up and added) and takes books down; Community has real forums (A la Carte read only); Help has Ask the team; the Staff Desk (`/staff/`) has club numbers, member search and record, balance adjustments, account status, settling requests, questions, forum moderation and the staff log. Signed out, or in the preview, pages show the sample data. Sample members (Rosa, Lee, Sam, Shelby, Al, and Stella who is staff; all @example.test, with made-up Sample Lane addresses) and the 20 sample books are loaded into the test database by `scripts/seed-sample.mjs` in CI.
+- Checks: 72 tests (`npm test`), 35 of them run the server against an in-memory Postgres (PGlite); `npm run check` builds 34 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page, color contrast, and no cut-off titles.
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 
 ## Next
-1. Connect the rest of the pages to the server: My Wish List (offers: accept, Not Now, decline), My Library Card (requests to answer, mail and mark received), My Bookshelf (posting).
+1. Liese tests the live site with `docs/tester-guide.md`; fix what she finds. Then: member addresses and profile editing, Kiosk payments (Stripe test mode), printable postage (EasyPost test mode), real email (Postmark).
 2. Payments (Stripe), postage (EasyPost) and email (Postmark) wired through the adapters, in test mode.
 3. Import scripts for Len's export, with balance reconciliation.
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
@@ -25,7 +25,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 
 ## Blocked
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Neon is on Austin's personal account for now. Stripe, EasyPost and Postmark later, under the PBS email.
-- **Database export** of members, books, balances and history. Waiting on Len, through Austin.
+- **Database export** of members, books, balances, reviews and history. Daniel is pulling it (Len has left).
 - **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
 - Before importing Len's export: remove the "Load sample data" CI step and delete the sample rows.
 - Before launch: move Neon from Austin's personal account to a PBS company account.

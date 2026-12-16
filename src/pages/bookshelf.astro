@@ -13,6 +13,11 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
       <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within a week of saying yes</label></p>
     </fieldset>
     <p><label for="isbns">ISBNs, up to 20 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
+    <div data-note-row hidden>
+      <p><label for="format">Format</label><br />
+        <select id="format"><option value="paperback">Paperback</option><option value="hardcover">Hardcover</option><option value="audio_cd">Audiobook on CD</option><option value="other">Other</option></select></p>
+      <p><label for="note">A note about its condition (optional)</label><br /><input id="note" maxlength="300" style="width:100%" /></p>
+    </div>
     <p><button class="btn btn-primary" type="submit">Post to my shelf</button></p>
     <div data-msg aria-live="polite"></div>
   </form>
@@ -24,6 +29,7 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
 <script>
   import { getState, update } from '../lib/store.js';
   import { isbnMessage } from '../lib/rules.js';
+  import '../live/bookshelf.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   const render = () => { document.querySelector('[data-shelf]').innerHTML = getState().bookshelf.map((s) => `<li>${by[s].title} <span class="muted">${by[s].author}</span></li>`).join(''); };

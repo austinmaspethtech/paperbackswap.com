@@ -1,12 +1,15 @@
 // The /api routes. Runs inside the Cloudflare Worker (worker/index.js) and in tests with any db.
+// Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut } from './auth.js';
-import { lookupBook, reviewsFor } from './metadata.js';
+import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
 import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn } from './club.js';
-import { toIsbn13 } from './metadata.js';
+import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from './member.js';
+import { forums, topics, topic, newTopic, reply, askTeam } from './community.js';
+import * as admin from './admin.js';
 
-const json = (body, status = 200, headers = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
 
 function cookieToken(req) {
   const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${AUTH.cookie}=([^;]+)`));
@@ -14,12 +17,76 @@ function cookieToken(req) {
 }
 const setCookie = (token, maxAge) => `${AUTH.cookie}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 
-async function body(req) {
-  if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new ClubError('bad_request');
-  try { return await req.json(); } catch { throw new ClubError('bad_request'); }
+async function readBody(req) {
+  const type = req.headers.get('content-type') || '';
+  if (!type) { const t = await req.text(); if (!t) return {}; throw new ClubError('bad_request'); }
+  if (!type.startsWith('application/json')) throw new ClubError('bad_request');
+  try { return (await req.json()) || {}; } catch { throw new ClubError('bad_request'); }
 }
 
 const isbnOr400 = (raw) => { const i = toIsbn13(raw); if (!i) throw new ClubError('bad_isbn'); return i; };
+const ISBN = '([0-9Xx-]{10,17})';
+const ID = '(\\d{1,15})';
+
+// [method, path pattern, who, handler(c)] — c has db, now, me, m (match), body (parsed JSON), env, fetch, mailer, req
+const ROUTES = [
+  // Sign-in
+  ['POST', '/api/sign-in/start', 'public', async (c) => json(await startSignIn(c.db, c.mailer, c.body.email, c.now))],
+  ['POST', '/api/sign-in/finish', 'public', async (c) => {
+    const s = await finishSignIn(c.db, c.body.email, c.body.code, c.now);
+    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+  }],
+  ['POST', '/api/sign-out', 'public', async (c) => { await signOut(c.db, cookieToken(c.req)); return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) }); }],
+
+  // Books (public)
+  ['GET', `/api/books/${ISBN}`, 'public', async (c) => {
+    const info = await lookupBook(c.db, c.m[1], { fetch: c.fetch, env: c.env, now: c.now });
+    if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
+    return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
+  }],
+  ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
+
+  // Community and Help (reading is public)
+  ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
+  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
+  ['GET', `/api/topics/${ID}`, 'public', async (c) => json(await topic(c.db, num(c.m[1])))],
+  ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now))],
+  ['POST', `/api/topics/${ID}`, 'member', async (c) => json(await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
+  ['POST', '/api/help/ask', 'public', async (c) => json(await askTeam(c.db, c.me?.id || null, c.body, c.now))],
+
+  // The member's own things
+  ['GET', '/api/me', 'member', async (c) => json({ member: c.me, glance: await glance(c.db, c.me.id) })],
+  ['GET', `/api/books/${ISBN}/status`, 'member', async (c) => json(await bookStatus(c.db, c.me.id, isbnOr400(c.m[1])))],
+  ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now))],
+  ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => {
+    const workId = await workForIsbn(c.db, isbnOr400(c.m[1]));
+    if (!workId) throw new ClubError('not_found', 404);
+    const r = await addWish(c.db, c.me.id, workId, c.now);
+    return json({ ...r, place: await placeInLine(c.db, c.me.id, workId) });
+  }],
+  ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
+  ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now))],
+  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking }))],
+  ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
+  ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
+  ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/offers/${ID}`, 'member', async (c) => json(await answerOffer(c.db, c.me.id, num(c.m[1]), String(c.body.action), c.now))],
+  ['GET', '/api/bookshelf', 'member', async (c) => json(await myShelf(c.db, c.me.id))],
+  ['POST', '/api/bookshelf', 'member', async (c) => json(await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now }))],
+  ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
+
+  // Staff
+  ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
+  ['GET', '/api/admin/members', 'staff', async (c) => json(await admin.findMembers(c.db, c.url.searchParams.get('q')))],
+  ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => json(await admin.memberRecord(c.db, num(c.m[1])))],
+  ['POST', `/api/admin/members/${ID}/adjust`, 'staff', async (c) => json(await admin.adjustBalance(c.db, c.me.id, num(c.m[1]), c.body.kind, c.body.amount, c.body.note))],
+  ['POST', `/api/admin/members/${ID}/status`, 'staff', async (c) => json(await admin.setMemberStatus(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note))],
+  ['POST', `/api/admin/requests/${ID}`, 'staff', async (c) => json(await admin.settleRequest(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  ['POST', '/api/admin/moderate', 'staff', async (c) => json(await admin.moderate(c.db, c.me.id, c.body.kind, num(c.body.id), c.body.hidden, c.body.note))],
+  ['GET', '/api/admin/tickets', 'staff', async (c) => json(await admin.tickets(c.db, c.url.searchParams.get('status') || 'open'))],
+  ['POST', `/api/admin/tickets/${ID}`, 'staff', async (c) => json(await admin.closeTicket(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note))],
+  ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
+].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 
 /** handle(request, { db, mailer, env, fetch, now }) -> Response */
 export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globalThis.fetch, now = new Date() }) {
@@ -28,57 +95,25 @@ export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globa
   const method = req.method;
   try {
     if (method === 'POST') {
-      // Cross-site form posts are refused: the browser's Origin must be this site.
+      // Cross-site posts are refused: the browser's Origin must be this site.
       const origin = req.headers.get('origin');
       if (!origin || origin !== url.origin) throw new ClubError('bad_origin', 403);
     } else if (method !== 'GET') throw new ClubError('bad_request', 405);
 
-    if (path === '/api/sign-in/start' && method === 'POST') return json(await startSignIn(db, mailer, (await body(req)).email, now));
-    if (path === '/api/sign-in/finish' && method === 'POST') {
-      const b = await body(req);
-      const s = await finishSignIn(db, b.email, b.code, now);
-      return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    let route = null, m = null, pathKnown = false;
+    for (const r of ROUTES) {
+      const hit = path.match(r.re);
+      if (!hit) continue;
+      pathKnown = true;
+      if (r.method === method) { route = r; m = hit; break; }
     }
-    if (path === '/api/sign-out' && method === 'POST') {
-      await signOut(db, cookieToken(req));
-      return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) });
-    }
-
-    // Public: book details and member reviews. Cached for a day in browsers and Cloudflare.
-    let b = path.match(/^\/api\/books\/([0-9Xx-]{10,17})$/);
-    if (b && method === 'GET') {
-      const info = await lookupBook(db, b[1], { fetch: fetchFn, env, now });
-      if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
-      return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
-    }
-    b = path.match(/^\/api\/works\/(\d+)\/reviews$/);
-    if (b && method === 'GET') return json(await reviewsFor(db, num(b[1])), 200, { 'cache-control': 'public, max-age=300' });
+    if (!route) throw new ClubError(pathKnown ? 'bad_request' : 'not_found', pathKnown ? 405 : 404);
 
     const me = await memberForSession(db, cookieToken(req), now);
-    if (!me) throw new ClubError('sign_in', 401);
-    let m;
-
-    if (path === '/api/me' && method === 'GET') return json({ member: me, glance: await glance(db, me.id) });
-    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/status$/);
-    if (m && method === 'GET') return json(await bookStatus(db, me.id, isbnOr400(m[1])));
-    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/order$/);
-    if (m && method === 'POST') return json(await orderByIsbn(db, me.id, isbnOr400(m[1]), now));
-    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/wish$/);
-    if (m && method === 'POST') {
-      const workId = await workForIsbn(db, isbnOr400(m[1]));
-      if (!workId) throw new ClubError('not_found', 404);
-      const r = await addWish(db, me.id, workId, now);
-      return json({ ...r, place: await placeInLine(db, me.id, workId) });
-    }
-    if (path === '/api/wishes' && method === 'POST') return json(await addWish(db, me.id, num((await body(req)).workId), now));
-    m = path.match(/^\/api\/wishes\/(\d+)\/place$/);
-    if (m && method === 'GET') return json({ place: await placeInLine(db, me.id, num(m[1])) });
-    if (path === '/api/requests' && method === 'POST') return json(await requestCopy(db, me.id, num((await body(req)).copyId), now));
-    m = path.match(/^\/api\/requests\/(\d+)$/);
-    if (m && method === 'POST') { const b = await body(req); return json(await moveRequestTo(db, me.id, num(m[1]), String(b.to), now, { tracking: b.tracking })); }
-    m = path.match(/^\/api\/offers\/(\d+)$/);
-    if (m && method === 'POST') return json(await answerOffer(db, me.id, num(m[1]), String((await body(req)).action), now));
-    throw new ClubError('not_found', 404);
+    if (route.who !== 'public' && !me) throw new ClubError('sign_in', 401);
+    if (route.who === 'staff') await admin.requireStaff(db, me.id);
+    const body = method === 'POST' ? await readBody(req) : {};
+    return await route.fn({ req, url, m, me, body, db, now, env, fetch: fetchFn, mailer });
   } catch (e) {
     if (e instanceof ClubError) return json({ error: e.code }, e.status);
     console.error(e);

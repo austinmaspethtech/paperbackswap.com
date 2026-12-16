@@ -24,7 +24,9 @@ export async function freshDb() {
     },
     async work(title = 'Sample Book', format = 'paperback') {
       const [w] = await db.query(`INSERT INTO works (title, author) VALUES ($1, 'Sample Author') RETURNING id`, [title]);
-      const isbn = '978' + String(++isbnSeq).padStart(10, '0');
+      const core = '979' + String(++isbnSeq).padStart(9, '0'); // 979-0 range: never a real book here
+      const sum = [...core].reduce((t, d, i) => t + Number(d) * (i % 2 ? 3 : 1), 0);
+      const isbn = core + ((10 - (sum % 10)) % 10);
       await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ($1, $2, $3)`, [isbn, w.id, format]);
       return { workId: Number(w.id), isbn };
     },

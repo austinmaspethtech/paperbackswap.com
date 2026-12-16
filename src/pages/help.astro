@@ -18,10 +18,30 @@ const answers = [
   <div data-answers>
     {answers.map(([q, a]) => <details class="panel" data-text={(q + ' ' + a).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
   </div>
-  <p data-none hidden>We don’t have an answer for that yet. Ask the Librarian is coming later.</p>
+  <p data-none hidden>We don’t have an answer for that yet. Ask the team below and a person will write back.</p>
+  <form class="panel" data-ask>
+    <h2>Ask the team</h2>
+    <p>A real person at PaperBackSwap reads every question.</p>
+    <p data-guest-email><label for="ask-email">Your email, so we can write back</label><br /><input id="ask-email" type="email" autocomplete="email" style="width:100%" /></p>
+    <p><label for="ask-subject">What’s it about?</label><br /><input id="ask-subject" maxlength="150" required style="width:100%" /></p>
+    <p><label for="ask-body">Your question</label><br /><textarea id="ask-body" rows="5" maxlength="5000" required style="width:100%"></textarea></p>
+    <p><button class="btn btn-primary" type="submit">Send to the team</button></p>
+    <p data-ask-msg aria-live="polite" role="status"></p>
+  </form>
   <p class="muted">These answers follow the club rules as confirmed on Dec 16, 2026. A few rules (Directed Delivery and when Limited’s 30 requests reset) are still to be confirmed.</p>
 </Base>
 <script>
+  import { me, api, say } from '../lib/api.js';
+  const ask = document.querySelector('[data-ask]');
+  const askMsg = document.querySelector('[data-ask-msg]');
+  me().then((m) => { if (m) document.querySelector('[data-guest-email]').hidden = true; });
+  ask.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('help/ask', { method: 'POST', body: { subject: ask.querySelector('#ask-subject').value, body: ask.querySelector('#ask-body').value, email: ask.querySelector('#ask-email').value } });
+    if (r.offline) { askMsg.textContent = 'Questions can be sent from the live test site, not this preview.'; return; }
+    askMsg.textContent = r.ok ? 'Thank you. Your question is with the team, and someone will write back.' : say(r);
+    if (r.ok) ask.reset();
+  });
   const input = document.getElementById('hq');
   input.addEventListener('input', () => {
     const q = input.value.trim().toLowerCase();

@@ -24,6 +24,15 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p data-note></p>
   </section>
 
+  <section class="panel" data-live-requests hidden>
+    <h2>Books to mail</h2>
+    <p class="muted">Say yes within {DEADLINES.respondDays} days. Once you say “I can mail,” you have {DEADLINES.mailByDaysAfterAccept} days to mail it and {DEADLINES.markMailedGraceDays} more to mark it mailed.</p>
+    <ul class="req-list" data-live-tosend></ul>
+    <h2>On the way to you</h2>
+    <ul class="req-list" data-live-tome></ul>
+    <p data-live-msg aria-live="polite" role="status"></p>
+  </section>
+  <div data-sample-requests>
   <section class="panel">
     <h2>Books to mail</h2>
     <p class="muted">Say yes within {DEADLINES.respondDays} days. Once you say “I can mail,” you have {DEADLINES.mailByDaysAfterAccept} days to mail it and {DEADLINES.markMailedGraceDays} more to mark it mailed.</p>
@@ -33,6 +42,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <h2>On the way to you</h2>
     <ul data-ontheway></ul>
   </section>
+  </div>
 
   <section class="panel">
     <h2>Your membership</h2>
@@ -55,6 +65,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 <script>
   import { getState, update, reset } from '../lib/store.js';
   import { MEMBERSHIPS } from '../lib/rules.js';
+  import '../live/library-card.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   function render() {

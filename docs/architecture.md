@@ -31,7 +31,7 @@ The requester's credit is held when they request, returned on any cancel or loss
 
 ## Migration (cutover plan)
 
-1. Len exports the MySQL database (all tables, including password hashes) to Austin directly. It never passes through chat.
+1. Daniel exports the MySQL database (all tables, including password hashes) to Austin directly. It never passes through chat.
 2. Import scripts load it into a staging Postgres, map old IDs to new ones, and write one opening-balance ledger entry per member.
 3. Reconcile: credits, PBS Money, wish-list order and open requests must match the old system exactly. Any mismatch stops the cutover.
 4. Freeze the old site (read-only banner), run a final delta import, point paperbackswap.com at the new site, keep the old one read-only for 30 days.

@@ -5,7 +5,11 @@ import { SAMPLE_POSTS, SAMPLE_MEMBERS } from '../lib/sample.js';
 <Base title="Community" current="/community/">
   <h1>Community</h1>
   <p class="lead">This is where members talk books, play Games, and help each other out. Be kind, and you’ll fit right in.</p>
-  <section class="panel">
+  <section class="panel" data-live-forums hidden>
+    <h2>Discussion Forums</h2>
+    <div data-forum-body></div>
+  </section>
+  <section class="panel" data-sample-forums>
     <h2>Discussion Forums <span class="sample">Sample</span></h2>
     <table>
       <thead><tr><th scope="col">Topic</th><th scope="col">Started by</th><th scope="col">Replies</th></tr></thead>
@@ -35,6 +39,7 @@ import { SAMPLE_POSTS, SAMPLE_MEMBERS } from '../lib/sample.js';
 <script>
   import { getState, update } from '../lib/store.js';
   import { MEMBERSHIPS } from '../lib/rules.js';
+  import '../live/community.js';
   const s = getState();
   const form = document.querySelector('[data-reply]');
   const msg = document.querySelector('[data-msg]');

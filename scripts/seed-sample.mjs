@@ -1,6 +1,7 @@
 // Loads SAMPLE members and the sample catalog into the test database so the live test site can be
-// tried end to end. Every person is invented, with a reserved example.test address. Runs once (skips
-// if the sample members exist). Must be switched off in CI before Len's real export is imported.
+// tried end to end. Every person is invented, with a reserved example.test address and a made-up
+// "Sample Lane" address. Safe to run again: anything already there is left alone.
+// Must be switched off in CI before the real member export is imported.
 import pg from 'pg';
 import { books } from '../src/data/catalog.js';
 
@@ -10,36 +11,56 @@ const c = new pg.Client({ connectionString: url });
 await c.connect();
 const q = async (sql, v) => (await c.query(sql, v)).rows;
 
-if ((await q(`SELECT 1 FROM members WHERE email = 'sample-reader@example.test'`)).length) {
-  console.log('Sample data already loaded.');
-  await c.end();
-  process.exit(0);
-}
-
+const MEMBERS = [
+  { email: 'sample-reader@example.test', first: 'Rosa', last: 'Reader', level: 'standard', credits: 5, moneyCents: 300, city: 'Macon', state: 'GA' },
+  { email: 'sample-limited@example.test', first: 'Lee', last: 'Limited', level: 'limited', credits: 3, freeSwaps: 30, moneyCents: 99, city: 'Dayton', state: 'OH' },
+  { email: 'sample-sender@example.test', first: 'Sam', last: 'Sender', level: 'standard', credits: 2, city: 'Boise', state: 'ID' },
+  { email: 'sample-shelf@example.test', first: 'Shelby', last: 'Shelf', level: 'standard', credits: 1, city: 'Tulsa', state: 'OK' },
+  { email: 'sample-alacarte@example.test', first: 'Al', last: 'Carte', level: 'alacarte', credits: 2, moneyCents: 500, city: 'Fresno', state: 'CA' },
+  { email: 'sample-staff@example.test', first: 'Stella', last: 'Staff', level: 'standard', staff: true, city: 'Atlanta', state: 'GA' },
+];
 const FORMAT = { Paperback: 'paperback', Hardcover: 'hardcover', 'Audio CD': 'audio_cd' };
+
 try {
   await c.query('BEGIN');
-  const member = async (email, first, last, level, { credits = 0, freeSwaps = 0, moneyCents = 0 } = {}) => {
-    const [m] = await q(`INSERT INTO members (email, first_name, last_name, nickname) VALUES ($1, $2, $3, $4) RETURNING id`, [email, first, last, `${first} (Sample)`]);
-    await q(`INSERT INTO memberships (member_id, level, starts_on, ends_on) VALUES ($1, $2, current_date - 30, current_date + 335)`, [m.id, level]);
-    for (const [kind, amt] of [['credit', credits], ['free_swap', freeSwaps], ['money_cents', moneyCents]]) {
-      if (amt) await q(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, $2, $3, 'sample_opening_balance')`, [m.id, kind, amt]);
+  const ids = {};
+  let added = 0;
+  for (const [i, m] of MEMBERS.entries()) {
+    const found = await q(`SELECT id FROM members WHERE email = $1`, [m.email]);
+    if (found.length) {
+      ids[m.email] = found[0].id;
+      if (m.staff) await q(`UPDATE members SET is_staff = true WHERE id = $1`, [found[0].id]);
+    } else {
+      const [row] = await q(`INSERT INTO members (email, first_name, last_name, nickname, is_staff) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.email, m.first, m.last, `${m.first} (Sample)`, !!m.staff]);
+      ids[m.email] = row.id;
+      if (m.level !== 'alacarte') await q(`INSERT INTO memberships (member_id, level, starts_on, ends_on) VALUES ($1, $2, current_date - 30, current_date + 335)`, [row.id, m.level]);
+      for (const [kind, amt] of [['credit', m.credits], ['free_swap', m.freeSwaps], ['money_cents', m.moneyCents]]) {
+        if (amt) await q(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, $2, $3, 'sample_opening_balance')`, [row.id, kind, amt]);
+      }
+      added++;
     }
-    return m.id;
-  };
-  await member('sample-reader@example.test', 'Rosa', 'Reader', 'standard', { credits: 5, moneyCents: 300 });
-  await member('sample-limited@example.test', 'Lee', 'Limited', 'limited', { credits: 3, freeSwaps: 30, moneyCents: 99 });
-  const holders = [
-    await member('sample-sender@example.test', 'Sam', 'Sender', 'standard', { credits: 2 }),
-    await member('sample-shelf@example.test', 'Shelby', 'Shelf', 'standard', { credits: 1 }),
-  ];
+    await q(`INSERT INTO member_addresses (member_id, line1, city, state, zip) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (member_id) DO NOTHING`,
+      [ids[m.email], `${100 + i} Sample Lane`, m.city, m.state, '00000']);
+  }
+
+  let booksAdded = 0;
+  const holders = [ids['sample-sender@example.test'], ids['sample-shelf@example.test']];
   for (const b of books) {
+    if ((await q(`SELECT 1 FROM editions WHERE isbn = $1`, [b.isbns[0]])).length) continue;
     const [w] = await q(`INSERT INTO works (title, author, genre) VALUES ($1, $2, $3) RETURNING id`, [b.title, b.author, b.genre]);
     for (const isbn of b.isbns) await q(`INSERT INTO editions (isbn, work_id, format) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [isbn, w.id, FORMAT[b.format] || 'other']);
     for (let i = 0; i < Math.min(b.copies, 2); i++) await q(`INSERT INTO posted_copies (member_id, isbn, condition_note) VALUES ($1, $2, 'Sample copy')`, [holders[i], b.isbns[0]]);
+    booksAdded++;
+  }
+
+  // A starter topic so the forums aren't empty.
+  if (!(await q(`SELECT 1 FROM forum_topics LIMIT 1`)).length) {
+    const [f] = await q(`SELECT id FROM forums WHERE slug = 'hello'`);
+    const [t] = await q(`INSERT INTO forum_topics (forum_id, member_id, title) VALUES ($1, $2, 'Sample: welcome to the test forums') RETURNING id`, [f.id, ids['sample-staff@example.test']]);
+    await q(`INSERT INTO forum_posts (topic_id, member_id, body) VALUES ($1, $2, $3)`, [t.id, ids['sample-staff@example.test'], 'This is a Sample post on the test site. Say hello, try a reply, and tell us what feels off.']);
   }
   await c.query('COMMIT');
-  console.log(`Loaded 4 sample members and ${books.length} sample books.`);
+  console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
 } catch (e) {
   await c.query('ROLLBACK');
   console.error(e.message);
