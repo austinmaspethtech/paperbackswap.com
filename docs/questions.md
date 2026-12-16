@@ -47,3 +47,5 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 22. **Founding year:** the site says "since 2004." The voice guide asks to confirm with Richard.
 23. **Mailing deadline conflict resolved:** the admin Help Center (FAQ 257) says 4 days to respond; the "5 days" pages date from the Covid-era relaxed deadlines that ended May 17, 2023.
 24. **Swap Fee refunds:** when a request is canceled or lost, is the 99¢ Swap Fee (or Free Swap) given back? The new ledger assumes not, for now.
+25. **Wish List offers (Liese):** the server assumes (a) "Not Now" passes on this copy but keeps the wish and its place, once per book; (b) "Decline" takes the book off the Wish List; (c) an offer left unanswered for 48 hours keeps the wish; (d) a member who can't afford an auto-request gets a normal 48-hour offer; (e) a copy goes to each wisher at most once, then waits on the shelf. Which of these match the old site?
+26. **Passwords:** sign-in is by emailed code for now. To keep members' existing passwords we need the old site's password-hash format from Len's export.

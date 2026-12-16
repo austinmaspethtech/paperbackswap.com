@@ -2,7 +2,7 @@
 
 The replacement for paperbackswap.com, a US book-swapping club (since 2004, unconfirmed), run by Austin Pickering. Not live yet. **Read `docs/status.md` first**, then `docs/decisions.md`.
 
-**Folders:** `src/` site (pages, layouts, `lib/rules.js` club rules, `lib/ledger.js` credits and money) · `db/migrations/` Postgres schema · `tests/` unit tests · `scripts/` build checks · `public/brand/` logos (use as-is) · `docs/` status, decisions, `features/` (one file per feature), `legacy/` (the old site), design.md, librarian-voice.md, architecture.md, questions.md · `docs/archive/` old build notes, reference only.
+**Folders:** `src/` site (pages, layouts, `lib/rules.js` club rules, `lib/ledger.js` credits and money, `server/` API) · `worker/` Cloudflare entry · `db/migrations/` Postgres schema · `tests/` unit tests · `scripts/` build checks · `public/brand/` logos (use as-is) · `docs/` status, decisions, `features/` (one file per feature), `legacy/` (the old site), design.md, librarian-voice.md, architecture.md, questions.md · `docs/archive/` old build notes, reference only.
 
 **Hard rules**
 - Never touch the live PaperBackSwap site, its admin or its database. Read nothing from them without Austin asking that session.

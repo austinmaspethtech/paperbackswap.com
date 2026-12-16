@@ -1,0 +1,27 @@
+// Cloudflare Worker: /api/* runs here; every other path is the static site in dist/.
+// DATABASE_URL is a Cloudflare secret that Austin sets. Without it the API says it isn't set up yet.
+import { Pool } from '@neondatabase/serverless';
+import { fromPool } from '../src/server/db.js';
+import { outboxMailer } from '../src/server/mail.js';
+import { handle } from '../src/server/api.js';
+import { sweep } from '../src/server/club.js';
+
+function withDb(env, ctx, fn) {
+  const pool = new Pool({ connectionString: env.DATABASE_URL });
+  const db = fromPool(pool);
+  return fn(db).finally(() => ctx.waitUntil(pool.end()));
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!env.DATABASE_URL) {
+      return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
+    }
+    return withDb(env, ctx, (db) => handle(request, { db, mailer: outboxMailer(db) }));
+  },
+  async scheduled(_event, env, ctx) {
+    if (env.DATABASE_URL) await withDb(env, ctx, (db) => sweep(db));
+  },
+};

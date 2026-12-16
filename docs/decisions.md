@@ -26,6 +26,9 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Member-feedback proposals approved: at-a-glance strip, text-size control (A / A+ / A++), never cut off book titles. [Austin]
 - Database setup runs in GitHub Actions: `scripts/migrate.mjs` applies `db/migrations/` once each, using a `DATABASE_URL` repo secret that Austin adds. The connection string never goes in the repo or chat. [Builder, under the approved stack]
 - Cloudflare's current dashboard sets the site up as a Worker with static assets (the newer form of Pages). Same static Astro build; `wrangler.jsonc` points it at `dist/`. Every response also sends `X-Robots-Tag: noindex`. [Builder]
+- Sign-in starts with emailed one-time codes (no passwords until the old hash format is known). Codes and session tokens are stored only as hashes; 5 tries per code, 5 codes an hour. [Builder]
+- The API runs in the same Cloudflare Worker as the site (`/api/*`), reaching Neon with its serverless driver. Server tests run on PGlite, an in-memory Postgres, so `npm test` needs no network. [Builder]
+- Wish List offer rules follow the assumptions in docs/questions.md #25 until Liese confirms. [Builder, unconfirmed]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

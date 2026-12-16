@@ -1,0 +1,250 @@
+// Requests and Wish List offers on the server. Every change happens in one transaction:
+// the member's row is locked, balances are read from the ledger, the pure rules in
+// src/lib/ledger.js decide, and the new rows and ledger entries are written together.
+import { openRequest, moveRequest, overdue } from '../lib/ledger.js';
+import { DEADLINES, MEMBERSHIPS } from '../lib/rules.js';
+import { ClubError, one, num } from './db.js';
+
+const OPEN = ['requested', 'accepted', 'mailed'];
+const OPEN_SQL = `('requested', 'accepted', 'mailed')`; // inlined: a fixed list, never member input
+const dayStr = (d) => d.toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+
+// Who may move a request to each status. 'system' moves happen only in the sweep.
+const ACTOR = {
+  accepted: 'sender', declined: 'sender', mailed: 'sender', canceled_by_sender: 'sender',
+  canceled_by_requester: 'requester', received: 'requester', received_with_problem: 'requester',
+  expired: 'system', lost: 'system',
+};
+
+export async function balances(q, memberId) {
+  const b = one(await q.query(`SELECT credits, free_swaps, money_cents FROM member_balances WHERE member_id = $1`, [memberId]));
+  return { credits: num(b?.credits ?? 0), freeSwaps: num(b?.free_swaps ?? 0), moneyCents: num(b?.money_cents ?? 0) };
+}
+
+/** Current membership level; no current membership means A la Carte. */
+export async function membershipOf(q, memberId, now = new Date()) {
+  const m = one(await q.query(
+    `SELECT level FROM memberships WHERE member_id = $1 AND starts_on <= $2 AND (ends_on IS NULL OR ends_on >= $2)
+     ORDER BY starts_on DESC LIMIT 1`, [memberId, dayStr(now)]));
+  return m ? m.level : 'alacarte';
+}
+
+async function writeEntries(t, entries, requestId) {
+  for (const e of entries) {
+    await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, $2, $3, $4, $5)`,
+      [e.memberId, e.kind, e.amount, e.reason, requestId ?? e.requestId ?? null]);
+  }
+}
+
+const lockMember = (t, id) => t.query(`SELECT id FROM members WHERE id = $1 AND status = 'active' FOR UPDATE`, [id]).then(one);
+
+/** Order a posted copy. Used directly from a book page and when a Wish List offer is accepted. */
+export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null) {
+  const run = async (t) => {
+    if (!(await lockMember(t, memberId))) throw new ClubError('not_a_member', 403);
+    const copy = one(await t.query(
+      `SELECT pc.id, pc.member_id, e.format, e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+       WHERE pc.id = $1 AND pc.removed_at IS NULL FOR UPDATE OF pc`, [copyId]));
+    if (!copy) throw new ClubError('copy_gone', 409);
+    if (num(copy.member_id) === memberId) throw new ClubError('own_copy');
+    const busy = one(await t.query(`SELECT 1 FROM requests WHERE copy_id = $1 AND status IN ${OPEN_SQL}`, [copyId]));
+    if (busy) throw new ClubError('copy_gone', 409);
+    const offer = one(await t.query(`SELECT id, member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [copyId]));
+    if (offer && num(offer.member_id) !== memberId) throw new ClubError('copy_offered', 409);
+
+    const membership = await membershipOf(t, memberId, now);
+    let plan;
+    try { plan = openRequest({ requestId: null, requesterId: memberId, book: { format: copy.format === 'audio_cd' ? 'Audio CD' : 'Paperback' }, membership, balances: await balances(t, memberId) }); }
+    catch (e) { throw new ClubError(e.message); } // not_enough_credits, not_enough_money
+    const req = one(await t.query(
+      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [copyId, memberId, copy.member_id, plan.credits, now]));
+    await writeEntries(t, plan.entries, req.id);
+    if (offer) await t.query(`UPDATE wish_offers SET status = 'accepted', responded_at = $2 WHERE id = $1`, [offer.id, now]);
+    await t.query(`DELETE FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, copy.work_id]);
+    return { requestId: num(req.id), credits: plan.credits };
+  };
+  return t0 ? run(t0) : db.tx(run);
+}
+
+/** Move a request on (accept, decline, mailed, received, cancel). `actor` is a member id or 'system'. */
+export async function moveRequestTo(db, actor, requestId, to, now = new Date(), extra = {}) {
+  const role = ACTOR[to];
+  if (!role) throw new ClubError('bad_status');
+  const freed = await db.tx(async (t) => {
+    const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
+    if (!r) throw new ClubError('not_found', 404);
+    const req = { id: num(r.id), requesterId: num(r.requester_id), senderId: num(r.sender_id), creditsHeld: r.credits_held, status: r.status };
+    const allowed = actor === 'system' ? role === 'system' : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
+    if (!allowed) throw new ClubError('not_yours', 403);
+    let plan;
+    try { plan = moveRequest(req, to); } catch { throw new ClubError('bad_status', 409); }
+
+    const set = { status: to };
+    if (to === 'accepted') { set.accepted_at = now; set.mail_by = dayStr(addDays(now, DEADLINES.mailByDaysAfterAccept)); }
+    if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); }
+    if (!OPEN.includes(to)) set.closed_at = now;
+    const cols = Object.keys(set);
+    await t.query(`UPDATE requests SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [req.id, ...cols.map((c) => set[c])]);
+    await writeEntries(t, plan.entries, req.id);
+
+    if (to === 'received' || to === 'received_with_problem') {
+      await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
+      return null;
+    }
+    // Declined or canceled before mailing: the copy is free again for the next wisher.
+    if (['declined', 'expired', 'canceled_by_requester'].includes(to) && r.status !== 'mailed') return num(r.copy_id);
+    // Canceled by the sender means they no longer have it; a lost book is gone too.
+    if (to === 'canceled_by_sender' || to === 'lost') await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
+    return null;
+  });
+  if (freed) await offerCopy(db, freed, now);
+  return { status: to };
+}
+
+/** Add a book to a member's Wish List. Place in line is the date added (FAQ 242). */
+export async function addWish(db, memberId, workId, now = new Date()) {
+  const id = await db.tx(async (t) => {
+    if (!(await lockMember(t, memberId))) throw new ClubError('not_a_member', 403);
+    const level = await membershipOf(t, memberId, now);
+    const n = one(await t.query(`SELECT count(*)::int AS n FROM wishes WHERE member_id = $1`, [memberId])).n;
+    if (n >= MEMBERSHIPS[level].wishLimit) throw new ClubError('wish_limit');
+    const w = one(await t.query(
+      `INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, $3) ON CONFLICT (member_id, work_id) DO NOTHING RETURNING id`,
+      [memberId, workId, now]));
+    return w ? num(w.id) : null;
+  });
+  if (id) {
+    // A copy may already be waiting.
+    const free = await availableCopies(db, workId);
+    for (const c of free) await offerCopy(db, c, now);
+  }
+  return { wishId: id };
+}
+
+/** 1-based place in line, counting only wishes that are active (FAQ 242). */
+export async function placeInLine(db, memberId, workId) {
+  const r = one(await db.query(
+    `WITH line AS (
+       SELECT w.member_id, row_number() OVER (ORDER BY w.added_at, w.id) AS place
+       FROM wishes w JOIN members m ON m.id = w.member_id
+       WHERE w.work_id = $2 AND NOT w.on_hold AND (NOT m.vacation_hold OR w.auto_request))
+     SELECT place FROM line WHERE member_id = $1`, [memberId, workId]));
+  return r ? num(r.place) : null;
+}
+
+async function availableCopies(q, workId) {
+  const rows = await q.query(
+    `SELECT pc.id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open')
+     ORDER BY pc.posted_at, pc.id`, [workId]);
+  return rows.map((r) => num(r.id));
+}
+
+/**
+ * Offer a free copy to the first member in line who hasn't already passed on it.
+ * Auto-request wishes are ordered straight away when the member can afford it; otherwise
+ * they get a 48-hour offer like everyone else. Returns what happened.
+ */
+export async function offerCopy(db, copyId, now = new Date()) {
+  for (let guard = 0; guard < 50; guard++) {
+    const next = await db.tx(async (t) => {
+      const copy = one(await t.query(
+        `SELECT pc.id, pc.member_id, e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+         WHERE pc.id = $1 AND pc.removed_at IS NULL FOR UPDATE OF pc`, [copyId]));
+      if (!copy) return { done: 'gone' };
+      const busy = one(await t.query(
+        `SELECT 1 FROM requests WHERE copy_id = $1 AND status IN ${OPEN_SQL}
+         UNION ALL SELECT 1 FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [copyId]));
+      if (busy) return { done: 'busy' };
+      const w = one(await t.query(
+        `SELECT w.id, w.member_id, w.auto_request FROM wishes w JOIN members m ON m.id = w.member_id
+         WHERE w.work_id = $1 AND NOT w.on_hold AND m.status = 'active' AND (NOT m.vacation_hold OR w.auto_request)
+           AND w.member_id <> $2
+           AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = $3 AND o.member_id = w.member_id)
+           AND NOT EXISTS (SELECT 1 FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
+                           WHERE r.requester_id = w.member_id AND e.work_id = $1 AND r.status IN ${OPEN_SQL})
+         ORDER BY w.added_at, w.id LIMIT 1`, [copy.work_id, copy.member_id, copyId]));
+      if (!w) return { done: 'nobody' };
+      const offer = one(await t.query(
+        `INSERT INTO wish_offers (copy_id, wish_id, member_id, offered_at, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [copyId, w.id, w.member_id, now, new Date(now.getTime() + DEADLINES.wishOfferHours * 3600e3)]));
+      if (w.auto_request) {
+        await t.query('SAVEPOINT auto');
+        try {
+          const r = await requestCopy(db, num(w.member_id), copyId, now, t);
+          return { done: 'auto_requested', memberId: num(w.member_id), requestId: r.requestId };
+        } catch (e) {
+          if (!(e instanceof ClubError)) throw e;
+          await t.query('ROLLBACK TO SAVEPOINT auto'); // can't afford it: a normal offer instead
+        }
+      }
+      await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'wish_offer', $2)`,
+        [w.member_id, JSON.stringify({ offerId: num(offer.id), copyId })]);
+      return { done: 'offered', memberId: num(w.member_id), offerId: num(offer.id) };
+    });
+    if (next.done) return next;
+  }
+  return { done: 'nobody' };
+}
+
+/**
+ * Answer an offer. 'accept' orders the book. 'not_now' passes on this copy and keeps the wish
+ * (once per book). 'decline' passes and takes the book off the Wish List. (Rules unconfirmed: docs/questions.md.)
+ */
+export async function answerOffer(db, memberId, offerId, action, now = new Date()) {
+  const o = one(await db.query(`SELECT * FROM wish_offers WHERE id = $1`, [offerId]));
+  if (!o || num(o.member_id) !== memberId) throw new ClubError('not_found', 404);
+  if (o.status !== 'open' || new Date(o.expires_at) <= now) throw new ClubError('offer_closed', 409);
+  if (action === 'accept') return requestCopy(db, memberId, num(o.copy_id), now);
+  if (action !== 'not_now' && action !== 'decline') throw new ClubError('bad_action');
+  await db.tx(async (t) => {
+    const cur = one(await t.query(`SELECT status FROM wish_offers WHERE id = $1 FOR UPDATE`, [offerId]));
+    if (cur.status !== 'open') throw new ClubError('offer_closed', 409);
+    if (action === 'not_now') {
+      const w = o.wish_id && one(await t.query(`SELECT not_now_used FROM wishes WHERE id = $1`, [o.wish_id]));
+      if (w && w.not_now_used) throw new ClubError('not_now_used');
+      if (w) await t.query(`UPDATE wishes SET not_now_used = true WHERE id = $1`, [o.wish_id]);
+    } else if (o.wish_id) {
+      await t.query(`DELETE FROM wishes WHERE id = $1`, [o.wish_id]);
+    }
+    await t.query(`UPDATE wish_offers SET status = $2, responded_at = $3 WHERE id = $1`, [offerId, action === 'not_now' ? 'not_now' : 'declined', now]);
+  });
+  await offerCopy(db, num(o.copy_id), now);
+  return { status: action };
+}
+
+/** Run every few minutes: expire overdue requests and offers, mark lost books, pass copies on. */
+export async function sweep(db, now = new Date()) {
+  const out = { expiredRequests: 0, lost: 0, expiredOffers: 0 };
+  const open = await db.query(
+    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at,
+            (a1.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a1.military OR a2.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a2.military) AS outside
+     FROM requests r LEFT JOIN member_addresses a1 ON a1.member_id = r.requester_id LEFT JOIN member_addresses a2 ON a2.member_id = r.sender_id
+     WHERE r.status IN ${OPEN_SQL}`);
+  for (const r of open) {
+    const to = overdue({ status: r.status, requestedAt: r.requested_at, mailBy: r.mail_by && (typeof r.mail_by === 'string' ? r.mail_by : dayStr(new Date(r.mail_by))), mailedAt: r.mailed_at, outsideContiguous: !!r.outside }, now);
+    if (!to) continue;
+    await moveRequestTo(db, 'system', num(r.id), to, now);
+    out[to === 'lost' ? 'lost' : 'expiredRequests']++;
+  }
+  const stale = await db.query(`UPDATE wish_offers SET status = 'expired', responded_at = $1 WHERE status = 'open' AND expires_at <= $1 RETURNING copy_id`, [now]);
+  out.expiredOffers = stale.length;
+  for (const s of stale) await offerCopy(db, num(s.copy_id), now);
+  return out;
+}
+
+/** Numbers for the at-a-glance strip. */
+export async function glance(db, memberId) {
+  const b = await balances(db, memberId);
+  const c = one(await db.query(
+    `SELECT count(*) FILTER (WHERE sender_id = $1 AND status = 'accepted')::int AS to_mail,
+            count(*) FILTER (WHERE requester_id = $1 AND status = 'mailed')::int AS to_receive,
+            count(*) FILTER (WHERE sender_id = $1 AND status = 'requested')::int AS to_answer
+     FROM requests WHERE sender_id = $1 OR requester_id = $1`, [memberId]));
+  const offers = one(await db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE member_id = $1 AND status = 'open'`, [memberId])).n;
+  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers };
+}
