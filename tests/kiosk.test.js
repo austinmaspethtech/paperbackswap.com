@@ -459,3 +459,22 @@ describe('API routes', () => {
     expect(post.status).toBe(403);
   });
 });
+
+describe('every email the site queues has a template', () => {
+  it('finds no template name without a TEMPLATES entry', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { TEMPLATES } = await import('../src/server/email-templates.js');
+    const dir = new URL('../src/server/', import.meta.url);
+    const used = new Set();
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+      const src = readFileSync(new URL(f, dir), 'utf8');
+      for (const m of src.matchAll(/template: '([a-z_0-9]+)'/g)) used.add(m[1]);
+      for (const m of src.matchAll(/email_outbox \(member_id, template, data\)[^']*'([a-z_0-9]+)'/g)) used.add(m[1]);
+    }
+    const sql = readdirSync(new URL('../db/migrations/', import.meta.url)).map((f) => readFileSync(new URL(`../db/migrations/${f}`, import.meta.url), 'utf8')).join('\n');
+    for (const m of sql.matchAll(/VALUES \(NEW\.[a-z_]+, (?:CASE WHEN granted THEN )?'([a-z_]+)'/g)) used.add(m[1]);
+    for (const m of sql.matchAll(/ELSE '([a-z_]+)' END/g)) used.add(m[1]);
+    expect(used.size).toBeGreaterThan(15);
+    expect([...used].filter((t) => !TEMPLATES[t])).toEqual([]);
+  });
+});

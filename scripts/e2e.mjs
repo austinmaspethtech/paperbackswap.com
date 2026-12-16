@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { freshDb } from '../tests/helpers/pgdb.js';
 import { handle } from '../src/server/api.js';
 import { outboxMailer } from '../src/server/mail.js';
+import { requestCopy, moveRequestTo } from '../src/server/club.js';
 import { PAGE_HEADERS } from '../src/server/headers.js';
 
 const require = createRequire(import.meta.url);
@@ -139,6 +140,58 @@ try {
   await page.waitForSelector('text=Sent. Thank you.');
   check('message sends by nickname', true);
 
+  // Kiosk, Printable Postage, gift certificates and email choices (test mode stand-ins).
+  await db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 2000, 'opening_balance')`, [sam]);
+  await go('kiosk/');
+  await page.waitForSelector('[data-mine]:not([hidden])');
+  await page.click('[data-buy=credits]');
+  check('Kiosk shows the total with the fee', (await text('[data-confirm-text]')).includes('Total $15.05'));
+  await Promise.all([page.waitForURL(/test-checkout/), page.click('[data-pay=card]')]);
+  await settle();
+  await page.waitForSelector('[data-actions]:not([hidden])');
+  await Promise.all([page.waitForURL(/kiosk\/(index\.html)?\?paid=/), page.click('[data-actions] [data-pay]')]);
+  await page.waitForSelector('text=Paid in full');
+  check('Kiosk test card buys Book Credits with a receipt', (await text('[data-receipts]')).includes('3 Book Credits'));
+
+  const [w2] = await db.query(`INSERT INTO works (title, author) VALUES ('Sample Postage Book', 'Sample Author') RETURNING id`);
+  await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9790000009996', $1, 'paperback')`, [w2.id]);
+  const { requestId: pr } = await requestCopy(db, rosa, await h.post(sam, '9790000009996'));
+  await moveRequestTo(db, sam, pr, 'accepted');
+  await go(`postage/?request=${pr}`);
+  await page.waitForSelector('[data-weigh]:not([hidden])');
+  await page.fill('#oz', '10');
+  await page.click('[data-quote] button');
+  await page.waitForSelector('[data-rates]:not([hidden])');
+  await page.click('[data-buy]');
+  await page.waitForSelector('text=Your label is ready');
+  await page.click('[data-scan]');
+  await page.waitForSelector('text=Scanned (pretend)');
+  check('Printable Postage buys a test label and the scan marks it mailed', (await db.query(`SELECT status FROM requests WHERE id = $1`, [pr]))[0].status === 'mailed');
+
+  await go('gift/');
+  await page.selectOption('#kind', 'money');
+  await page.selectOption('#gamt', '1000');
+  await page.fill('#toEmail', 'sample-friend@example.test');
+  await page.fill('#fromName', 'Sample Sam');
+  await page.click('[data-give] [data-pay=money]');
+  await page.waitForSelector('text=We’ve emailed the gift certificate');
+  const [gm] = await db.query(`SELECT data FROM email_outbox WHERE template = 'gift_certificate'`);
+  await page.fill('#code', (typeof gm.data === 'string' ? JSON.parse(gm.data) : gm.data).code);
+  await page.click('[data-redeem] button');
+  await page.waitForSelector('text=on your Library Card');
+  check('gift certificate is bought and redeemed', true);
+
+  await go('email/');
+  await page.waitForSelector('[data-choices-box]:not([hidden])');
+  await page.uncheck('#c-digest_email');
+  await page.click('[data-choices] button');
+  await page.waitForSelector('text=Saved.');
+  check('email choices save', (await db.query(`SELECT digest_email FROM members WHERE id = $1`, [sam]))[0].digest_email === false);
+
+  await go('staff-money/');
+  await page.waitForSelector('[data-staff]:not([hidden])');
+  check('Staff Desk lists Kiosk payments and the email outbox', (await text('[data-payments]')).includes('3 Book Credits') && (await text('[data-outbox]')).includes('receipt'));
+
   await signOut();
   await signIn('sample-reader@example.test');
   await page.waitForSelector('[data-g-wrap="unread"]:not([hidden])', { timeout: 5000 }).catch(() => {});
@@ -174,7 +227,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'book/to-kill-a-mockingbird/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

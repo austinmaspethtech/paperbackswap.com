@@ -63,3 +63,8 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 38. **Old passwords (Daniel, D2):** which format did the old site store passwords in (for example MD5, SHA-1, bcrypt, salted or not)? The new site checks it once at first sign-in, then re-hashes it.
 39. **Closing an account (Liese):** on the old site, could a closing member get any credits or PBS Money back, or move them to a friend? The new site says they're not refunded.
 40. **Rejoining (Liese):** when a closed member wants to come back, should staff reopen the old account (keeping their history and Wish List), as the new site assumes?
+37. **Kiosk fee (Liese):** is the 50¢ Kiosk fee charged on memberships and gift certificates too, or only on credits, PBS Money and Market orders? The build charges it on every Kiosk purchase.
+38. **Gift certificates (Liese):** the old Kiosk listed 5 and 10 credits and 1-year memberships. Did it also sell PBS Money gift certificates? The build offers $10–$100 of PBS Money as well. Did old ones expire?
+39. **Printable Postage rules (Liese):** is the courtesy fee per calendar month (Standard) and calendar quarter (Limited)? Is the Free Swap per label earned by Limited and A la Carte only? Can a label be paid by card, or only from PBS Money?
+40. **Renewals (Austin):** should memberships renew automatically (card on file), or stay "renew in the Kiosk" with reminders 30 and 7 days ahead, as built?
+41. **Market orders by card:** the PBS Market still pays from PBS Money only (top up first). Should it take a card directly?

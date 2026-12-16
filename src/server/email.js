@@ -22,6 +22,7 @@ export const siteOf = (env = {}) => (env.SITE_URL || DEFAULT_SITE).replace(/\/$/
 /** Queue one email. Returns the outbox id. */
 export async function sendEmail(db, { memberId = null, to = null, template, data = {} }) {
   if (!TEMPLATES[template]) throw new Error(`unknown email template ${template}`);
+  if (!memberId && !to && data?.to) to = String(data.to).toLowerCase(); // older callers put the address in data.to
   if (!memberId && !to) throw new Error('sendEmail needs memberId or to');
   const r = one(await db.query(`INSERT INTO email_outbox (member_id, to_email, template, data) VALUES ($1, $2, $3, $4) RETURNING id`,
     [memberId, to, template, JSON.stringify(data)]));

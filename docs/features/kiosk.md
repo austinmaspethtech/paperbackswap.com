@@ -4,4 +4,4 @@
 
 **Done looks like:** Purchases through Stripe; renewals; gift certificates redeemable.
 
-**Status:** Built as a display; buying is "coming later".
+**Status:** Built in test mode (Dec 16): every item can be bought by card (stand-in or Stripe test) or PBS Money; renewals queue after the current year; gift certificates at `/gift/`.
