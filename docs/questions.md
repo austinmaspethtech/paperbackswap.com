@@ -33,13 +33,13 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 12. **Sample reviews.** The book pages show short invented reviews, labeled Sample. Are you comfortable with that for a private prototype, given the "no AI-written reviews" rule? (They're placeholder text, not a feature.) The alternative is a "reviews will appear here" note.
 13. **Book descriptions.** Answered Dec 16: descriptions come from Open Library, then Google Books (ISBNdb later), always credited, never AI-written. Still worth asking Daniel whether the old catalog has its own descriptions.
 14. **The Amazon decision.** Amazon is left out of the test, as instructed. When you decide where it belongs later, the homepage has a natural spot below "The club in numbers."
-15. **Menu.** The menu is Home, Find Books, My Wish List, My Library Card, Community, Help. The Bookshelf and Kiosk sit under My Library Card. Does that match how you want members to find posting?
+15. **Menu.** The menu is Home, Find Books, My Wish List, My Member Card, Community, Help. The Bookshelf and Kiosk sit under My Member Card. Does that match how you want members to find posting?
 16. **Dark mode.** Worth offering later, or not needed?
 
 ## Data
 17. **Book catalog export.** Still to come. Save it as `data/catalog.csv` (format in `data/CATALOG-FORMAT.md`) and the site switches over without code changes.
 18. **ISBNs in the sample catalog** were entered from memory. All 81 have valid check digits, but please run `node scripts/fetch-covers.mjs` on a computer with internet access. It stores the covers and lists any ISBN whose Open Library title doesn't match.
-19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Library Card or Honor Roll later.
+19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Member Card or Honor Roll later.
 
 ## Added Dec 16, 2026 (rebuild)
 20. **Book Journal** ($8/year in the Kiosk): what does it include? The Kiosk shows it as "to be confirmed."

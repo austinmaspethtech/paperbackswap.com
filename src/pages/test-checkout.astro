@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Test checkout" current="/library-card/">
+<Base title="Test checkout" current="/member-card/">
   <h1>Test checkout</h1>
   <p class="notice"><strong>This is the test site.</strong> Card payments aren’t connected yet, so this page stands in for the card form. No card is needed and no money changes hands.</p>
   <p data-msg aria-live="polite" role="status" class="lead">Loading your order…</p>

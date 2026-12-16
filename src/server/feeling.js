@@ -56,7 +56,7 @@ export async function sendThanks(db, memberId, requestId, text, now = new Date()
   return { id: num(got[0].id) };
 }
 
-/** The notes other members left me, newest first, for my Library Card. */
+/** The notes other members left me, newest first, for my Member Card. */
 export async function myThanks(db, memberId, limit = 20) {
   const rows = await db.query(
     `SELECT n.id, n.body, n.created_at, n.read_at, ${name()} AS from_name, w.title
@@ -70,7 +70,7 @@ export async function myThanks(db, memberId, limit = 20) {
   };
 }
 
-/** Mark all my notes read (once I've seen them on my Library Card). */
+/** Mark all my notes read (once I've seen them on my Member Card). */
 export async function readThanks(db, memberId, now = new Date()) {
   await db.query(`UPDATE thank_notes SET read_at = $2 WHERE to_id = $1 AND read_at IS NULL`, [memberId, now]);
   return { unread: 0 };

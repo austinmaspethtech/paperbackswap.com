@@ -33,7 +33,7 @@ export function me() {
 
 /**
  * Ask the server for fresh numbers and tell the page ('pbs:me' event with the member, or null).
- * The strip, Library Card totals and book pages listen for it.
+ * The strip, Member Card totals and book pages listen for it.
  */
 let refreshTimer;
 export function refreshMe() {
@@ -111,11 +111,11 @@ export const SAY = {
   bad_rating: 'Please choose 1 to 5 stars.',
   bad_request: 'Something in that form wasn’t quite right. Please check it and try again.',
   not_a_member: 'Your account isn’t active right now. Please ask the team on the Help page.',
-  no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Library Card.',
+  no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Member Card.',
   too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
   no_address: 'That member hasn’t added a mailing address yet.',
   which_member: 'More than one member’s nickname starts that way. Pick one from the list as you type.',
-  not_enough_to_give: 'That’s more than you have on your Library Card. Try a smaller amount.',
+  not_enough_to_give: 'That’s more than you have on your Member Card. Try a smaller amount.',
   // Sign-in, joining and closing an account
   bad_password: 'That email and password didn’t match. If you haven’t set a password on the new site yet, or your old one doesn’t work, use “Email me a code instead”.',
   use_code: 'That’s a lot of tries. For your safety, please sign in with an emailed code for now.',

@@ -4,7 +4,7 @@ import { PRICES } from '../lib/rules.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Printable Postage" current="/library-card/" bodyClass="wrapper-page">
+<Base title="Printable Postage" current="/member-card/" bodyClass="wrapper-page">
   <div class="no-print">
     <h1>Printable Postage</h1>
     <p class="lead">Print a USPS label at home, paid from your PBS Money. Drop the package in any mailbox or hand it over at the post office. When USPS scans it, we mark it mailed for you.</p>
@@ -33,7 +33,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <h2>Labels for this book</h2>
       <ul data-labels></ul>
     </section>
-    <p><a href={L('/library-card/')}>Back to my Library Card</a> · <a href={L('/kiosk/')}>Add PBS Money in the Kiosk</a></p>
+    <p><a href={L('/member-card/')}>Back to my Member Card</a> · <a href={L('/kiosk/')}>Add PBS Money in the Kiosk</a></p>
   </div>
 
   <div class="wrapper-sheet" data-test-label hidden>
@@ -120,7 +120,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
   me().then((m) => {
     if (!m) { tell('Please sign in to print postage.'); return; }
-    if (!/^\d+$/.test(id || '')) { tell('Open Printable Postage from a book you’re mailing on your Library Card.'); return; }
+    if (!/^\d+$/.test(id || '')) { tell('Open Printable Postage from a book you’re mailing on your Member Card.'); return; }
     load();
   });
 </script>

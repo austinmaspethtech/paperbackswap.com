@@ -4,7 +4,7 @@ import { WELCOME_BACK } from '../lib/community-fun.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Welcome back" current="/library-card/">
+<Base title="Welcome back" current="/member-card/">
   <div class="card">
     <h1 data-wb-title>Welcome back to PaperBackSwap.</h1>
     <p class="lead" data-wb-lead>Everything from the old site came with you: your Book Credits, PBS Money, Bookshelf, Wish List and your place in line.</p>
@@ -17,7 +17,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <li><strong>112</strong> books on your Wish List, each in the same place in line</li>
       <li>Standard membership, a member since 2009</li>
     </ul>
-    <p><span class="stamp">Welcome Back</span> A Stamp for your Library Card, and {WELCOME_BACK.credits} Book Credit as a thank-you for being a paying member.</p>
+    <p><span class="stamp">Welcome Back</span> A Stamp for your Member Card, and {WELCOME_BACK.credits} Book Credit as a thank-you for being a paying member.</p>
   </section>
   <section class="panel" data-wb-live hidden>
     <h2>What came over</h2>
@@ -27,12 +27,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <section class="panel">
     <h2>What’s new</h2>
     <ul>
-      <li>Your <a href={L('/stamps/')}>Stamps and Bookworm</a>, and the <a href={L('/honor-roll/')}>Honor Roll</a> (only if you choose it on <a href={L('/account/')}>My Account</a>).</li>
+      <li>Your <a href={L('/stamps/')}>Stamps and Book Passport</a>, and the <a href={L('/honor-roll/')}>Honor Roll</a> (only if you choose it on <a href={L('/account/')}>My Account</a>).</li>
       <li>“This week at the club” on the <a href={L('/')}>home page</a>: Member of the Week, Book of the Day, Week and Month, and the forum’s Hot Topic.</li>
       <li>Emoji reactions, smilies and photos in the <a href={L('/community/')}>forums</a>, and a new Member Blogs forum.</li>
       <li>A text-size control at the top of every page.</li>
     </ul>
-    <p><a class="btn btn-primary" href={L('/library-card/')}>Go to my Library Card</a> <a class="btn btn-plain" href={L('/account/')}>Check my address and email choices</a></p>
+    <p><a class="btn btn-primary" href={L('/member-card/')}>Go to my Member Card</a> <a class="btn btn-plain" href={L('/account/')}>Check my address and email choices</a></p>
     <p class="muted">Something look wrong? <a href={L('/help/')}>Ask the team</a> and we’ll put it right.</p>
   </section>
 </Base>
@@ -53,7 +53,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
         `<strong>${d.wishes}</strong> ${d.wishes === 1 ? 'book' : 'books'} on your Wish List, each in the same place in line`,
         `${esc(MEMBERSHIPS[d.level]?.label || 'A la Carte')} membership${d.since ? `, a member since ${d.since}` : ''}`,
       ].map((x) => `<li>${x}</li>`).join('');
-      $('[data-wb-thanks]').innerHTML = `<span class="stamp">Welcome Back</span> ${d.thankYouCredits ? `A Stamp for your Library Card, and ${d.thankYouCredits} Book Credit as a thank-you for being a paying member.` : 'A Stamp for your Library Card. Thank you for coming along.'}`;
+      $('[data-wb-thanks]').innerHTML = `<span class="stamp">Welcome Back</span> ${d.thankYouCredits ? `A Stamp for your Member Card, and ${d.thankYouCredits} Book Credit as a thank-you for being a paying member.` : 'A Stamp for your Member Card. Thank you for coming along.'}`;
       $('[data-wb-live]').hidden = false;
     });
   }

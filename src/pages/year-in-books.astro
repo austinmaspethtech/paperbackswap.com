@@ -5,9 +5,9 @@ import { usMapSvg } from '../lib/feeling.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 'ME'], to: ['NY', 'CA', 'FL', 'WA', 'IL', 'NC', 'AZ', 'MN'] };
 ---
-<Base title="Your Year in Books" current="/library-card/">
+<Base title="Your Year in Books" current="/member-card/">
   <div class="card" style="text-align:center">
-    <p class="muted" style="color:var(--ink)">PaperBackSwap Library Card <span class="sample" data-sample-only>Sample</span></p>
+    <p class="muted" style="color:var(--ink)">PaperBackSwap Member Card <span class="sample" data-sample-only>Sample</span></p>
     <h1 data-y-title>Your Year in Books</h1>
     <p class="lead" data-y-lead>Every book that came your way this year, and every one you passed along.</p>
     <p data-live-only data-y-yearp hidden><label for="y-year">Year</label> <select id="y-year" data-y-year></select></p>
@@ -32,7 +32,7 @@ const sample = { received: 23, mailed: 31, from: ['MT', 'KS', 'OH', 'GA', 'TX', 
     <section class="panel" data-y-to-box><h2>Where your books went</h2><div data-y-to></div></section>
     <section class="panel" data-y-genres-box><h2>Your favorite shelves</h2><p data-y-genres></p></section>
     <section class="panel" data-y-books-box><h2>The books that came to you</h2><ol data-y-books></ol></section>
-    <p class="muted">States only. We never show where another member lives. <a href={L('/library-card/')}>Back to your Library Card</a></p>
+    <p class="muted">States only. We never show where another member lives. <a href={L('/member-card/')}>Back to your Member Card</a></p>
   </div>
 </Base>
 <script>

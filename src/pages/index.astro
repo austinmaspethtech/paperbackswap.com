@@ -4,7 +4,6 @@ import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
 import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP, SAMPLE_STORIES } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
-import { bookwormSvg } from '../lib/bookworm.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
@@ -27,8 +26,8 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
     <div class="spot-grid" data-sample-only>
       <div class="panel spot">
         <p class="kind">Member of the Week</p>
-        <div class="bookworm-pic" set:html={bookwormSvg(5, 80)}></div>
         <h3>{SP.memberOfWeek.nickname}</h3>
+        <p class="muted"><span class="standing">Trusted Member</span> · 14 Stamps</p>
         <p>{SP.memberOfWeek.note}</p>
         <p><a href={L('/honor-roll/')}>The Honor Roll</a></p>
       </div>
@@ -54,7 +53,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       </div>
     </div>
     <div class="spot-grid" data-live-only data-spotlights><p>Loading…</p></div>
-    <p><a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/stamps/')}>Stamps and your Bookworm</a></p>
+    <p><a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/stamps/')}>Stamps and your Book Passport</a></p>
   </section>
 
   <section aria-labelledby="how">
@@ -126,8 +125,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
   import { getState } from '../lib/store.js';
   import { me, api, esc, isLive, say } from '../lib/api.js';
   import { coverSrc } from '../lib/covers.js';
-  import { bookwormSvg } from '../lib/bookworm.js';
-  const g = document.querySelector('[data-greeting]');
+    const g = document.querySelector('[data-greeting]');
   const w = document.querySelector('[data-waiting]');
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   function greet(name, { toMail = 0, toReceive = 0, toAnswer = 0, offers = 0 }) {
@@ -172,7 +170,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       const cover = (b) => (b.isbn ? `<img class="spot-cover" src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
       const book = (kind, b) => b && card(kind, `${pic(b)}${cover(b)}<h3><a href="${root}book/index.html?isbn=${esc(b.isbn)}"><em>${esc(b.title)}</em></a></h3><p class="muted">by ${esc(b.author)}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}`);
       const cards = [
-        d.memberOfWeek && card('Member of the Week', `${pic(d.memberOfWeek) || (d.memberOfWeek.bookworm ? `<div class="bookworm-pic">${bookwormSvg(d.memberOfWeek.bookworm.stage, 80)}</div>` : '')}<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.bookworm ? `<p class="muted">${esc(d.memberOfWeek.bookworm.name)}</p>` : ''}${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
+        d.memberOfWeek && card('Member of the Week', `${pic(d.memberOfWeek)}<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.standing ? `<p class="muted"><span class="standing">${esc(d.memberOfWeek.standing)}</span> · ${plural(d.memberOfWeek.stamps || 0, 'Stamp')}</p>` : ''}${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
         book('Book of the Day', d.bookOfDay), book('Book of the Week', d.bookOfWeek), book('Book of the Month', d.bookOfMonth),
         d.hotTopic && card('Hot Topic', `<h3><a href="${root}community/index.html?topic=${d.hotTopic.topicId}">${esc(d.hotTopic.title)}</a></h3><p class="muted">${esc(d.hotTopic.forum)} · ${plural(d.hotTopic.replies, 'reply', 'replies')}</p>${d.hotTopic.note ? `<p>${esc(d.hotTopic.note)}</p>` : ''}`),
         d.reviewOfWeek && card('Review of the Week', `<h3><a href="${root}book/index.html?isbn=${esc(d.reviewOfWeek.book?.isbn)}"><em>${esc(d.reviewOfWeek.book?.title)}</em></a></h3><blockquote>“${esc(d.reviewOfWeek.excerpt)}”</blockquote><p class="muted">${esc(d.reviewOfWeek.by)} · ${plural(d.reviewOfWeek.helpful, 'member')} found this helpful</p>`),

@@ -25,7 +25,7 @@ img { max-width: 100%; height: auto; }
 main { padding: var(--s4) 0 var(--s5); }
 
 /* Header: yellow strip + blue nav */
-.site-top { background: var(--brand-yellow); border-bottom: 2px solid var(--brand-yellow-soft); }
+.site-top { background: var(--header-bg); border-bottom: 2px solid var(--brand-yellow-soft); }
 .site-top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-top: var(--s2); padding-bottom: var(--s2); }
 .logo img { display: block; height: 60px; width: auto; }
 @media (min-width: 760px) { .logo img { height: 96px; } }
@@ -45,7 +45,7 @@ main { padding: var(--s4) 0 var(--s5); }
 }
 
 /* Panels: the Classic yellow box */
-.panel { background: var(--panel-cream); border: 2px solid var(--brand-yellow); border-radius: var(--radius); padding: var(--s3); margin-bottom: var(--s4); }
+.panel { background: var(--panel-cream); border: 1px solid var(--border); border-top: 3px solid var(--brand-yellow); border-radius: var(--radius); padding: var(--s3) var(--s4); margin-bottom: var(--s4); box-shadow: 0 1px 2px var(--shadow); }
 .panel > :last-child { margin-bottom: 0; }
 .grid { display: grid; gap: var(--s4); }
 @media (min-width: 760px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: repeat(3, 1fr); } }
@@ -83,14 +83,15 @@ table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--border); vertical-align: top; }
 tbody tr:nth-child(even) { background: var(--surface-grey); }
 
-/* The Library Card */
-.card { background: var(--brand-yellow); border: 4px solid var(--brand-blue); border-radius: var(--radius); padding: var(--s4); color: var(--ink); position: relative; }
+/* The Member Card */
+.card { background: var(--panel-cream); border: 1px solid var(--border-strong); border-top: 8px solid var(--brand-yellow); border-radius: var(--radius); padding: var(--s4); color: var(--ink); position: relative; }
+.card::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--brand-blue); }
 .card h2 { margin-bottom: var(--s2); }
 .stamps { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: var(--s3) 0 0; }
 .stamp { border: 3px solid var(--brand-blue); color: var(--link); background: var(--brand-yellow-soft); border-radius: var(--radius); padding: var(--s1) var(--s2); font-weight: bold; text-transform: uppercase; font-size: var(--fs-fine); transform: rotate(-3deg); }
 
 /* Wish Granted: the one spring on the site */
-.granted-page { background: var(--brand-yellow); }
+.granted-page { background: var(--page-bg); }
 .big-stamp { display: inline-block; border: 6px solid var(--brand-blue); color: var(--brand-blue); border-radius: var(--radius); padding: var(--s2) var(--s4); font-size: var(--fs-hero); font-weight: bold; text-transform: uppercase; transform: rotate(-6deg); animation: stamp 400ms cubic-bezier(.34,1.56,.64,1) both; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-6deg) scale(1.6); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
 .fade-in { animation: fade 200ms ease-out both; }
@@ -122,6 +123,8 @@ footer.site-foot a { color: var(--link); }
 .text-size { display: inline-flex; gap: var(--s1); align-items: center; }
 .text-size button { font: bold var(--fs-fine) var(--font); min-height: 32px; min-width: 40px; border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); color: var(--link); cursor: pointer; }
 .text-size button[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--ink); }
+.lamp-btn { font: bold var(--fs-fine) var(--font); min-height: 32px; padding: 0 var(--s2); border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); color: var(--link); cursor: pointer; }
+.lamp-btn[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--ink); }
 
 /* Book titles are never cut off (member feedback, approved Dec 16) */
 h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
@@ -162,15 +165,28 @@ fieldset label { overflow-wrap: anywhere; }
 input, select, textarea { max-width: 100%; box-sizing: border-box; }
 .nav a:focus-visible { outline: 3px solid var(--brand-yellow); outline-offset: -5px; box-shadow: inset 0 0 0 5px var(--ink); }
 
-/* Stamps, the Bookworm and the Honor Roll */
-.bookworm { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-.bookworm-pic svg { max-width: 100%; height: auto; }
+/* Stamps, the Book Passport and the Honor Roll */
+.passport { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin: var(--s3) 0; }
+.passport-cover { display: flex; flex-direction: column; justify-content: center; gap: var(--s1); min-height: 220px; padding: var(--s4); border-radius: var(--radius); background: var(--brand-blue-dark); color: var(--on-blue); border: 2px solid var(--brand-blue); text-align: center; }
+.passport-cover .title { font-size: var(--fs-h2); font-weight: bold; letter-spacing: .08em; text-transform: uppercase; border-top: 1px solid var(--brand-yellow); border-bottom: 1px solid var(--brand-yellow); padding: var(--s2) 0; margin: var(--s1) 0; }
+.passport-cover .small { font-size: var(--fs-fine); letter-spacing: .04em; }
+.passport-page { position: relative; min-height: 220px; padding: var(--s3); border-radius: var(--radius); background: var(--panel-cream); border: 1px solid var(--border-strong); background-image: repeating-linear-gradient(0deg, transparent 0 23px, var(--surface-grey) 23px 24px); }
+.passport-page .page-no { position: absolute; right: var(--s2); bottom: 0; margin: 0; font-size: var(--fs-fine); color: var(--ink-muted); }
+.passport-stamps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s3) var(--s2); }
+.pstamp { --ink-c: var(--stamp-blue); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; min-height: 120px; padding: var(--s2); color: var(--ink-c); border: 2px solid var(--ink-c); outline: 1px solid var(--ink-c); outline-offset: 2px; transform: rotate(var(--tilt, 0deg)); background: var(--panel-cream); }
+.pstamp.ink-red { --ink-c: var(--stamp-red); } .pstamp.ink-green { --ink-c: var(--stamp-green); }
+.pstamp-round { border-radius: 50%; padding: var(--s3); }
+.pstamp-oval { border-radius: 50% / 40%; }
+.pstamp-rect { border-radius: 4px; }
+.pstamp .pl { font-size: var(--fs-fine); letter-spacing: .08em; text-transform: uppercase; }
+.pstamp strong { font-size: var(--fs-fine); line-height: 1.15; }
+.pstamp .dt { font-size: var(--fs-fine); letter-spacing: .06em; font-variant-numeric: tabular-nums; border-top: 1px solid var(--ink-c); padding-top: 1px; }
+.pstamp-empty { min-height: 120px; border: 2px dashed var(--border); border-radius: 50%; opacity: .6; }
+.standing { display: inline-block; font-size: var(--fs-fine); font-weight: bold; color: var(--stamp-blue); border: 1px solid var(--stamp-blue); border-radius: 4px; padding: 0 var(--s1); }
 .stamp-list { list-style: none; padding: 0; margin: 0; }
 .stamp-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .stamp-list li:not(.earned) .stamp { border-style: dashed; transform: none; background: var(--page-bg); }
 .earned-tag { color: var(--link); font-weight: bold; }
-.worm-stages { list-style: none; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.worm-stages li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .tabs { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
 .tabs button[aria-pressed="true"] { background: var(--brand-blue); color: var(--on-blue); }
 .spot-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
@@ -190,8 +206,8 @@ img.smilie { vertical-align: middle; }
 .smilie-grid button { min-width: 48px; min-height: 48px; background: var(--page-bg); border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .post-photos { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
 .post-photos figure { margin: 0; max-width: 100%; }
-.post-photos img { max-width: min(100%, 360px); height: auto; border: 2px solid var(--brand-yellow); border-radius: var(--radius); }
-.spot-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius); border: 2px solid var(--brand-yellow); }
+.post-photos img { max-width: min(100%, 360px); height: auto; border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.spot-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border-strong); }
 .spot-cover { float: right; width: 72px; margin: 0 0 var(--s2) var(--s2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 
 /* Bookshelf: scanning and the ISBN file (C24) */
@@ -209,8 +225,13 @@ input[type="file"] { width: 100%; }
 details.travel { margin-top: var(--s1); }
 details.travel summary { cursor: pointer; color: var(--link); }
 .us-map { display: block; max-width: 100%; height: auto; margin: var(--s2) 0; }
+.us-map rect { fill: var(--map-off); stroke: var(--border); }
+.us-map rect.on { fill: var(--map-on); stroke: var(--border-strong); stroke-width: 1.5; }
+.us-map text { fill: var(--ink-muted); font-family: var(--font); font-size: 9px; }
+.us-map text.on { fill: var(--ink); font-weight: bold; font-size: 10px; }
+.us-map text.on { fill: var(--map-on-ink); }
 .thanks-note { border-left: 4px solid var(--brand-yellow); background: var(--brand-yellow-soft); padding: var(--s2) var(--s3); border-radius: 0 var(--radius) var(--radius) 0; margin: 0 0 var(--s2); list-style: none; }
-.thanks-note .tag-thanks { display: inline-block; font-size: var(--fs-fine); font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: #6b5200; }
+.thanks-note .tag-thanks { display: inline-block; font-size: var(--fs-fine); font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); }
 .thanks-list { padding: 0; margin: 0; }
 .granted-wrap { position: relative; overflow: hidden; }
 .granted-wrap .big-stamp.grand { font-size: clamp(2rem, 8vw, 4rem); border-width: 8px; animation: stamp-grand 700ms cubic-bezier(.2,1.6,.4,1) both; }
@@ -236,3 +257,11 @@ details.travel summary { cursor: pointer; color: var(--link); }
 @media (prefers-reduced-motion: reduce) { .granted-wrap .big-stamp.grand { animation: fade 200ms ease-out both; } .granted-wrap .ink { display: none; } }
 .btn-link { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--fs-fine); min-height: 24px; }
 .placeholder { border: 2px dashed var(--border); border-radius: var(--radius); padding: var(--s3); color: var(--ink-muted); background: var(--surface-grey); font-style: italic; }
+
+/* Grown-up classic (Dec 16): comfortable line length, quieter frames, Reading Lamp, due-date stamps */
+main p, main li, main blockquote, main dd { max-width: 72ch; }
+.card { box-shadow: 0 1px 3px var(--shadow); }
+html[data-lamp="on"] .site-top { border-bottom-color: var(--brand-yellow); }
+html[data-lamp="on"] .logo img { background: var(--brand-yellow); border-radius: var(--radius); padding: 4px; }
+html[data-lamp="on"] img:not(.logo img) { filter: brightness(.92); }
+.due { display: inline-block; border: 2px solid var(--stamp-red); color: var(--stamp-red); border-radius: 4px; padding: 0 var(--s1); font-weight: bold; font-size: var(--fs-fine); letter-spacing: .04em; text-transform: uppercase; transform: rotate(-2deg); font-variant-numeric: tabular-nums; }

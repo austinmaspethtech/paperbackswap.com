@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="My Book Journal" current="/library-card/">
+<Base title="My Book Journal" current="/member-card/">
   <h1>My Book Journal</h1>
   <p class="lead">A private record of what you’ve read, with your own ratings and notes. Only you can see it.</p>
   <p data-gate class="notice">Sign in to open your Book Journal. It’s $8 a year in the <a href={L('/kiosk/')}>Kiosk</a>.</p>

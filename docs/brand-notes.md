@@ -13,7 +13,7 @@ PaperBackSwap is a 20-year-old club where readers trade physical books by mail. 
 - A **librarian's touch, not an algorithm's.** Recommendations come from people: members, lists, Hidden Gems.
 - Warm, calm and unhurried. No countdown timers, pop-ups, streak pressure or "only 2 left!" urgency.
 - Trustworthy and plain. Members are adults, many of them older readers who have been with PBS for years. Respect that.
-- Nostalgic without being dated: think a well-kept library card catalog, not a 2005 website.
+- Nostalgic without being dated: think a well-kept member card catalog, not a 2005 website.
 
 ## Voice
 - Plain, friendly sentences. Short words. No jargon, no hype, no exclamation-point overload.
@@ -24,8 +24,8 @@ PaperBackSwap is a 20-year-old club where readers trade physical books by mail. 
 ## Library vocabulary (use these in member-facing text)
 | Use | Instead of |
 |---|---|
-| Library Card (your member page) | Profile, dashboard, account |
-| Library Card stamped (a completed swap) | Transaction, conversion |
+| Member Card (your member page) | Profile, dashboard, account |
+| Member Card stamped (a completed swap) | Transaction, conversion |
 | Wishes Granted | Fulfilled requests |
 | Wish List | Saved items, cart |
 | Bookshelf (books you're offering) | Inventory, listings |

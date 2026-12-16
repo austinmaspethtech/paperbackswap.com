@@ -7,12 +7,12 @@ export const PROBLEMS = [
     id: 'never-arrived',
     label: 'A book I requested never arrived',
     steps: [
-      `Media Mail can take two weeks or more, so give it time. If the sender added a tracking number, it’s on your Library Card.`,
-      `You can send the sender a message from your Library Card to ask when they mailed it.`,
+      `Media Mail can take two weeks or more, so give it time. If the sender added a tracking number, it’s on your Member Card.`,
+      `You can send the sender a message from your Member Card to ask when they mailed it.`,
       `If it still hasn’t come ${D.lostAfterDaysContiguous} days after it was marked mailed (${D.lostAfterDaysOutside} days if either of you is outside the lower 48 states), the club marks it lost and your Book Credit comes back to you on its own.`,
       `If it turns up after that, open My History and choose “It arrived after all”, so the sender earns their credit.`,
     ],
-    links: [['See my Library Card', '/library-card/'], ['Open My History', '/history/']],
+    links: [['See my Member Card', '/member-card/'], ['Open My History', '/history/']],
   },
   {
     id: 'canceled-after-mailing',
@@ -28,7 +28,7 @@ export const PROBLEMS = [
     id: 'two-copies',
     label: 'I got two copies of the same book',
     steps: [
-      `Mark the one from your open request received on your Library Card, as usual.`,
+      `Mark the one from your open request received on your Member Card, as usual.`,
       `The other copy came from a request that was canceled. You don’t have to mark it received. If you’d like its sender to have a credit for their trouble, open My History and choose “It arrived after all” on that swap. It uses one of your Book Credits.`,
       `Either way, you can post the extra copy to your Bookshelf so it goes on to the next reader.`,
     ],
@@ -38,21 +38,21 @@ export const PROBLEMS = [
     id: 'cant-mark-mailed',
     label: 'I can’t mark a book mailed',
     steps: [
-      `The Mailed button is on your Library Card under “Books to mail”, beside the book.`,
+      `The Mailed button is on your Member Card under “Books to mail”, beside the book.`,
       `If it’s gone, the request ran out of time: you have ${D.respondDays} days to say yes, then ${D.mailByDaysAfterAccept} days to mail it, and ${D.markMailedGraceDays} more days to mark it mailed. After that the request closes and the requester gets their credit back.`,
       `If you mailed it anyway, don’t worry. When it arrives, the requester can mark it received from My History and you’ll earn your credit. A quick message to them helps.`,
     ],
-    links: [['See my Library Card', '/library-card/'], ['Send a message', '/messages/']],
+    links: [['See my Member Card', '/member-card/'], ['Send a message', '/messages/']],
   },
   {
     id: 'cant-mark-received',
     label: 'I can’t mark a book received',
     steps: [
-      `Open requests are on your Library Card under “On the way to you”. The button shows once the sender has marked it mailed.`,
+      `Open requests are on your Member Card under “On the way to you”. The button shows once the sender has marked it mailed.`,
       `If the sender hasn’t marked it mailed yet, send them a message. They may have mailed it and forgotten to click.`,
       `If the swap was canceled or marked lost before the book came, open My History and choose “It arrived after all”.`,
       `If the book arrived damaged or in poor condition, use “It arrived with a problem” and the team will write back. If it’s a different book from the one you asked for, don’t mark it received: send the sender a message first.`,
     ],
-    links: [['See my Library Card', '/library-card/'], ['Open My History', '/history/']],
+    links: [['See my Member Card', '/member-card/'], ['Open My History', '/history/']],
   },
 ];

@@ -54,11 +54,19 @@ const lum = (hex) => {
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 const pairs = [
-  ['ink-soft on white', '333333', 'FFFFFF'], ['ink-soft on cream', '333333', 'FFFFCC'], ['ink on yellow', '000000', 'FFCC33'],
-  ['link on white', '004A94', 'FFFFFF'], ['link on cream', '004A94', 'FFFFCC'], ['link on yellow', '004A94', 'FFCC33'],
-  ['white on blue', 'FFFFFF', '0066CC'], ['white on blue (gloss end)', 'FFFFFF', '005EBC'], ['ink on blue-light', '000000', '87ABFC'],
-  ['muted on white', '595959', 'FFFFFF'], ['muted on grey', '595959', 'F4F4F4'], ['stamp text on yellow-soft', '004A94', 'FEDC71'],
-  ['visited on cream', '551A8B', 'FFFFCC'], ['error on cream', 'CC0000', 'FFFFCC'],
+  // Day (grown-up classic, Dec 16): cream page, paper panels.
+  ['ink-soft on page', '2B2A28', 'FBF7EF'], ['ink-soft on panel', '2B2A28', 'FFFDF8'], ['ink on yellow', '1A1A1A', 'FFCC33'],
+  ['link on page', '004A94', 'FBF7EF'], ['link on panel', '004A94', 'FFFDF8'], ['link on yellow', '004A94', 'FFCC33'],
+  ['white on blue', 'FFFFFF', '0066CC'], ['white on blue (gloss end)', 'FFFFFF', '005EBC'], ['ink on blue-light', '1A1A1A', '87ABFC'],
+  ['muted on page', '5C5548', 'FBF7EF'], ['muted on surface', '5C5548', 'F2ECE0'], ['stamp text on yellow-soft', '004A94', 'FCE9A8'],
+  ['visited on panel', '551A8B', 'FFFDF8'], ['error on panel', 'CC0000', 'FFFDF8'],
+  ['stamp blue on panel', '1F4E8C', 'FFFDF8'], ['stamp red on panel', '8A2F2F', 'FFFDF8'], ['stamp green on panel', '2E5E3E', 'FFFDF8'],
+  ['muted on yellow-soft', '5C5548', 'FCE9A8'],
+  // Reading Lamp.
+  ['lamp ink-soft on page', 'E8DFCF', '1C1A16'], ['lamp ink-soft on panel', 'E8DFCF', '25221C'], ['lamp link on panel', 'A9C8FF', '25221C'],
+  ['lamp muted on surface', 'C2B7A3', '2E2A22'], ['lamp visited on panel', 'D2B4F5', '25221C'], ['lamp error on panel', 'FF9A8F', '25221C'],
+  ['lamp link on yellow-soft', 'A9C8FF', '4A3F1C'], ['lamp stamp red on panel', 'F0A29A', '25221C'], ['lamp ink on blue-light', '1A1A1A', '9DBDF5'],
+  ['lamp muted on yellow-soft', 'C2B7A3', '4A3F1C'], ['lamp map ink on map-on', '1A1A1A', 'C9A227'],
 ];
 for (const [name, fg, bg] of pairs) { const r = ratio(fg, bg); if (r < 4.5) problems.push(`contrast ${name}: ${r.toFixed(2)} (needs 4.5)`); }
 

@@ -1,7 +1,7 @@
-// My Library Card on the real site: requests to answer and mail, books mailed and on the way.
+// My Member Card on the real site: requests to answer and mail, books mailed and on the way.
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
-import { bookwormSvg } from '../lib/bookworm.js';
+import { stampHtml } from '../lib/passport.js';
 import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
@@ -109,9 +109,10 @@ async function render(m) {
     if (!st.ok) { $('[data-stamps]').innerHTML = ''; return; }
     const d = st.data;
     $('[data-stamps]').innerHTML = d.stamps.map((x) => `<li class="stamp">${esc(x.name)}</li>`).join('');
-    $('[data-card-worm-pic]').innerHTML = bookwormSvg(d.bookworm.stage, 150);
-    $('[data-card-worm-name]').textContent = d.bookworm.name;
-    $('[data-card-worm-line]').textContent = `${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} so far.${d.bookworm.nextName ? ` ${d.bookworm.toGrow} more to grow into a ${d.bookworm.nextName}.` : ''}`;
+    $('[data-card-standing]').innerHTML = `<span class="standing">${esc(d.standing.name)}</span>`;
+    const newest = [...d.stamps].sort((a, b) => String(a.on || '').localeCompare(String(b.on || ''))).slice(-4);
+    $('[data-card-pp]').innerHTML = newest.map(stampHtml).join('');
+    $('[data-card-pp-line]').textContent = d.stamps.length ? `${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} so far. The newest:` : 'Your first Stamp comes with your first swap. Welcome to the club.';
     const w = d.welcome;
     const wl = $('[data-card-welcome]');
     if (w?.eligible && !w.given) {
@@ -171,7 +172,7 @@ function say2(text) {
 me().then(async (m) => {
   if (!m) {
     if (isLive()) {
-      $('[data-name]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see your Library Card.`;
+      $('[data-name]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see your Member Card.`;
       $('[data-sample-requests]').hidden = true;
       $('[data-note]').textContent = 'Your requests, the books you’re mailing and your balances show here once you sign in.';
     }

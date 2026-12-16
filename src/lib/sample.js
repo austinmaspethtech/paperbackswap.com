@@ -46,7 +46,7 @@ export const CLUB_NUMBERS = [
   ['9.5 days', 'average trip for a book'],
 ];
 
-// Sample counts behind Margaret's Stamps and Bookworm (preview only).
+// Sample counts behind Margaret's Stamps and Book Passport (preview only).
 export const SAMPLE_STAMP_STATS = { mailed: 212, received: 198, wishesGranted: 41, reviews: 14, helpful: 23, thanks: 31, posts: 64, saidHello: 1, gifts: 1, memberOfWeek: 0, years: 17 };
 
 // Sample Honor Roll for the preview. Invented nicknames.
@@ -56,7 +56,7 @@ export const SAMPLE_HONOR = {
   thanks: [['DaleSwaps', 52], ['RuthInMontana', 33], ['HectorV', 20]],
   reviews: [['PaperMoon', 9], ['JuneBug', 6], ['LorraineReads', 4]],
   received: [['RuthInMontana', 22], ['HectorV', 17], ['JuneBug', 11]],
-  bookworms: [['LorraineReads', 21], ['DaleSwaps', 17], ['JuneBug', 14], ['RuthInMontana', 11], ['HectorV', 6]],
+  passports: [['LorraineReads', 21], ['DaleSwaps', 17], ['JuneBug', 14], ['RuthInMontana', 11], ['HectorV', 6]],
 };
 
 // Sample spotlights for the preview's home page.

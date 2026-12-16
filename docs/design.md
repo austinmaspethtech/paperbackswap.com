@@ -11,14 +11,14 @@ Early-2000s PaperBackSwap on the outside, a modern, calm, accessible system unde
 One job and one hero element per screen. Hierarchy by type size and weight. The thing they came for is biggest. Generous space. No mascot, streaks or confetti.
 
 ## 3. What we own
-- Signature moment: **Wish Granted**. A blue ink stamp lands on the yellow Library Card, showing the wait, the sender's town and "owner #N". The only loud moment.
-- Owned object: **the Library Card**. Yellow card, blue border, rounded corners. Stamps are status only.
+- Signature moment: **Wish Granted**. A blue ink stamp lands on the yellow Member Card, showing the wait, the sender's town and "owner #N". The only loud moment.
+- Owned object: **the Member Card**. Yellow card, blue border, rounded corners. Stamps are status only.
 - Logo (Dec 16, Austin and Liese): the classic PaperBackSwap.com "Read, Swap, Save" logo, pbs-logo-classic.svg (header, on its own white label so the white book pages read on the yellow frame) and pbs-mark-classic.svg (favicon). Traced from the old site's logo; swap in the original vector file if PBS still has one. The newer yellow logos (pbs-logo-stacked.svg, pbs-logo-horizontal.svg) stay in public/brand for later use.
 
 ## 4. Color tokens (one theme file only)
 | Token | Hex | Use |
 |---|---|---|
-| brand-yellow | #FFCC33 | header, panel borders, Library Card, Wish Granted bg |
+| brand-yellow | #FFCC33 | header, panel borders, Member Card, Wish Granted bg |
 | brand-yellow-soft | #FEDC71 | hover/selected on yellow |
 | panel-cream | #FFFFCC | content panels |
 | page-bg | #FFFFFF | page |

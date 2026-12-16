@@ -1,20 +1,29 @@
-/* The ONE theme file (design.md §4). No colors anywhere else. */
+/* The ONE theme file (design.md §4, grown-up classic, Dec 16). No colors anywhere else. */
 :root {
   --brand-yellow: #FFCC33;
-  --brand-yellow-soft: #FEDC71;
-  --panel-cream: #FFFFCC;
-  --page-bg: #FFFFFF;
-  --surface-grey: #F4F4F4;
+  --brand-yellow-soft: #FCE9A8; /* Dec 16 grown-up classic: softer highlight */
+  --panel-cream: #FFFDF8; /* paper: panels sit on the cream page */
+  --page-bg: #FBF7EF; /* warm cream page: no stark white glare (2025 redesign feedback) */
+  --surface-grey: #F2ECE0;
   --brand-blue: #0066CC;
   --brand-blue-dark: #005EBC; /* ~8% darker, gloss gradient end (nav + primary buttons only) */
   --brand-blue-edge: #3385D6; /* 1px lighter top edge on gloss */
   --brand-blue-light: #87ABFC; /* ink text only, never white */
   --link: #004A94;
   --link-visited: #551A8B; /* To be confirmed: Classic's visited color not sampled */
-  --ink: #000000;
-  --ink-soft: #333333;
-  --ink-muted: #595959;
-  --border: #CCCCCC;
+  --ink: #1A1A1A;
+  --ink-soft: #2B2A28;
+  --ink-muted: #5C5548;
+  --border: #D8CDB8;
+  --border-strong: #B9AC92;
+  --stamp-blue: #1F4E8C;   /* Book Passport inks */
+  --stamp-red: #8A2F2F;
+  --stamp-green: #2E5E3E;
+  --map-on: #FFCC33;
+  --map-off: #EFE8DA;
+  --map-on-ink: #1A1A1A;
+  --header-bg: var(--brand-yellow);
+  --shadow: rgba(60, 45, 20, .07);
   --error: #CC0000;
   --on-blue: #FFFFFF;
 
@@ -34,3 +43,28 @@
 
 html[data-text-size="large"] { --text-scale: 1.2; }
 html[data-text-size="larger"] { --text-scale: 1.4; }
+
+/* Reading Lamp: a warm dark mode for evening reading, chosen next to the text size (remembered per browser). */
+html[data-lamp="on"] {
+  --page-bg: #1C1A16;
+  --panel-cream: #25221C;
+  --surface-grey: #2E2A22;
+  --brand-yellow-soft: #4A3F1C;
+  --brand-blue-light: #9DBDF5;
+  --link: #A9C8FF;
+  --link-visited: #D2B4F5;
+  --ink: #F4EDE0;
+  --ink-soft: #E8DFCF;
+  --ink-muted: #C2B7A3;
+  --border: #4A4336;
+  --border-strong: #6A604E;
+  --error: #FF9A8F;
+  --stamp-blue: #9DBDF5;
+  --stamp-red: #F0A29A;
+  --stamp-green: #9FD0AE;
+  --map-on: #C9A227;
+  --map-off: #3A352B;
+  --header-bg: #2A2418;
+  --shadow: rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}

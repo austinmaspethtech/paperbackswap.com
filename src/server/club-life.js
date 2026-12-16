@@ -453,3 +453,27 @@ export async function membersLikeYou(db, memberId, limit = 6) {
   const [{ n }] = await db.query(`SELECT count(*)::int AS n FROM reviews WHERE member_id = $1 AND NOT hidden`, [memberId]);
   return { reviews: n, members: rows.map((r) => ({ nickname: r.nickname, shared: r.shared, titles: arr(r.titles) })) };
 }
+
+// ---------- Haul of the Week ----------
+
+/** Staff's pick for this week, or else the newest haul shown this week. */
+export async function haulOfWeek(db, now = new Date()) {
+  const { weekStart } = await import('../lib/rewards.js');
+  const period = weekStart(now);
+  const chosen = one(await db.query(`SELECT haul_id, note FROM spotlights WHERE kind = 'haul_week' AND period = $1 AND haul_id IS NOT NULL`, [period]));
+  const list = await hauls(db, 30);
+  const pick = chosen ? list.find((x) => x.id === num(chosen.haul_id)) : list.find((x) => x.on >= period);
+  return pick ? { ...pick, note: chosen?.note || null, chosen: !!chosen } : null;
+}
+export async function chooseHaulOfWeek(db, staffId, haulId, note, now = new Date()) {
+  const { weekStart } = await import('../lib/rewards.js');
+  const n = needNote(note);
+  const h = one(await db.query(`SELECT member_id FROM hauls WHERE id = $1 AND EXISTS (SELECT 1 FROM photos ph WHERE ph.haul_id = hauls.id AND ph.status = 'approved')`, [haulId]));
+  if (!h) throw new ClubError('not_found', 404);
+  return db.tx(async (t) => {
+    await t.query(`INSERT INTO spotlights (kind, period, member_id, haul_id, note, chosen_by) VALUES ('haul_week', $1, $2, $3, $4, $5)
+                   ON CONFLICT (kind, period) DO UPDATE SET member_id = $2, haul_id = $3, note = $4, chosen_by = $5`, [weekStart(now), num(h.member_id), haulId, n.slice(0, 300), staffId]);
+    await log(t, staffId, 'haul_week', num(h.member_id), `haul ${haulId}`, n);
+    return { chosen: true };
+  });
+}

@@ -1,5 +1,5 @@
 // Launch list C33: the pages search engines may list once the club is open to them on launch day.
-// Everything else (Library Card, account, staff, checkout…) stays noindex for good.
+// Everything else (Member Card, account, staff, checkout…) stays noindex for good.
 export const SITE = 'https://www.paperbackswap.com';
 
 export const PUBLIC_PAGES = [
@@ -14,5 +14,5 @@ export function isPublicPath(pathname) {
 }
 
 // Kept out of search engines even when open (belt and braces with noindex on those pages).
-export const ROBOTS_DISALLOW = ['/api/', '/staff', '/account', '/library-card', '/messages', '/history', '/wish-list', '/my-lists',
+export const ROBOTS_DISALLOW = ['/api/', '/staff', '/account', '/member-card', '/library-card', '/messages', '/history', '/wish-list', '/my-lists',
   '/bookshelf', '/postage', '/wrapper', '/test-checkout', '/password', '/forgot-password', '/close-account', '/email', '/sign-in', '/welcome-back', '/wish-granted', '/year-in-books'];

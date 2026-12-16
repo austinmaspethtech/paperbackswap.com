@@ -34,7 +34,7 @@ Style mechanics:
 
 ## 3. The club's words
 
-**Always use (exact capitals):** Wish List · Club Wish List · Bookshelf · TBR Pile · Books I've Read · Reminder List · Book Credits · PBS Money · Free Swaps · Printable Postage · Wrapper · Vacation Hold · Transaction Archive · Golden Book Rule · Hidden Gems · Ask the Librarian · Tour Guide · Library Card · Stamps · Honor Roll · Patron of the Month · Member of the Month · Wish Granted
+**Always use (exact capitals):** Wish List · Club Wish List · Bookshelf · TBR Pile · Books I've Read · Reminder List · Book Credits · PBS Money · Free Swaps · Printable Postage · Wrapper · Vacation Hold · Transaction Archive · Golden Book Rule · Hidden Gems · Ask the Librarian · Tour Guide · Member Card · Stamps · Honor Roll · Patron of the Month · Member of the Month · Wish Granted
 
 **Prefer → instead of**
 | Say | Not |
@@ -102,13 +102,13 @@ Rule-dependent lines are marked **(TBC)** until the club rule is confirmed in `c
 - Second line, when known: "This copy has been read by 6 members before you."
 - Button: "See your request"
 
-### Library Card and Stamps
+### Member Card and Stamps
 - First swap: "Your first Stamp. Welcome to the club."
 - Long wait granted (sender side): "You granted a wish someone waited 2 years for. That earns a bonus Stamp."
 - Honor Roll opt-in: "Want your name on the monthly Honor Roll? It's up to you, and you can change your mind anytime."
 
 ### Problems
-- Request canceled: "Your request for *Birdie* was canceled because the sender couldn't mail it. Your Book Credit is back on your Library Card, and you still have your place on the Wish List." (TBC: confirm the place-in-line rule.)
+- Request canceled: "Your request for *Birdie* was canceled because the sender couldn't mail it. Your Book Credit is back on your Member Card, and you still have your place on the Wish List." (TBC: confirm the place-in-line rule.)
 - Book late: "*Birdie* was mailed 16 days ago. Media Mail can be slow. If it hasn't arrived in a few more days, we'll walk you through what to do." (TBC: day thresholds per the lost-book rule.)
 - Book arrived damaged: "Sorry it arrived that way. Tell us what happened and we'll sort it out with the sender. You won't have to mail it back at your own cost."
 - Can't print the Wrapper: "The Wrapper didn't print. Try again, or download it as a PDF and print from there."

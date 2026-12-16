@@ -306,7 +306,7 @@ const ROUTES = [
   ['POST', '/api/gatherings', 'member', async (c) => json(await life.proposeGathering(c.db, c.me.id, c.body, c.now))],
   ['POST', `/api/gatherings/${ID}/rsvp`, 'member', async (c) => json(await life.rsvp(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
   ['POST', `/api/gatherings/${ID}/photos`, 'member', async (c) => json(await life.addGatheringPhoto(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
-  ['GET', '/api/home-extras', 'public', async (c) => json({ ...(await life.homeStats(c.db, c.now)), onThisDay: await life.onThisDay(c.db, c.now) }, 200, { 'cache-control': 'public, max-age=120' })],
+  ['GET', '/api/home-extras', 'public', async (c) => json({ ...(await life.homeStats(c.db, c.now)), onThisDay: await life.onThisDay(c.db, c.now), haulOfWeek: await life.haulOfWeek(c.db, c.now), album: (await life.album(c.db, { limit: 8 })) }, 200, { 'cache-control': 'public, max-age=120' })],
   ['GET', '/api/members-like-you', 'member', async (c) => json(await life.membersLikeYou(c.db, c.me.id))],
   ['GET', '/api/admin/club-life', 'staff', async (c) => json({
     standingThanks: await life.standingThanksList(c.db, c.now), mugs: await life.mugList(c.db, c.now), guestbook: await life.guestbookQueue(c.db),
@@ -318,6 +318,7 @@ const ROUTES = [
   ['POST', `/api/admin/guestbook/${ID}`, 'staff', async (c) => json(await life.decideGuestbook(c.db, c.me.id, num(c.m[1]), c.body.hide === true, c.body.note))],
   ['POST', `/api/admin/videos/${ID}`, 'staff', async (c) => json(await life.decideVideo(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note, c.now))],
   ['POST', `/api/admin/gatherings/${ID}`, 'staff', async (c) => json(await life.decideGathering(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note))],
+  ['POST', `/api/admin/haul-of-week/${ID}`, 'staff', async (c) => json(await life.chooseHaulOfWeek(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
   ['POST', '/api/admin/home-stats', 'staff', async (c) => json(await life.setHomeStat(c.db, c.me.id, String(c.body.id), c.body.value, c.body.note))],
   ...KIOSK_ROUTES(json),
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));

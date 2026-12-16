@@ -8,7 +8,7 @@ const nav = [
   ['Home', '/'],
   ['Find Books', '/find/'],
   ['My Wish List', '/wish-list/'],
-  ['My Library Card', '/library-card/'],
+  ['My Member Card', '/member-card/'],
   ['Community', '/community/'],
   ['Help', '/help/'],
 ];
@@ -22,7 +22,7 @@ import { SITE } from '../lib/public-pages.js';
   <meta name="robots" content="noindex, nofollow" />
   <link rel="canonical" href={SITE + Astro.url.pathname.replace(/index\.html$/, '')} />
   <title>{title} · PaperBackSwap</title>
-  <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{if(document.documentElement.hasAttribute('data-live'))localStorage.removeItem('pbs-test-state-v1');var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
+  <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{if(document.documentElement.hasAttribute('data-live'))localStorage.removeItem('pbs-test-state-v1');if(localStorage.getItem('pbs-lamp')==='on')document.documentElement.setAttribute('data-lamp','on');var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
   <link rel="icon" href={L(`/brand/pbs-mark-classic.svg`)} type="image/svg+xml" />
 </head>
 <body class={bodyClass}>
@@ -45,6 +45,7 @@ import { SITE } from '../lib/public-pages.js';
         <button type="button" data-size="large" aria-pressed="false">A+</button>
         <button type="button" data-size="larger" aria-pressed="false">A++</button>
       </span>
+      <button type="button" class="lamp-btn" data-lamp-btn aria-pressed="false" title="A darker, warmer page for reading at night">Reading Lamp</button>
     </div>
   </div>
   <header>
@@ -73,11 +74,11 @@ import { SITE } from '../lib/public-pages.js';
         <ul aria-label="Your account at a glance">
           <li>Book Credits: <span class="n" data-g="credits"></span></li>
           <li>PBS Money: <span class="n" data-g="money"></span></li>
-          <li data-g-wrap="answer" hidden><a href={L('/library-card/')}><span data-g="answer"></span></a></li>
+          <li data-g-wrap="answer" hidden><a href={L('/member-card/')}><span data-g="answer"></span></a></li>
           <li data-g-wrap="unread" hidden><a href={L('/messages/')}><span data-g="unread"></span></a></li>
           <li data-g-wrap="offers" hidden><a href={L('/wish-list/')}><span data-g="offers"></span></a></li>
-          <li><a href={L('/library-card/')}><span data-g="tomail"></span></a></li>
-          <li><a href={L('/library-card/')}><span data-g="received"></span></a></li>
+          <li><a href={L('/member-card/')}><span data-g="tomail"></span></a></li>
+          <li><a href={L('/member-card/')}><span data-g="received"></span></a></li>
           <li data-g-wrap="free" hidden>Free Swaps: <span class="n" data-g="free"></span></li>
           <li><a href="https://www.swapacd.com/">SwapaCD</a> · <a href="https://www.swapadvd.com/">SwapaDVD</a></li>
         </ul>
@@ -177,6 +178,17 @@ import { SITE } from '../lib/public-pages.js';
           try { localStorage.setItem('pbs-season-closed', season.key); } catch {}
         });
       }
+    }
+    // Reading Lamp: a warm dark page, remembered in this browser.
+    {
+      const lb = document.querySelector('[data-lamp-btn]');
+      const setLamp = (on) => {
+        if (on) document.documentElement.setAttribute('data-lamp', 'on'); else document.documentElement.removeAttribute('data-lamp');
+        lb.setAttribute('aria-pressed', String(on));
+        try { localStorage.setItem('pbs-lamp', on ? 'on' : 'off'); } catch {}
+      };
+      lb.setAttribute('aria-pressed', String(document.documentElement.getAttribute('data-lamp') === 'on'));
+      lb.addEventListener('click', () => setLamp(document.documentElement.getAttribute('data-lamp') !== 'on'));
     }
     // Text size, remembered in this browser.
     const sizeButtons = document.querySelectorAll('[data-size]');

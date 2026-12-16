@@ -151,3 +151,4 @@ ALTER TABLE spotlights DROP CONSTRAINT IF EXISTS spotlights_kind_check;
 ALTER TABLE spotlights ADD CONSTRAINT spotlights_kind_check CHECK (kind IN ('member_week', 'book_day', 'book_week', 'book_month', 'topic_week', 'review_week', 'haul_week'));
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS great_job boolean NOT NULL DEFAULT false;  -- also added by 018 on the main branch
 ALTER TABLE members ADD COLUMN IF NOT EXISTS profile_public boolean NOT NULL DEFAULT false;  -- also added by 017 on the main branch
+ALTER TABLE spotlights ADD COLUMN IF NOT EXISTS haul_id bigint REFERENCES hauls(id) ON DELETE SET NULL;

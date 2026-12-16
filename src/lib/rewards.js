@@ -180,7 +180,7 @@ export function dailyPick(list, now = new Date()) {
 // ---------- Welcome Credits (the new-member bonus, reworked Dec 16) ----------
 
 /**
- * A new member's Welcome Credits are set aside when they join and shown on their Library Card.
+ * A new member's Welcome Credits are set aside when they join and shown on their Member Card.
  * They're added to the balance once the member has shown they're a real, mailing member:
  * 10 books posted, and a first book mailed that the other member marked received
  * (not "with a problem"), sent to an established member at a different address.

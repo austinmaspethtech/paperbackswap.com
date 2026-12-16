@@ -53,7 +53,7 @@ describe('where a copy has traveled', () => {
     expect(Object.keys(TILES)).toHaveLength(51);
     const svg = usMapSvg(['MT', 'KS']);
     expect(svg).toContain('aria-hidden="true"');
-    expect((svg.match(/#FFCC33/g) || []).length).toBe(2);
+    expect((svg.match(/<rect[^>]*class="on"/g) || []).length).toBe(2);
     expect(statesSentence(['MT', 'KS', 'OH'])).toBe('Montana, Kansas and Ohio');
     expect(statesSentence(['NY'])).toBe('New York');
   });

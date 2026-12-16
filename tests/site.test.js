@@ -1,4 +1,4 @@
-// Library Card, Wish List, Bookshelf, Community, Help and staff tools against in-memory Postgres. Sample data only.
+// Member Card, Wish List, Bookshelf, Community, Help and staff tools against in-memory Postgres. Sample data only.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import { requestCopy, moveRequestTo, addWish, offerCopy } from '../src/server/club.js';
@@ -14,7 +14,7 @@ beforeEach(async () => { h = await freshDb(); });
 const err = (code) => expect.objectContaining({ code });
 const address = (id) => h.db.query(`INSERT INTO member_addresses (member_id, line1, city, state, zip) VALUES ($1, '1 Sample Lane', 'Sampleton', 'GA', '30000')`, [id]);
 
-describe('Library Card', () => {
+describe('Member Card', () => {
   it('shows the sender the mailing address only after they say yes', async () => {
     const reader = await h.member('reader', { credits: 1 });
     const sender = await h.member('sender');

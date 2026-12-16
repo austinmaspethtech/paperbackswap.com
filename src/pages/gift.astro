@@ -3,9 +3,9 @@ import Base from '../layouts/Base.astro';
 import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
 const fee = Math.round(PRICES.kioskFee * 100);
 ---
-<Base title="Gift Certificates" current="/library-card/">
+<Base title="Gift Certificates" current="/member-card/">
   <h1>Gift Certificates</h1>
-  <p class="lead">Give a reader Book Credits, a year of membership or PBS Money. We email them a code, and they add it to their Library Card.</p>
+  <p class="lead">Give a reader Book Credits, a year of membership or PBS Money. We email them a code, and they add it to their Member Card.</p>
   <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
 
   <div class="grid grid-2">
@@ -14,7 +14,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
       <p>Got a code? Sign in (or join), then enter it here.</p>
       <form data-redeem>
         <p><label for="code">Gift certificate code</label><br /><input id="code" style="width:100%;max-width:100%" autocomplete="off" autocapitalize="characters" placeholder="PBS-ABCD-EFGH-JKLM" maxlength="24" /></p>
-        <p><button class="btn btn-primary" type="submit">Add it to my Library Card</button></p>
+        <p><button class="btn btn-primary" type="submit">Add it to my Member Card</button></p>
       </form>
     </section>
 
@@ -88,7 +88,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     const r = await api('gift/redeem', { method: 'POST', body: { code: $('#code').value } });
     if (!r.ok) { tell(ksay(r)); return; }
     $('#code').value = '';
-    tell(`Done. ${r.data.gave} from ${r.data.from} ${r.data.gave.startsWith('A year') ? 'is' : 'are'} on your Library Card. Happy reading.`);
+    tell(`Done. ${r.data.gave} from ${r.data.from} ${r.data.gave.startsWith('A year') ? 'is' : 'are'} on your Member Card. Happy reading.`);
   });
 
   $('[data-give]').addEventListener('submit', async (e) => {

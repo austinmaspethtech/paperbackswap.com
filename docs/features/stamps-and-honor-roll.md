@@ -6,12 +6,12 @@
 Thank members, in public, for the things that keep the club going (mailing books, helpful reviews, friendly forum posts), and give them a reason to come back every day, while Book Credits keep meaning "a book someone really mailed".
 
 ## What members see
-- **Stamps** (badges) on the Library Card: 26 of them in five groups. Mailing books (1, 10, 50, 100, 500, 1,000 received), Reading (books received, Wish List books granted), Reviews (written; marked helpful by others), Forums (said hello, 50 posts, thanked by others), The club (Giving, Member of the Week, 1/5/10/20 years). Page: `/stamps/`.
-- **The Bookworm**: a little drawing on the Library Card that grows with Stamps, in six stages (Bookworm Egg, Little Bookworm, Bookworm, Well-Read Bookworm, Grand Bookworm, Club Treasure). It gets longer, then glasses, a book, a graduation cap.
+- **Stamps** (badges) on the Member Card: 26 of them in five groups. Mailing books (1, 10, 50, 100, 500, 1,000 received), Reading (books received, Wish List books granted), Reviews (written; marked helpful by others), Forums (said hello, 50 posts, thanked by others), The club (Giving, Member of the Week, 1/5/10/20 years). Page: `/stamps/`.
+- **The Bookworm**: a little drawing on the Member Card that grows with Stamps, in six stages (Bookworm Egg, Little Bookworm, Bookworm, Well-Read Bookworm, Grand Bookworm, Club Treasure). It gets longer, then glasses, a book, a graduation cap.
 - **The Honor Roll** (`/honor-roll/`, our word for leaderboards): this week, this month, this year, all time. Lists: books mailed, most helpful reviewers, good neighbors in the forums (thank yous), reviews written, books received, and the biggest Bookworms (all time). Only members who tick "Honor Roll" on My Account, by nickname.
 - **This week at the club** on the home page: Member of the Week, Book of the Day, Book of the Week, Book of the Month, Hot Topic (the forum's busiest topic, our "blog of the week") and Review of the Week.
 - **Helpful** button on every review and **Thank you** button on every forum post (not your own).
-- **Welcome Credits**: 2 Book Credits set aside the day a new member joins, shown on the Library Card and Your First Week with a checklist, and added once they've posted 10 books and their first mailed book has arrived.
+- **Welcome Credits**: 2 Book Credits set aside the day a new member joins, shown on the Member Card and Your First Week with a checklist, and added once they've posted 10 books and their first mailed book has arrived.
 
 ## How each spotlight is chosen
 Staff can choose any of them on the Staff Desk (with a line shown on the home page, logged in the staff log). If they don't, the site works it out from the club's own numbers. No AI, no outside data.
@@ -44,7 +44,7 @@ Staff can choose any of them on the Staff Desk (with a line shown on the home pa
 - Rules: `src/lib/rewards.js` (Stamps, Bookworm stages, thresholds, Welcome steps, spotlight periods). Drawing: `src/lib/bookworm.js`.
 - Server: `src/server/rewards.js`. Hooks: a book marked received (`club.js` moveRequestTo) and a book posted (`member.js` postBook) both check Welcome Credits.
 - API: `GET /api/stamps`, `GET /api/members/{nickname}/stamps`, `GET /api/honor-rolls?period=week|month|year|all`, `GET /api/spotlights`, `POST /api/reviews/{id}/helpful`, `GET /api/works/{id}/my-helpful`, `POST /api/posts/{id}/thanks`, staff `GET/POST /api/admin/spotlights`.
-- Pages: `/stamps/`, `/honor-roll/`, home "This week at the club", Library Card Bookworm, Your First Week Welcome Credits, Staff Desk Spotlights.
+- Pages: `/stamps/`, `/honor-roll/`, home "This week at the club", Member Card Bookworm, Your First Week Welcome Credits, Staff Desk Spotlights.
 - Database: migration `200_stamps_spotlights.sql` (review_helpful, post_thanks, spotlights; the bonus columns with IF NOT EXISTS so it merges with migration 100 in either order).
 - Tests: `tests/rewards.test.js` (14), plus 6 click-through checks in `scripts/e2e.mjs`.
 

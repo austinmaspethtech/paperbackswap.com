@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="My History" current="/library-card/">
+<Base title="My History" current="/member-card/">
   <h1>My History</h1>
   <p class="lead">Every Book Credit, Free Swap and cent of PBS Money in and out, and every swap you’ve finished.</p>
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your history.</p>

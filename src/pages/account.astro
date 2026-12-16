@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="My Account" current="/library-card/">
+<Base title="My Account" current="/member-card/">
   <h1>My Account</h1>
   <p class="lead">Your name, mailing address, email choices and Vacation Hold.</p>
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your account. <span data-sample-only>(Account settings work on the live test site.)</span></p>

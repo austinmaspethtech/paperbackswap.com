@@ -145,6 +145,7 @@ export async function myStamps(db, memberId, now = new Date()) {
   const dateOf = await stampDates(db, memberId, r.joined_on, earned);
   return {
     stats,
+    nickname: hon?.nickname || null,
     stamps: earned.map((s) => stampOut(s, dateOf(s))),
     issued: r.joined_on ? new Date(r.joined_on).toISOString().slice(0, 10) : null,
     standing: await standingOf(db, memberId, now),

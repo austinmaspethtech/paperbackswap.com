@@ -50,8 +50,8 @@ export function usMapSvg(states = [], { size = 26, label = 'Map' } = {}) {
   const tiles = Object.entries(TILES).map(([s, [r, c]]) => {
     const n = order.get(s);
     const x = c * step, y = r * step;
-    return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="4" fill="${n ? '#FFCC33' : '#EEF2F6'}" stroke="${n ? '#8A6D00' : '#C9D3DD'}" stroke-width="${n ? 1.5 : 1}"/>`
-      + `<text x="${x + size / 2}" y="${y + size / 2 + 4}" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="${n ? 10 : 9}" font-weight="${n ? 'bold' : 'normal'}" fill="${n ? '#1A1A1A' : '#5A6672'}">${s}</text></g>`;
+    return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="4"${n ? ' class="on"' : ''}/>`
+      + `<text x="${x + size / 2}" y="${y + size / 2 + 4}" text-anchor="middle"${n ? ' class="on"' : ''}>${s}</text></g>`;
   }).join('');
   return `<svg class="us-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${11 * step} ${8 * step}" width="${11 * step}" height="${8 * step}" aria-hidden="true" focusable="false" data-map="${label}">${tiles}</svg>`;
 }

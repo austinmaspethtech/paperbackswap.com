@@ -16,7 +16,7 @@ const KEYWORDS = [
   [/journal/i, '/book-journal/'],
   [/forum|discussion|community|blog/i, '/community/'],
   [/login|log_?in|sign_?in|signin/i, '/sign-in/'],
-  [/request|transaction|archive|account|my_?pbs|library/i, '/library-card/'],
+  [/request|transaction|archive|account|my_?pbs|library|member/i, '/member-card/'],
   [/help|faq|contact/i, '/help/'],
   [/search|browse|find/i, '/find/'],
 ];

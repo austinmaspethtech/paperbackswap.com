@@ -8,7 +8,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Book page](book-page.md): Built; ordering is simulated; reviews say "coming later".
 - [Wish List](wish-list.md): Place in line and limits built (sample); offers, auto-request and Reminder List not built.
 - [Wish Granted](wish-granted.md): Built as a page; triggered by a test button.
-- [My Library Card](library-card.md): Built with sample data.
+- [My Member Card](member-card.md): Built with sample data.
 - [My Bookshelf (posting books)](bookshelf.md): Built against the sample catalog; scanning and manual entry not built.
 - [Requests and mailing](requests-and-mailing.md): Rules and tests built in `src/lib/ledger.js`; no server yet.
 - [Book Credits, Free Swaps and PBS Money](credits-and-money.md): Logic and tests built; database not connected.

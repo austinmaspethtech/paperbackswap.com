@@ -211,3 +211,17 @@ describe('Home extras and Members like you', () => {
     expect(like.members).toEqual([expect.objectContaining({ nickname: 'Sampletwin', shared: 2 })]);
   });
 });
+
+describe('Haul of the Week', () => {
+  it('shows the newest haul this week, or the staff pick', async () => {
+    const s = await member('s'), r = await member('r'), st = await staff();
+    await swap(s, r);
+    const { haulId } = await life.postHaul(h.db, r, { caption: 'Mailbox Day!', photos: [{ data: PNG, alt: 'Books' }] }, T0);
+    expect(await life.haulOfWeek(h.db, T0)).toBeNull();
+    await h.db.query(`UPDATE photos SET status = 'approved', reviewed_at = now()`);
+    await h.db.query(`UPDATE hauls SET created_at = $1`, [T0]);
+    expect((await life.haulOfWeek(h.db, T0))).toMatchObject({ id: haulId, chosen: false });
+    await life.chooseHaulOfWeek(h.db, st, haulId, 'Such a stack!', T0);
+    expect((await life.haulOfWeek(h.db, T0))).toMatchObject({ id: haulId, chosen: true, note: 'Such a stack!' });
+  });
+});

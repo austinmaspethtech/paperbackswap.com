@@ -32,7 +32,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Book covers and descriptions are looked up by ISBN: Open Library first, then Google Books, with an ISBNdb slot for later (paid key). Results are saved in the database and the source is credited on the page. [Austin, Dec 16]
 - Ratings and reviews are only our members' own: old ones are imported from Len's export, new ones are written on the site. No reviews are copied from other sites. [Austin, Dec 16]
 - Test mode only: Sample members (reserved `@example.test` addresses) see their sign-in code on the page, so the test site can be tried without real email. It switches off by itself when real email (Postmark) is connected. Real addresses never get this. [Builder]
-- Build out the rest of the site: Library Card, posting books, Wish List offers, Community, Help and staff tools. [Austin, Dec 16]
+- Build out the rest of the site: Member Card, posting books, Wish List offers, Community, Help and staff tools. [Austin, Dec 16]
 - Staff tools: staff are members with `is_staff`. Every staff change needs a reason and is written to `staff_actions`, which is never edited. Staff see a member's address only on that member's record. [Builder]
 - A sender sees the requester's mailing address only after saying "I can mail it". [Builder]
 - The member database export comes from Daniel (Len has left PBS). [Austin, Dec 16]
