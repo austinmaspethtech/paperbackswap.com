@@ -137,3 +137,8 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - **Terms, Privacy and posting rules** are drafts (C34), written from the old site's Help pages and today's rules, marked Draft until Austin and a lawyer approve (questions.md #49).
 - **Speed budget (C37):** 80 KB compressed per page up front (press page 130 KB), 50 KB per script; the logo stays as-is even though it is about 30 KB of every page. Hashed files are cached a year, pictures a week, pages always rechecked. [Builder]
 
+
+## 2026-12-16 (Reviewer and build rules) [Austin]
+- **Independent reviewer on every change.** A `reviewer` subagent (`.claude/agents/reviewer.md`, Claude Fable 5.2 at high effort, read-only tools) reviews every change before it merges into `rebuild-test-site`. The builder (Claude Opus 5.5, medium effort) fixes every BLOCKER and MAJOR and has the fixes re-reviewed; after 3 rounds without approval it stops and explains the disagreement to Austin. If the reviewer doesn't load on Fable 5.2, the builder tells Austin and never substitutes another model or reviews its own work.
+- **Build loop, ask-first list and "always" rules** from Austin's lead-engineer prompt are in `CLAUDE.md`. Setup steps are skipped: sessions start from `CLAUDE.md` and `docs/status.md` and continue from the launch list. Austin's pace stays: no waiting for approval except on the ask-first list (money, going live, accounts and permissions, deleting, real people or member data, scope).
+- **Project summary** (what it is, who it's for, what version 1 must and must not do, look, budget) is in `docs/vision.md`.
