@@ -5,7 +5,8 @@
 
 import { PRICES } from '../lib/rules.js';
 
-// Codes are dropped from the outbox once the email has gone; the Staff Desk preview shows this instead.
+// Codes are dropped from the outbox once the email has gone, and the Staff Desk never sees them
+// (outboxForStaff renders without them); this shows in their place.
 const CODE_GONE = '(code not kept)';
 
 export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
@@ -49,12 +50,12 @@ export function paymentLine(p) {
 
 export const TEMPLATES = {
   sign_in_code: ({ data }) => ({
-    subject: `Your PaperBackSwap sign-in code: ${data.code || CODE_GONE}`,
+    subject: 'Your PaperBackSwap sign-in code', // never the code itself: subjects show on lock screens and in the staff outbox
     lines: [`Here’s your sign-in code: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Nobody can sign in without the code.`],
   }),
 
   join_code: ({ data }) => ({
-    subject: `Your PaperBackSwap joining code: ${data.code || CODE_GONE}`,
+    subject: 'Your PaperBackSwap joining code',
     lines: [`Here’s the code to finish joining PaperBackSwap: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask to join, you can ignore this email.`],
   }),
 
@@ -67,7 +68,7 @@ export const TEMPLATES = {
   }),
 
   password_reset_code: ({ data }) => ({
-    subject: `Your PaperBackSwap password reset code: ${data.code || CODE_GONE}`,
+    subject: 'Your PaperBackSwap password reset code',
     lines: [`Here’s the code to choose a new password: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Your password hasn’t changed.`],
   }),
 

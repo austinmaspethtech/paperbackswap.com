@@ -278,9 +278,13 @@ export async function outboxForStaff(db, { status = null, limit = 50 } = {}, env
      WHERE ($1::text IS NULL OR o.status = $1) ORDER BY o.id DESC LIMIT $2`, [status, Math.min(Number(limit) || 50, 200)]);
   const out = [];
   for (const r of rows) {
+    // Staff never see a code that opens an account or a gift, even while the email is still pending.
+    const data = parse(r.data);
+    const masked = { ...r, data: JSON.stringify({ ...data, code: undefined }) };
     let preview = null;
-    try { preview = await renderRow(db, r, env); } catch { /* shown without a preview */ }
-    out.push({ id: num(r.id), to: r.addr, template: r.template, status: r.status, reason: r.reason, createdAt: r.created_at, subject: r.subject || preview?.subject || null, text: preview?.text || null });
+    try { preview = await renderRow(db, masked, env); } catch { /* shown without a preview */ }
+    const hide = (s) => (s == null ? s : String(s).replace(/\b\d{6}\b/g, '••••••').replace(/PBS-[A-Z0-9-]{4,}/gi, 'PBS-••••'));
+    out.push({ id: num(r.id), to: r.addr, template: r.template, status: r.status, reason: r.reason, createdAt: r.created_at, subject: hide(r.subject || preview?.subject || null), text: hide(preview?.text || null) });
   }
   return out;
 }
