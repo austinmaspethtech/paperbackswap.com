@@ -39,19 +39,35 @@ export async function searchBooks(db, q, { available = false, limit = 24, format
     const each = words.map((w) => { params.push(`%${likeEsc(w)}%`); return `w.search_text LIKE $${params.length}`; });
     const allWords = each.length ? `(${each.join(' AND ')})` : 'false';
     params.push(lim);
-    // Typo tolerance: a looser word-similarity cut-off than the default 0.6 ("tolkein" finds "Tolkien").
-    await db.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.3', false)`);
-    rows = await db.query(
-      `SELECT * FROM (
-         ${base},
+    // Settings for this search only (a transaction, so they never leak to other queries on a pooled
+    // connection): typo tolerance looser than the default 0.6 ("tolkein" finds "Tolkien"), and use the
+    // trigram indexes even when the planner guesses a full scan is cheaper (it isn't at catalog size;
+    // see scripts/scale-test.mjs).
+    // Two steps so it stays fast at catalog size: rank matching works on the trigram indexes alone,
+    // then count copies only for the best few hundred.
+    const run = (where) => db.tx(async (t) => {
+      await t.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.3', true), set_config('enable_seqscan', 'off', true)`);
+      return t.query(
+      `WITH cand AS (
+         SELECT w.id,
            (CASE WHEN lower(w.title) = $1 THEN 3 WHEN lower(w.title) LIKE $1 || '%' THEN 2 ELSE 0 END)
            + word_similarity($1, w.search_text) AS score,
            (${allWords} OR w.search_squashed LIKE $2) AS strong
          FROM works w
-         WHERE ${allWords} OR w.search_squashed LIKE $2 OR (length($1) >= 4 AND $1 <% w.search_text)
+         WHERE ${where}
+         ORDER BY score DESC, w.id
+         LIMIT ${available ? 600 : 200}
+       )
+       SELECT * FROM (
+         ${base}, cand.score, cand.strong FROM cand JOIN works w ON w.id = cand.id
        ) x WHERE true ${avail}
        ORDER BY score DESC, copies DESC, title
        LIMIT $${params.length}`, params);
+    });
+    // Books that match every word (or the squashed title) come first; only when there are none do we
+    // look for near-misses. Same results as one query, but a common word never scores the whole catalog twice.
+    rows = await run(`${allWords} OR w.search_squashed LIKE $2`);
+    if (!rows.length) rows = await run(`length($1) >= 4 AND $1 <% w.search_text`);
   }
   // When some books match every word, leave out the ones that only look alike; with typos only,
   // keep the close ones ("hobit" finds The Hobbit, not Homesteading).

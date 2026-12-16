@@ -24,18 +24,20 @@ const db = h.db;
 log(`Scale ${S}: ${Object.entries(N).map(([k, v]) => `${v.toLocaleString()} ${k}`).join(', ')}`);
 
 let t0 = t();
-// Invented titles from a small word list so trigram search has realistic overlap.
+// Invented titles and authors built from syllables (about 14,000 made-up words), so the catalog is about as
+// varied as a real one and fuzzy search isn't flooded by a tiny vocabulary.
 await db.query(`
-  WITH words AS (SELECT array['river','shadow','garden','winter','secret','house','night','summer','letters','island','daughter','silver',
-    'kitchen','storm','orchard','harbor','lantern','mountain','widow','promise','stranger','valley','queen','thief','library','ghost',
-    'meadow','captain','journey','fire'] AS w),
-  names AS (SELECT array['Ames','Brook','Carter','Dale','Ellis','Finch','Grant','Hale','Irving','Jensen','Keller','Lowe','Marsh','Noble',
-    'Oakes','Penn','Quill','Reyes','Stone','Tate'] AS n)
+  CREATE TEMP TABLE syl AS SELECT array['ka','lo','mir','an','ten','ro','sa','vel','dor','in','ma','ris','tho','el','ber','co','na','wyn',
+    'ga','lin','pe','ost','ru','dal'] AS s`);
+await db.query(`
+  CREATE FUNCTION pg_temp.word(n bigint) RETURNS text LANGUAGE sql IMMUTABLE AS
+    $$ SELECT s[1 + n % 24] || s[1 + (n / 24) % 24] || CASE WHEN n % 3 = 0 THEN s[1 + (n / 576) % 24] ELSE '' END FROM syl $$`);
+await db.query(`
   INSERT INTO works (title, author, genre)
-  SELECT initcap('the ' || w[1 + (i * 7) % 30] || ' ' || w[1 + (i * 13) % 30] || ' ' || (i % 997)),
-         'Sample ' || n[1 + i % 20] || ' ' || (i % 5000),
+  SELECT initcap('the ' || pg_temp.word(i * 7919) || ' ' || pg_temp.word(i * 104729 + 3) || CASE WHEN i % 4 = 0 THEN ' ' || pg_temp.word(i * 31) ELSE '' END),
+         initcap(pg_temp.word(i % 9000 * 13) || ' ' || pg_temp.word(i % 9000 * 7 + 1)),
          (array['Mystery','Romance','Fiction','History','Children'])[1 + i % 5]
-  FROM generate_series(1, ${N.works}) i, words, names`);
+  FROM generate_series(1::bigint, ${N.works}) i`);
 await db.query(`INSERT INTO editions (isbn, work_id, format)
   SELECT '978' || lpad(id::text, 10, '0'), id, (CASE WHEN id % 10 = 0 THEN 'hardcover' WHEN id % 37 = 0 THEN 'audio_cd' ELSE 'paperback' END)::book_format FROM works`);
 await db.query(`INSERT INTO members (email, first_name, last_name, nickname, vacation_hold)
@@ -77,6 +79,13 @@ const me = Number(busy.id);
 const [popular] = await db.query(`SELECT work_id FROM wishes GROUP BY work_id ORDER BY count(*) DESC LIMIT 1`);
 const isbnOf = (w) => '978' + String(w).padStart(10, '0');
 
+if (process.env.EXPLAIN) { // print the plan of the first search query, to see why it's slow
+  const q = db.query.bind(db); let shown = false;
+  db.query = async (sql, params) => {
+    if (!shown && /WITH cand/.test(sql)) { shown = true; for (const r of await q('EXPLAIN ANALYZE ' + sql, params)) console.log(r['QUERY PLAN']); }
+    return q(sql, params);
+  };
+}
 const results = [];
 async function time(name, fn, limitMs) {
   await fn(); // warm
@@ -87,9 +96,14 @@ async function time(name, fn, limitMs) {
   log(`${ms <= limitMs ? 'ok  ' : 'SLOW'} ${name.padEnd(42)} ${ms.toFixed(1).padStart(8)} ms  (limit ${limitMs})`);
 }
 
-await time('search "winter garden"', () => searchBooks(db, 'winter garden'), 1500);
-await time('search typo "lanturn harbr"', () => searchBooks(db, 'lanturn harbr'), 1500);
-await time('search author "keller"', () => searchBooks(db, 'keller'), 1500);
+const [sample] = await db.query(`SELECT lower(title) AS title, lower(split_part(author, ' ', 2)) AS surname FROM works WHERE id = 4242`);
+const words = sample.title.split(' ');
+const typo = words.slice(1).map((w) => w.slice(0, 2) + w.slice(3)).join(' ');
+await time(`search a title "${words.slice(1).join(' ')}"`, () => searchBooks(db, words.slice(1).join(' ')), 1000);
+await time(`search part of a title "${words[1].slice(0, 5)}"`, () => searchBooks(db, words[1].slice(0, 5)), 1000);
+await time(`search with a typo "${typo}"`, () => searchBooks(db, typo), 1000);
+await time(`search an author "${sample.surname}"`, () => searchBooks(db, sample.surname), 1000);
+await time('search, available only', () => searchBooks(db, words.slice(1).join(' '), { available: true }), 1000);
 const known = await h.work('Sample ISBN Lookup Book');
 await time('search by ISBN', () => searchBooks(db, known.isbn), 100);
 await time('at-a-glance strip (busiest member)', () => glance(db, me), 200);
