@@ -26,6 +26,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Member-feedback proposals approved: at-a-glance strip, text-size control (A / A+ / A++), never cut off book titles. [Austin]
 - Database setup runs in GitHub Actions: `scripts/migrate.mjs` applies `db/migrations/` once each, using a `DATABASE_URL` repo secret that Austin adds. The connection string never goes in the repo or chat. [Builder, under the approved stack]
 - Cloudflare's current dashboard sets the site up as a Worker with static assets (the newer form of Pages). Same static Astro build; `wrangler.jsonc` points it at `dist/`. Every response also sends `X-Robots-Tag: noindex`. [Builder]
+- Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)

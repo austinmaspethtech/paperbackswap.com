@@ -24,4 +24,5 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Stripe, EasyPost and Postmark later. All under the PBS email.
 - **Database export** of members, books, balances and history. Waiting on Len, through Austin.
 - **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
+- Before launch: move Neon from Austin's personal account to a PBS company account.
 - No browser-based checks yet (an axe accessibility scan and click-through tests); the build machine has no browser.
