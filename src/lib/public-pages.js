@@ -4,7 +4,7 @@ export const SITE = 'https://www.paperbackswap.com';
 
 export const PUBLIC_PAGES = [
   '/', '/find/', '/community/', '/help/', '/join/', '/kiosk/', '/gift/', '/first-week/', '/top-100/', '/honor-roll/',
-  '/club-wish-list/', '/market/', '/box-o-books/', '/book-journal/', '/giving/', '/import/', '/stamps/',
+  '/club-wish-list/', '/market/', '/box-o-books/', '/book-journal/', '/giving/', '/import/', '/stamps/', '/press/',
 ];
 
 // Book pages are public too: the sample-catalog pages (/book/slug/) and every book by ISBN (/book/?isbn=…).

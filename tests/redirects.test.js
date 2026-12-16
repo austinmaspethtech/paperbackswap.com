@@ -26,4 +26,12 @@ describe('old paperbackswap.com links', () => {
     expect(go('/help/')).toBeNull();
     expect(go('/assets/Base.css')).toBeNull();
   });
+  it('sends old Press & Media, testimonial and video pages to the new Press & Media page', () => {
+    expect(go('/press_media/press_media_detail.php?id=617')).toEqual({ to: '/press/#p-617', status: 301 });
+    expect(go('/press_media/index.php')).toEqual({ to: '/press/', status: 301 });
+    expect(go('/press_media/press_media_detail.php?id=x')).toEqual({ to: '/press/', status: 301 });
+    expect(go('/testimonials/index.php')).toEqual({ to: '/press/#members', status: 301 });
+    expect(go('/videos/index.php')).toEqual({ to: '/press/#tv', status: 301 });
+    expect(go('/press/')).toBeNull();
+  });
 });

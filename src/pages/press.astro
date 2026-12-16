@@ -1,0 +1,172 @@
+---
+import Base from '../layouts/Base.astro';
+import press from '../data/press.json';
+import testimonials from '../data/testimonials.json';
+import { PRESS_RELEASES, RELEASE_CONTACT } from '../data/press-releases.js';
+import { COVERS, FEATURED_IN, TV_CLIPS } from '../data/press-extras.js';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const longDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}, ${y}`; };
+const byId = Object.fromEntries(press.filter((p) => p.id).map((p) => [p.id, p]));
+const years = [...new Set(press.map((p) => p.date.slice(0, 4)))].sort().reverse();
+const KINDS = ['Newspaper', 'Magazine', 'TV', 'Radio', 'Website', 'Other'];
+const counts = Object.fromEntries(KINDS.map((k) => [k, press.filter((p) => p.kind === k).length]));
+const videos = press.filter((p) => p.youtube);
+const firstYear = years[years.length - 1];
+---
+<Base title="Press & Media" current="">
+  <h1>Press &amp; Media</h1>
+  <p class="lead">Newspapers, magazines, TV stations and readers have been writing about PaperBackSwap since {firstYear}. Here are {press.length} of those stories, with a line or two from each and a link to the original.</p>
+  <nav aria-label="On this page" class="jump">
+    <a href="#magazines">In the magazines</a> · <a href="#featured">Featured in</a> · <a href="#tv">On TV</a> · <a href="#releases">Press releases</a> · <a href="#members">What members are saying</a> · <a href="#all">All the coverage</a> · <a href="#reporters">For reporters</a>
+  </nav>
+
+  <section aria-labelledby="magazines">
+    <h2 id="magazines">In the magazines</h2>
+    <ul class="press-covers">
+      {COVERS.map((c) => { const p = byId[c.id]; return (
+        <li>
+          <a href={`#p-${c.id}`}><img src={L(c.img)} width={c.w} height={c.h} alt={`Cover of ${c.outlet}, ${c.when}`} loading="lazy" /></a>
+          <p><strong>{c.outlet}</strong><br /><span class="muted">{c.when}</span></p>
+          {p.quote && <blockquote class="quote">{p.quote}</blockquote>}
+        </li>
+      ); })}
+    </ul>
+    <p class="muted">Cover images belong to their magazines.</p>
+  </section>
+
+  <section aria-labelledby="featured" class="panel">
+    <h2 id="featured">Featured in</h2>
+    <ul class="featured-in">
+      {FEATURED_IN.map((f) => <li><a href={`#p-${f.ids[0]}`}>{f.name}</a></li>)}
+    </ul>
+    <p class="muted">And hundreds of local papers, TV stations and readers’ blogs. Names are the outlets’ own and are shown only to say they wrote about the club.</p>
+  </section>
+
+  <section aria-labelledby="tv">
+    <h2 id="tv">On TV</h2>
+    <p>Clips that TV stations aired about the club. For now they play from the current paperbackswap.com.</p>
+    <ul class="check tv-list">
+      {TV_CLIPS.map((c) => (
+        <li style="list-style:none"><strong>{c.station}</strong>{c.date && <span class="muted"> · {longDate(c.date)}</span>} · <a href={c.url} rel="noopener nofollow">Watch the clip</a></li>
+      ))}
+    </ul>
+    {videos.length > 0 && <h3>On YouTube</h3>}
+    <div class="video-grid">
+      {videos.map((v) => (
+        <div class="panel">
+          <p><strong>{v.title}</strong><br /><span class="muted">{v.outlet} · {longDate(v.date)}</span></p>
+          <div class="yt" data-yt={v.youtube}>
+            <button class="btn btn-plain" type="button" data-yt-play>Play the video</button>
+            <p class="muted">Plays from YouTube (youtube-nocookie.com). Nothing loads from YouTube until you press play.</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <figure class="press-photo panel">
+    <img src={L('/press/photo-mailer-and-books.jpg')} width="161" height="204" alt="A man smiling and holding up a PaperBackSwap mailer, with stacks of paperbacks beside him" loading="lazy" />
+    <figcaption><span class="sample">Caption to come</span> Austin will add who this is and when it was taken.</figcaption>
+  </figure>
+
+  <section aria-labelledby="releases">
+    <h2 id="releases">Our press releases</h2>
+    <p class="muted">Historical. Numbers, prices and features were true on the day each release went out and have changed since.</p>
+    {PRESS_RELEASES.map((r) => (
+      <details class="panel release">
+        <summary><strong>{r.title}</strong> <span class="muted">{longDate(r.date)}</span></summary>
+        {r.paragraphs.map((p) => <p>{p}</p>)}
+        <p class="muted">Contact at the time: {RELEASE_CONTACT.name}, {RELEASE_CONTACT.org}, {RELEASE_CONTACT.email}</p>
+      </details>
+    ))}
+  </section>
+
+  <section aria-labelledby="members">
+    <h2 id="members">What members are saying</h2>
+    <p>In members’ own words, from the club’s testimonials page.</p>
+    <ul class="testimonials">
+      {testimonials.map((t) => (
+        <li class="panel">
+          <blockquote>{t.text.map((p) => <p>{p}</p>)}</blockquote>
+          <p class="who">{t.by}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="all">
+    <h2 id="all">All the coverage</h2>
+    <div class="tabs" role="group" aria-label="Show only" data-kind-filter hidden>
+      <button type="button" class="btn btn-plain" aria-pressed="true" data-kind="">Everything ({press.length})</button>
+      {KINDS.filter((k) => counts[k]).map((k) => <button type="button" class="btn btn-plain" aria-pressed="false" data-kind={k}>{k === 'TV' ? 'TV' : `${k}s`} ({counts[k]})</button>)}
+    </div>
+    {years.map((y, i) => { const list = press.filter((p) => p.date.startsWith(y)); return (
+      <details class="press-year" open={i === 0}>
+        <summary><h3>{y} <span class="muted">({list.length})</span></h3></summary>
+        <ul class="press-list">
+          {list.map((p) => (
+            <li id={p.id ? `p-${p.id}` : undefined} data-kind={p.kind}>
+              <p class="press-meta"><strong>{p.outlet}</strong> <span class="muted">· {p.kind} · {longDate(p.date)}</span></p>
+              {p.title && <p class="press-title"><cite>{p.title}</cite>{p.by && <span> by {p.by}</span>}</p>}
+              {p.pbsRelease && <p class="muted">Our own press release, as {p.outlet} posted it.</p>}
+              {p.quote && <blockquote class="quote">{p.quote}</blockquote>}
+              <p class="press-links">
+                {p.youtube && <a href={`https://www.youtube.com/watch?v=${p.youtube}`} rel="noopener nofollow">Watch on YouTube</a>}
+                {p.url && p.reachable !== false && <a href={p.url} rel="noopener nofollow">{p.urlIsArticle ? `Read it at ${p.outlet}` : `Visit ${p.outlet}`}</a>}
+                {p.archived && <a href={p.archived} rel="noopener nofollow">{p.reachable === false ? 'Read the archived copy' : 'Archived copy'}</a>}
+                {p.url && p.reachable === false && <span class="muted">{p.archived ? 'Archived: the original site is gone.' : 'The original link no longer works.'}</span>}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
+    ); })}
+  </section>
+
+  <section aria-labelledby="reporters" class="panel">
+    <h2 id="reporters">For reporters</h2>
+    <p><strong>Logos:</strong> <a href={L('/brand/pbs-logo-classic.svg')}>The PaperBackSwap logo (SVG)</a>. Please use it as it is.</p>
+    <p><strong>Stock photos:</strong> <span class="sample">Coming later</span></p>
+    <p><strong>Press contact:</strong> <span class="sample">Coming later</span> The club will name a press contact before launch.</p>
+    <p>Know of a story about the club that isn’t here? Tell us through <a href={L('/help/')}>Ask the team</a> on the Help page.</p>
+  </section>
+</Base>
+<script>
+  // YouTube: load the player only when the member presses play (privacy-enhanced domain).
+  for (const box of document.querySelectorAll('[data-yt]')) {
+    box.querySelector('[data-yt-play]')?.addEventListener('click', () => {
+      const id = box.getAttribute('data-yt') || '';
+      if (!/^[\w-]{6,20}$/.test(id)) return;
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`;
+      f.title = 'YouTube video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture';
+      f.allowFullscreen = true;
+      f.loading = 'lazy';
+      box.replaceChildren(f);
+    });
+  }
+  // Show only one kind of coverage (newspapers, TV…). Without scripts, everything shows.
+  const bar = document.querySelector('[data-kind-filter]');
+  if (bar) {
+    bar.hidden = false;
+    bar.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button[data-kind]');
+      if (!b) return;
+      const kind = b.getAttribute('data-kind');
+      for (const x of bar.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+      for (const li of document.querySelectorAll<HTMLElement>('.press-list li')) li.hidden = Boolean(kind) && li.dataset.kind !== kind;
+      for (const d of document.querySelectorAll<HTMLDetailsElement>('.press-year')) {
+        const any = [...d.querySelectorAll<HTMLElement>('.press-list li')].some((li) => !li.hidden);
+        d.hidden = !any;
+        if (kind) d.open = any;
+      }
+    });
+  }
+  // A link to one story (#p-123) opens its year.
+  const open = () => { const el = location.hash && document.querySelector(location.hash); const d = el?.closest('details'); if (d) { d.open = true; el.scrollIntoView(); } };
+  window.addEventListener('hashchange', open); open();
+</script>
