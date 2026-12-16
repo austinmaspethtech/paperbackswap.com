@@ -134,6 +134,14 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     if (['declined', 'expired', 'canceled_by_requester'].includes(to) && r.status !== 'mailed') return num(r.copy_id);
     // Canceled by the sender means they no longer have it; a lost book is gone too.
     if (to === 'canceled_by_sender' || to === 'lost') await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
+    // A lost book that was wished for goes back on the Wish List in the member's old place (old Help page 313).
+    if (to === 'lost' && r.wished_since) {
+      await t.query(
+        `INSERT INTO wishes (member_id, work_id, added_at)
+         SELECT $1, e.work_id, $2 FROM editions e WHERE e.isbn = $3
+           AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.member_id = $1 AND w.work_id = e.work_id)`,
+        [req.requesterId, r.wished_since, r.isbn]);
+    }
     return null;
   });
   if (freed) await offerCopy(db, freed, now);

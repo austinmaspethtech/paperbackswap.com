@@ -116,4 +116,10 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
   - Gatherings are in public places only. Venues with street numbers are refused, and only signed-in members see gatherings.
   - Videos are the member's own YouTube videos. They are embedded with youtube-nocookie and load only when the member presses play.
   - Book Clubs are forums by interest. [Austin]
+- **One account per person** (Liese): new accounts wait in a Staff Desk "New members to review" queue. It shows likely duplicates by same or similar address, name, email pattern and Stripe card fingerprint, with the joining network as a weak sign only (stored as a salted hash). Staff approve the account, approve it as an exception (for example a school library account) or close it as a duplicate, moving its books, wishes and balances and reopening the older account. Welcome Credits wait until the account is approved. There are no ID checks. [Liese, via Austin; details: Builder]
+- **Nicknames are required and unique**, ignoring capitals. Members sign in with a nickname or an email. An unknown nickname is answered exactly like an unknown email. Imported members without one choose one at first sign-in. Old nicknames that break today's rules are kept until Liese decides (questions.md #47). [Liese]
+- **Sample swaps**: every Sample member starts with books on the way (one wished for), books to mail, requests to answer, requests waiting and received swaps. They are seeded once, not on every deploy, so testers' work isn't undone. Staff can replay them. [Austin]
+- **Grant a Special Wish** lists works with wishes and no available copy, oldest wish first. **Unique Wishes** are works with 1 or 2 wishers and no available copy. [Austin, Liese; thresholds: Builder]
+- **Books for Kids**: members pledge physical children's books, staff match each pledge with an approved school or a PBS hub, and members pay their own postage. It is pure giving with thank-you emails, and school addresses are never public. [Austin; details: Builder, questions.md #46]
+- **Lost wished-for books** go back on the Wish List with their original date, following old Help page 313. [Builder]
 

@@ -63,3 +63,22 @@ describe('requests (C25)', () => {
     expect(PROBLEMS.map((p) => p.id)).toEqual(['never-arrived', 'canceled-after-mailing', 'two-copies', 'cant-mark-mailed', 'cant-mark-received']);
   });
 });
+
+describe('lost wished-for books (old Help page 313)', () => {
+  it('go back on the Wish List in the old place', async () => {
+    const { freshDb } = await import('./helpers/pgdb.js');
+    const { requestCopy, moveRequestTo } = await import('../src/server/club.js');
+    const h = await freshDb();
+    const a = await h.member('a', { credits: 2 }); const s = await h.member('s');
+    const { workId, isbn } = await h.work('Sample Lost Wish');
+    await h.db.query(`INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, '2023-04-01')`, [a, workId]);
+    const copy = await h.post(s, isbn);
+    const { requestId } = await requestCopy(h.db, a, copy, new Date('2026-11-01T12:00:00Z'));
+    expect((await h.db.query(`SELECT count(*)::int AS n FROM wishes WHERE member_id = $1`, [a]))[0].n).toBe(0);
+    await moveRequestTo(h.db, s, requestId, 'accepted', new Date('2026-11-02T12:00:00Z'));
+    await moveRequestTo(h.db, s, requestId, 'mailed', new Date('2026-11-03T12:00:00Z'));
+    await moveRequestTo(h.db, 'system', requestId, 'lost', new Date('2026-12-01T12:00:00Z'));
+    const [w] = await h.db.query(`SELECT added_at FROM wishes WHERE member_id = $1 AND work_id = $2`, [a, workId]);
+    expect(new Date(w.added_at).toISOString().slice(0, 10)).toBe('2023-04-01');
+  });
+});
