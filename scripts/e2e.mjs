@@ -79,7 +79,9 @@ const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
 // Covers come from Open Library; not needed here.
 await page.route(/covers\.openlibrary\.org/, (r) => r.abort());
 const errors = [];
-page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+// WebKit reports a same-origin fetch cut off by the next page load as "due to access control checks".
+// That's the test moving on, not a page fault (the page's own api() already catches it).
+page.on('pageerror', (e) => { if (BROWSER === 'webkit' && /\/api\/[\w/-]+ due to access control checks/.test(e.message) && e.message.includes(`127.0.0.1:${PORT}`)) return; errors.push(`${page.url()}: ${e.message}`); });
 page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
 page.on('dialog', (d) => d.accept());
 const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, ' ');
