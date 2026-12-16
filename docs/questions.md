@@ -72,3 +72,8 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 43. **Welcome back thank-you (Austin):** 1 Book Credit for each imported member with a current paid membership, on first sign-in. Is 1 right, and should it end on a date (for example 90 days after launch)? *Decided Dec 16: 1 credit, ending 90 days after launch (staff can change the date).*
 44. **Our Story (Austin and Richard):** the Our Story page (`/our-story/`) has dashed placeholder boxes for how PaperBackSwap started (the year, where, why), the family behind it, and a timeline of milestones. Please send the words, and confirm the founding year before the site says "since 2004" anywhere.
 45. **Thank-you notes (Liese):** is a 60-day window after a book arrives right for leaving the sender a note? Should staff read every note before it shows, or only reported ones (as built)?
+P1. **Press contact (Austin):** who should reporters contact, and at which address? The old releases named Richard Pickering at press@paperbackswap.com. The new `/press/` page says "Coming later".
+P2. **Magazine covers and TV clips (Austin):** is PBS comfortable keeping the 4 cover scans and hosting the 11 TV clips on the new site (the old site has for years), or should we link out only? See `docs/features/press.md`.
+P3. **Photo caption (Austin):** who is in the photo on the Press page (holding a PBS mailer) and when was it taken?
+P4. **Stock photos (Austin):** the old site offered stock photos for the press. Are there files to bring over?
+
