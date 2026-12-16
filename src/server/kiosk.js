@@ -393,10 +393,19 @@ export async function cancelPayment(db, memberId, paymentId) {
 /** Stripe webhook: checkout.session.completed (and async success) marks the payment paid. */
 export async function stripeEvent(db, event, now = new Date()) {
   const s = event?.data?.object;
+  if (['checkout.session.expired', 'checkout.session.async_payment_failed'].includes(event?.type)) {
+    const r = await db.query(`UPDATE payments SET status = 'canceled' WHERE provider_ref = $1 AND status = 'pending' RETURNING id`, [s?.id]);
+    return { canceled: r.length > 0 };
+  }
   if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event?.type)) return { ignored: true };
   if (s?.payment_status !== 'paid') return { waiting: true };
-  const p = one(await db.query(`SELECT id FROM payments WHERE provider_ref = $1`, [s.id]));
+  const p = one(await db.query(`SELECT id, total_cents FROM payments WHERE provider_ref = $1`, [s.id]));
   if (!p) return { unknown: true };
+  // Only what we asked for counts: tax may be added on top, but the amount before tax must match.
+  if (s.amount_subtotal != null && Number(s.amount_subtotal) !== Number(p.total_cents)) {
+    console.error(`Stripe amount mismatch for payment ${p.id}: ${s.amount_subtotal} vs ${p.total_cents}`);
+    return { mismatch: true };
+  }
   return markPaid(db, num(p.id), { providerPayment: s.payment_intent, now });
 }
 
@@ -454,7 +463,8 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
     } else if (p.method === 'card') {
       if (!p.provider_payment) throw new ClubError('no_card_payment', 409);
       // Inside the transaction on purpose: if Stripe says no, nothing above is kept.
-      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: p.total_cents });
+      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: p.total_cents, paymentId: num(p.id) }); // full charge, including any tax Stripe added
+      // (amountCents is our total; when Stripe Tax is on, staff refund the tax part in the Stripe dashboard.)
     }
     await t.query(`UPDATE payments SET status = 'refunded', refunded_at = $2, refund_note = $3 WHERE id = $1`, [p.id, now, n]);
     await t.query(`INSERT INTO staff_actions (staff_id, action, member_id, target, note) VALUES ($1, 'refund', $2, $3, $4)`, [staffId, memberId, `payment ${p.id}`, n]);

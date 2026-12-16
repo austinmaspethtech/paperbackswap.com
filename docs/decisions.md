@@ -74,6 +74,10 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Optional emails (offers, swap updates, Reminder List, messages, Daily Digest) can be turned off and carry a one-click unsubscribe; the rest are essential. [Builder]
 - Gift certificates: 5 or 10 credits and 1-year memberships from club-rules.md, plus PBS Money ($10–$100) from the launch list. They don't expire. [Builder; PBS Money gift certificates unconfirmed, questions.md #38]
 
+- Stripe, EasyPost and Postmark test accounts are on Austin's personal email for now (like Neon). They must move to PBS-owned accounts before launch. [Austin, Dec 16]
+
+- Stripe review (Dec 16, after Austin asked for Payments, Connect and Tax): **Connect is not used.** Members never pay each other money (swaps are credits, Box-O-Books is box for box) and the PBS Market sells PBS's own stock, so there is nobody to pay out to; Connect would add identity checks and fees for no gain. Revisit only if members ever sell to each other for cash. **Stripe Tax is built but off** (`STRIPE_TAX`) until PBS's accountant says which sales owe sales tax. Checkout and refunds use idempotency keys; expired sessions close the payment; a paid session whose amount doesn't match is not credited. [Builder]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

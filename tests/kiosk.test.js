@@ -116,8 +116,10 @@ describe('Stripe Checkout (test mode, network faked)', () => {
     expect(sent.get('line_items[0][price_data][unit_amount]')).toBe('2475'); // 5 x $4.85 + 50c
     expect(sent.get('metadata[payment_id]')).toBe(String(r.paymentId));
     expect(sent.get('customer_email')).toBeNull(); // Sample addresses are never sent to Stripe
+    expect(calls[0].init.headers['idempotency-key']).toBe(`pbs-checkout-${r.paymentId}`);
+    expect(sent.get('automatic_tax[enabled]')).toBeNull(); // Stripe Tax off until STRIPE_TAX = 'yes'
 
-    const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', payment_status: 'paid', payment_intent: 'pi_1' } } });
+    const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', payment_status: 'paid', payment_intent: 'pi_1', amount_subtotal: 2475 } } });
     const t = Math.floor(T0.getTime() / 1000);
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('whsec_test'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${body}`)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -127,6 +129,11 @@ describe('Stripe Checkout (test mode, network faked)', () => {
     expect((await h.credits(a)).credits).toBe(5);
     expect((await h.db.query(`SELECT provider_payment FROM payments`))[0].provider_payment).toBe('pi_1');
     expect(await verifyStripeSignature(body, `t=${t},v1=${sig}`, 'whsec_test', days(1))).toBe(false); // too old
+    // A session that expires unpaid is closed; a wrong amount is never credited.
+    const r2 = await kiosk.startCheckout(h.db, a, { item: 'credits', quantity: 1 }, { env, fetch: async () => new Response(JSON.stringify({ id: 'cs_test_2', url: 'https://checkout.stripe.com/x' })), now: T0 });
+    expect(await kiosk.stripeEvent(h.db, { type: 'checkout.session.completed', data: { object: { id: 'cs_test_2', payment_status: 'paid', amount_subtotal: 1 } } }, T0)).toEqual({ mismatch: true });
+    expect(await kiosk.stripeEvent(h.db, { type: 'checkout.session.expired', data: { object: { id: 'cs_test_2' } } }, T0)).toEqual({ canceled: true });
+    expect((await h.db.query(`SELECT status FROM payments WHERE id = $1`, [r2.paymentId]))[0].status).toBe('canceled');
   });
 });
 

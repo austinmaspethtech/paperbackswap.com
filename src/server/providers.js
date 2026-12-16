@@ -36,11 +36,12 @@ export function stripeMode(env = {}) {
 
 export function stripe(env = {}, fetchFn = globalThis.fetch) {
   const mode = stripeMode(env);
-  async function call(method, path, params) {
+  // idem: Stripe Idempotency-Key, so a retried create or refund never happens twice.
+  async function call(method, path, params, idem) {
     if (!['stripe-test', 'stripe-live'].includes(mode)) throw new ProviderError('stripe', `not available (${mode})`, 503);
     const res = await fetchFn(`https://api.stripe.com/v1/${path}`, {
       method,
-      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded' },
+      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded', ...(idem ? { 'idempotency-key': idem } : {}) },
       body: params ? formEncode(params).toString() : undefined,
     });
     const data = await res.json().catch(() => ({}));
@@ -59,10 +60,12 @@ export function stripe(env = {}, fetchFn = globalThis.fetch) {
         cancel_url: cancelUrl,
         metadata: { payment_id: String(paymentId) },
         payment_intent_data: { metadata: { payment_id: String(paymentId) }, description: `PaperBackSwap Kiosk: ${name}` },
-        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: amountCents, product_data: { name } } } },
-      }),
+        line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: amountCents, product_data: { name }, ...(yes(env.STRIPE_TAX) ? { tax_behavior: 'exclusive' } : {}) } } },
+        // Stripe Tax stays off until PBS's accountant says which sales need it (STRIPE_TAX = 'yes').
+        ...(yes(env.STRIPE_TAX) ? { automatic_tax: { enabled: true }, billing_address_collection: 'required' } : {}),
+      }, `pbs-checkout-${paymentId}`),
     getCheckout: (sessionId) => call('GET', `checkout/sessions/${encodeURIComponent(sessionId)}`),
-    refund: ({ paymentIntent, amountCents }) => call('POST', 'refunds', { payment_intent: paymentIntent, amount: amountCents }),
+    refund: ({ paymentIntent, amountCents, paymentId }) => call('POST', 'refunds', { payment_intent: paymentIntent, amount: amountCents }, paymentId ? `pbs-refund-${paymentId}` : undefined),
   };
 }
 
@@ -193,7 +196,7 @@ export function postmark(env = {}, fetchFn = globalThis.fetch) {
 /** Where each provider stands, for the Staff Desk and docs/keys.md. Never shows a key. */
 export function providerStatus(env = {}) {
   return {
-    payments: stripeMode(env), postage: easypostMode(env), email: postmarkMode(env),
+    payments: stripeMode(env), stripeTax: yes(env.STRIPE_TAX), postage: easypostMode(env), email: postmarkMode(env),
     emailTestAllow: testAllowList(env).size, labelsBucket: !!env.LABELS,
     webhooks: { stripe: !!env.STRIPE_WEBHOOK_SECRET, easypost: !!env.EASYPOST_WEBHOOK_SECRET, postmark: !!env.POSTMARK_WEBHOOK_TOKEN },
   };
