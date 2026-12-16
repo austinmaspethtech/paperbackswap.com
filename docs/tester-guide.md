@@ -7,18 +7,30 @@ This is a private test copy. Every member, book copy and post here is invented a
 ## Signing in as a sample member
 
 1. Click **Sign in** in the grey band at the top.
-2. Type one of the email addresses below and click **Email me a code**.
-3. No email is really sent. The code appears on the page, under "Sample member code". Type it in and click **Sign In**.
+2. Click **Email me a code**, type one of the email addresses or nicknames below, and click **Email me a code** again.
+3. No email is really sent. A box says **"Sample sign-in: your code appears below"** with the 6-digit code. Type it in and click **Sign In**.
 4. To switch members, click **Sign out** in the top band and sign in as someone else.
 
-| Email | Who | Membership | Starts with |
-|---|---|---|---|
-| sample-reader@example.test | Rosa | Standard | 5 credits, $3.00 |
-| sample-limited@example.test | Lee | Limited | 3 credits, 30 Free Swaps, $0.99 |
-| sample-alacarte@example.test | Al | A la Carte | 2 credits, $5.00 |
-| sample-sender@example.test | Sam | Standard | 2 credits, has books on his shelf |
-| sample-shelf@example.test | Shelby | Standard | 1 credit, has books on her shelf |
-| sample-staff@example.test | Stella | Standard, **staff** | Opens the Staff Desk |
+| Email | Nickname | Who | Membership | Starts with |
+|---|---|---|---|---|
+| sample-reader@example.test | SampleRosa | Rosa | Standard | 5 credits, $3.00 |
+| sample-limited@example.test | SampleLee | Lee | Limited | 3 credits, 30 Free Swaps, $0.99 |
+| sample-alacarte@example.test | SampleAl | Al | A la Carte | 2 credits, $5.00 |
+| sample-sender@example.test | SampleSam | Sam | Standard | 2 credits, has books on his shelf |
+| sample-shelf@example.test | SampleShelby | Shelby | Standard | 1 credit, has books on her shelf |
+| sample-staff@example.test | SampleStella | Stella | Standard, **staff** | Opens the Staff Desk |
+
+### Swaps already in progress
+
+Every Sample member starts with swaps in every state, so there's always something to try on their Library Card:
+
+- **Books on the way to them** (mailed, ready to mark received). One of them was on their Wish List, so marking it received with no problem shows the **Wish Granted** page. Rosa has three.
+- **Books to mail** (they said yes; now they print a label and mark it mailed). Rosa has two.
+- **Requests to answer** (someone asked for a book on their shelf: say yes or no).
+- **Requests waiting** (they asked for a book and the other member hasn't answered yet).
+- **Received** swaps in My History.
+
+**Start over any time:** sign in as Stella (staff), open the **Staff Desk**, and click **Reset sample data**. It clears every swap between Sample members and makes a fresh set, and puts everyone's credits and PBS Money back to the numbers above. It only touches Sample members.
 
 ## Things to try
 

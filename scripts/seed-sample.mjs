@@ -4,6 +4,8 @@
 // Must be switched off in CI before the real member export is imported.
 import pg from 'pg';
 import { books } from '../src/data/catalog.js';
+import { fromPool } from '../src/server/db.js';
+import { SAMPLE_MEMBERS, resetSampleSwaps } from '../src/server/sample-swaps.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('DATABASE_URL is not set; nothing to do.'); process.exit(0); }
@@ -19,14 +21,7 @@ const backdate = async () => q(`UPDATE members SET joined_on = LEAST(joined_on, 
 const flagged = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_removed'`).then((r) => r.rows.length > 0, () => false);
 if (flagged) { console.log('Sample data was removed before the real import; not loading it.'); await c.end(); process.exit(0); }
 
-const MEMBERS = [
-  { email: 'sample-reader@example.test', first: 'Rosa', last: 'Reader', level: 'standard', credits: 5, moneyCents: 300, city: 'Macon', state: 'GA' },
-  { email: 'sample-limited@example.test', first: 'Lee', last: 'Limited', level: 'limited', credits: 3, freeSwaps: 30, moneyCents: 99, city: 'Dayton', state: 'OH' },
-  { email: 'sample-sender@example.test', first: 'Sam', last: 'Sender', level: 'standard', credits: 2, city: 'Boise', state: 'ID' },
-  { email: 'sample-shelf@example.test', first: 'Shelby', last: 'Shelf', level: 'standard', credits: 1, city: 'Tulsa', state: 'OK' },
-  { email: 'sample-alacarte@example.test', first: 'Al', last: 'Carte', level: 'alacarte', credits: 2, moneyCents: 500, city: 'Fresno', state: 'CA' },
-  { email: 'sample-staff@example.test', first: 'Stella', last: 'Staff', level: 'standard', staff: true, city: 'Atlanta', state: 'GA' },
-];
+const MEMBERS = SAMPLE_MEMBERS;
 const FORMAT = { Paperback: 'paperback', Hardcover: 'hardcover', 'Audio CD': 'audio_cd' };
 
 try {
@@ -101,6 +96,17 @@ try {
   await backdate();
   await c.query('COMMIT');
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
+  // Sample swaps in every state, made once (staff can replay them from the Staff Desk). Not on every
+  // deploy, so a tester's afternoon isn't undone by a push.
+  const done = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_swaps_v1'`).then((r) => r.rows.length > 0);
+  if (!done) {
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const out = await resetSampleSwaps(fromPool(pool));
+      if (out.reset) await c.query(`INSERT INTO site_flags (name, note) VALUES ('sample_swaps_v1', 'scripts/seed-sample.mjs') ON CONFLICT DO NOTHING`);
+      console.log('Sample swaps:', JSON.stringify(out.made || out));
+    } finally { await pool.end(); }
+  }
 } catch (e) {
   await c.query('ROLLBACK');
   console.error(e.message);

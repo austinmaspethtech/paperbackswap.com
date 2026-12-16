@@ -21,6 +21,7 @@ import * as admin from './admin.js';
 import { searchBooks } from './search.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
+import { resetSampleSwaps } from './sample-swaps.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
@@ -196,6 +197,13 @@ const ROUTES = [
   ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  // Test site only: clear the swaps between Sample members and make a fresh set (books in every state).
+  ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
+    const out = await resetSampleSwaps(c.db, c.now);
+    if (out.reset) await c.db.query(`INSERT INTO staff_actions (staff_id, action, target, note) VALUES ($1, 'sample_reset', 'sample swaps', $2)`,
+      [c.me.id, `Reset Sample swaps: ${out.made.onTheWay} on the way, ${out.made.toMail} to mail, ${out.made.waiting} waiting, ${out.made.received} received`]);
+    return json(out);
+  }],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
   ['GET', '/api/health', 'public', async (c) => { const h = await health(c.db, c.now); return json(h, h.ok ? 200 : 503, { 'cache-control': 'no-store' }); }],
   ['GET', '/api/genres', 'public', async (c) => json(await browse.genres(c.db), 200, { 'cache-control': 'public, max-age=3600' })],
