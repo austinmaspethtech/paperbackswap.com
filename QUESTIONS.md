@@ -1,0 +1,42 @@
+# Open questions
+
+Updated overnight, Nov 25, 2026. Until each one is answered, the site shows a "To be confirmed" label or a "Coming later" note instead of guessing. Questions marked **(Liese/Richard)** are club-rule questions for Liese Schwarz and Richard Pickering, as club-rules.md says.
+
+## Answered (Nov 25, by Austin)
+- Prices: Standard $25, Limited $15 (30 fee-free, then 99¢), A la Carte 99¢ Swap Fee, 55¢ Printable Postage fee. Confirmed.
+- Wish List limits 100 / 200 / 500. Confirmed.
+- New-member bonus: post 10 or more books, get 2 free books. Confirmed.
+- Kiosk credit prices: $5.00, or $4.85 each for 3+, 30 a month (club-rules.md).
+
+## Club rules: research findings (Nov 25), not yet folded into the rules
+Source: Austin's research notes from the live site's Help pages and forums. Status: **Sourced** = a Help page or moderator says so; **Estimated** or **Assumed** = the research says so itself; **⚠️ Conflict** = pages disagree, so Liese needs to check the admin backend. Nothing here changes the test site until Austin says so.
+
+1. **Wish List order. Sourced, with one ⚠️.** First come, first served by the date the book was added; membership level changes only the limit (500/200/100), not your place. You move up when someone ahead receives the book, removes it or puts it on hold; you move down when someone ahead has an offer canceled or a book declared lost. ⚠️ An older forum post describes a daily points ranking. **Ask Richard: is it still live?** *Test site: matches (date order, labeled to be confirmed).*
+2. **Who gets a newly posted copy. Sourced.** By default, an email and an exclusive 48-hour hold. Declining or not answering moves the wish to the **Reminder List**. "Not Now" keeps your place, but only once per book. With auto-request on and enough credits, the book is requested automatically with no email; without credits it becomes a normal 48-hour offer. *Test site differs: "Not now" keeps the wish indefinitely; there's no 48-hour hold, no Reminder List and no auto-request setting.*
+3. **Free Swaps. Sourced.** Used automatically instead of PBS Money. Earned one per package mailed with Printable Postage. *Test site: matches on automatic use; earning isn't shown.*
+4. **Limited's 30. Estimated.** Resets on the membership date, not January 1. Renewing gives 30 Free Swaps right away, and unused ones carry over. The free postage label runs on calendar quarters. *Test site differs: it counts "requests this year" rather than 30 Free Swaps that carry over.*
+5. **Mailing deadline. ⚠️ Conflict.** 4 days (some pages say 5) to accept a request. "I can mail in the next 2 days" gives 5 more days to mark it mailed. A later mail-by date must be marked within 2 days after it. A missed deadline cancels the request with no credit. **Liese to confirm.** *Test site: "to be confirmed."*
+6. **When the sender gets credit. Sourced.** On receipt by default. With Printable Postage and Instant Credit (needs a good sending record), on marking mailed. *Test site differs: always gives credit on "Mark as mailed."*
+7. **Lost, canceled, poor condition. Mostly sourced.**
+   - Lost: declared lost on day 26 after marking mailed (day 35 if either member is outside the contiguous US), and the requester's credit is returned. If it turns up later, the requester marks it received from the Transaction Archive and the sender gets credit. Taking back an Instant Credit is **Assumed** (the page cuts off).
+   - Canceled after mailing: no credit to the sender; the requester may mark it received from the Archive, and needn't if they got two copies.
+   - Poor condition: "received with a problem." The sender still gets credit, but a problem is recorded. The requester can ask for a refund and needn't return the book at their own cost. PBS doesn't settle individual cases; it steps in only when a sender shows a pattern. A wrong book isn't marked received.
+   - *Test site: the Help troubleshooter says "to be confirmed" for all of these and could now give real answers.*
+8. **Extra wishes after a smaller membership. Sourced.** Standard to Limited: the oldest 200 stay and the rest move to the Reminder List. Membership expiring: cut to 100, with the newest moving to the Reminder List. Renewing within 2 weeks restores every wish in its old place. *Test site differs: it keeps everything and blocks new wishes.*
+9. **Directed Delivery, Multi-Copy Requesting, Box-O-Books.** Directed Delivery picks the closest available copy; Multi-Copy Requesting orders several copies at once (book clubs, classrooms). ⚠️ The pages disagree on whether these are Standard-only or Standard plus Limited. **Liese to confirm.** Box-O-Books: $8 a year, any membership; a box for a box, earning and costing no credits; either side can negotiate or decline; each mails their own box and both leave feedback. *Test site: Kiosk says "how it works: to be confirmed."*
+10. **Also found:** the live Help Center still shows the old prices (49¢, $20/$12), the same problem as the landing page.
+
+**Still open:** the points ranking (1), the mailing deadline (5), the Directed Delivery tier (9), Limited's reset date (4, estimated), and taking back an Instant Credit (7, assumed).
+
+## Product questions for Austin
+11. **Guests and the Wish List.** Should guests be able to start a Wish List before joining (competitive-comparison.md suggests yes)? If so, what limit, and does it carry over when they join?
+12. **Sample reviews.** The book pages show short invented reviews, labeled Sample. Are you comfortable with that for a private prototype, given the "no AI-written reviews" rule? (They're placeholder text, not a feature.) The alternative is a "reviews will appear here" note.
+13. **Book descriptions.** We left out publisher descriptions so nothing reads as an AI summary. Will the real catalog export include descriptions we're licensed to show?
+14. **The Amazon decision.** Amazon is left out of the test, as instructed. When you decide where it belongs later, the homepage has a natural spot below "The club in numbers."
+15. **Menu.** The menu is Home, Find Books, My Wish List, My Library Card, Community, Help. The Bookshelf and Kiosk sit under My Library Card. Does that match how you want members to find posting?
+16. **Dark mode.** Worth offering later, or not needed?
+
+## Data
+17. **Book catalog export.** Still to come. Save it as `data/catalog.csv` (format in `data/CATALOG-FORMAT.md`) and the site switches over without code changes.
+18. **ISBNs in the sample catalog** were entered from memory. All 81 have valid check digits, but please run `node scripts/fetch-covers.mjs` on a computer with internet access. It stores the covers and lists any ISBN whose Open Library title doesn't match.
+19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Library Card or Honor Roll later.
