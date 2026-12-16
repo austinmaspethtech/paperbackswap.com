@@ -59,3 +59,7 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 34. **Daily Digest and offer emails (Liese):** were they on by default for new members on the old site?
 35. **Requestor Conditions (Liese):** on the old site, could a sender decline a request without penalty when they couldn't meet the requester's conditions (smoke-free, pet-free)? Were there other conditions?
 36. **Forums (Liese):** the old site had about 40 forums. We have 14. Which others matter most to members?
+37. **The PaperBackSwap promise (Liese):** new members agree to five points when joining (`src/lib/agreement.js`): 18+ and US, only post books in hand and readable (no missing pages, water damage, strong odors, heavy markings), answer requests within 4 days, pay postage on books sent, mark books received and be kind. Does that match the old site's posting agreement? What did it say about book condition?
+38. **Old passwords (Daniel, D2):** which format did the old site store passwords in (for example MD5, SHA-1, bcrypt, salted or not)? The new site checks it once at first sign-in, then re-hashes it.
+39. **Closing an account (Liese):** on the old site, could a closing member get any credits or PBS Money back, or move them to a friend? The new site says they're not refunded.
+40. **Rejoining (Liese):** when a closed member wants to come back, should staff reopen the old account (keeping their history and Wish List), as the new site assumes?

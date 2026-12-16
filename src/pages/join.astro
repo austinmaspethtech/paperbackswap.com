@@ -1,0 +1,137 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { MEMBERSHIPS, PRICES, NEW_MEMBER_BONUS } from '../lib/rules.js';
+import { AGREEMENT } from '../lib/agreement.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const fee = `${Math.round(PRICES.swapFee * 100)}¢`;
+const levels = [
+  ['alacarte', `${MEMBERSHIPS.alacarte.label}: free to join`, `No yearly fee. ${fee} Swap Fee for each book you request. Wish List of ${MEMBERSHIPS.alacarte.wishLimit} books. Read the forums.`],
+  ['limited', `${MEMBERSHIPS.limited.label}: $${MEMBERSHIPS.limited.price} a year`, `${MEMBERSHIPS.limited.freeRequests} requests with no Swap Fee, then ${fee} each. Wish List of ${MEMBERSHIPS.limited.wishLimit}. Post in the forums.`],
+  ['standard', `${MEMBERSHIPS.standard.label}: $${MEMBERSHIPS.standard.price} a year`, `No Swap Fees at all. Wish List of ${MEMBERSHIPS.standard.wishLimit}. See how many copies are available. Post in the forums.`],
+];
+---
+<Base title="Join the Club">
+  <h1>Join the Club</h1>
+  <p class="lead">Swap the books you’ve finished for ones you’ll love. You mail books to members who want them, and earn a Book Credit for each one. Spend credits on books from other members, sent to you postage-paid.</p>
+  <p>Post {NEW_MEMBER_BONUS.postAtLeast} books to your Bookshelf and we’ll add {NEW_MEMBER_BONUS.credits} Book Credits to start you off.</p>
+
+  <p class="notice" data-already hidden>You’re already signed in as a member. <a href={L('/library-card/')}>Go to My Library Card</a>.</p>
+  <section class="panel" style="max-width:640px" data-step="email">
+    <h2>Step 1 of 2: your email</h2>
+    <form novalidate>
+      <p><label for="email">Your email address</label><br />
+        <input id="email" name="email" type="email" autocomplete="email" required style="width:100%" /></p>
+      <div data-human hidden></div>
+      <p><button class="btn btn-primary" type="submit">Email me a code</button></p>
+    </form>
+    <p class="muted">We’ll email you a 6-digit code to make sure the address is yours.</p>
+  </section>
+
+  <section class="panel" style="max-width:640px" data-step="details" hidden>
+    <h2>Step 2 of 2: about you</h2>
+    <form novalidate>
+      <p data-sent></p>
+      <p><label for="code">6-digit code from the email</label><br />
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="width:10em;letter-spacing:.2em" /></p>
+
+      <h3>Your name</h3>
+      <p style="display:flex;gap:16px;flex-wrap:wrap">
+        <span><label for="first">First name</label><br /><input id="first" name="firstName" autocomplete="given-name" maxlength="60" required /></span>
+        <span><label for="last">Last name</label><br /><input id="last" name="lastName" autocomplete="family-name" maxlength="60" required /></span>
+      </p>
+      <p><label for="nickname">Nickname</label><br />
+        <input id="nickname" name="nickname" autocomplete="nickname" maxlength="30" required aria-describedby="nick-help" /></p>
+      <p class="muted" id="nick-help">Other members see your nickname in the forums and on swaps, never your full name. Letters, numbers, spaces, dots, dashes and underscores.</p>
+
+      <h3>Your mailing address</h3>
+      <p class="muted">Books come to you here. Members only see it once they’ve agreed to mail you a book. US addresses only; for APO, FPO or DPO, use AA, AE or AP as the state.</p>
+      <p><label for="a-line1">Street address</label><br /><input id="a-line1" name="line1" autocomplete="address-line1" maxlength="120" required style="width:100%" /></p>
+      <p><label for="a-line2">Apartment, suite, unit (optional)</label><br /><input id="a-line2" name="line2" autocomplete="address-line2" maxlength="120" style="width:100%" /></p>
+      <p style="display:flex;gap:16px;flex-wrap:wrap">
+        <span><label for="a-city">City</label><br /><input id="a-city" name="city" autocomplete="address-level2" maxlength="60" required /></span>
+        <span><label for="a-state">State</label><br /><input id="a-state" name="state" autocomplete="address-level1" maxlength="2" required style="width:5em;text-transform:uppercase" /></span>
+        <span><label for="a-zip">ZIP code</label><br /><input id="a-zip" name="zip" autocomplete="postal-code" inputmode="numeric" maxlength="10" required style="width:8em" /></span>
+      </p>
+
+      <h3>Your password</h3>
+      <p><label for="password">Choose a password</label><br />
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required style="width:100%" aria-describedby="pw-help" /></p>
+      <p class="muted" id="pw-help">At least 8 characters. A short sentence you’ll remember works well, like “tea and a mystery on Sunday”.</p>
+      <p><input type="checkbox" id="show-pw" data-show-pw /> <label for="show-pw">Show my password</label></p>
+
+      <fieldset>
+        <legend><h3 style="margin:0">Your membership</h3></legend>
+        {levels.map(([value, label, detail]) => (
+          <p>
+            <input type="radio" name="level" id={`level-${value}`} value={value} checked={value === 'alacarte'} aria-describedby={`level-${value}-d`} />
+            <label for={`level-${value}`}><strong>{label}</strong></label><br />
+            <span class="muted" id={`level-${value}-d`}>{detail}</span>
+          </p>
+        ))}
+        <p class="muted">You can change this any time in the Kiosk. Standard and Limited start once paid; until then you’re A la Carte. <span data-live-only>(Payments are switched off on the test site.)</span></p>
+      </fieldset>
+
+      <h3>The PaperBackSwap promise</h3>
+      <ul>{AGREEMENT.points.map((p) => <li>{p}</li>)}</ul>
+      <p><input type="checkbox" id="adult" name="adult" required /> <label for="adult">I am 18 or older.</label></p>
+      <p><input type="checkbox" id="us" name="us" required /> <label for="us">My mailing address is in the US (including APO, FPO and DPO).</label></p>
+      <p><input type="checkbox" id="agree" name="agree" required /> <label for="agree">I agree to the PaperBackSwap promise above.</label></p>
+
+      <p style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">Join PaperBackSwap</button>
+        <button class="btn btn-plain" type="button" data-again>Use a different email</button>
+      </p>
+    </form>
+  </section>
+  <p data-msg aria-live="polite" role="status"></p>
+  <p>Already a member? <a href={L('/sign-in/')}>Sign in</a>.</p>
+  <p class="muted">Test site: emails aren’t sent yet. To try joining, use an address ending in example.test and the code will show on this page.</p>
+</Base>
+<script>
+  import { api, say, me } from '../lib/api.js';
+  import { showHumanCheck } from '../lib/human-check.js';
+  const step1 = document.querySelector('[data-step="email"]');
+  const step2 = document.querySelector('[data-step="details"]');
+  const f1 = step1.querySelector('form');
+  const f2 = step2.querySelector('form');
+  const msg = document.querySelector('[data-msg]');
+  const root = document.documentElement.dataset.root;
+  let email = '';
+  let humanToken = null;
+  me().then((m) => { if (m) document.querySelector('[data-already]').hidden = false; });
+  showHumanCheck(document.querySelector('[data-human]'), (text) => {
+    msg.textContent = `${text} Please try another browser, or ask the team on the Help page and we’ll set you up.`;
+  }).then((t) => { humanToken = t; });
+
+  document.querySelector('[data-show-pw]').addEventListener('change', (e) => { f2.password.type = e.target.checked ? 'text' : 'password'; });
+  f1.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    email = f1.email.value.trim();
+    msg.textContent = 'Sending…';
+    const r = await api('join/start', { method: 'POST', body: { email, humanToken: humanToken ? humanToken() : undefined } });
+    if (r.offline) { msg.textContent = 'Joining works on the live test site, not in this preview.'; return; }
+    if (!r.ok) { msg.textContent = say(r); return; }
+    step1.hidden = true;
+    step2.hidden = false;
+    step2.querySelector('[data-sent]').textContent = `We’ve emailed a code to ${email}. It works for 15 minutes. (If you’re already a member, the email says so instead.)`;
+    msg.textContent = r.data.testCode ? `Sample code: ${r.data.testCode}` : '';
+    f2.code.focus();
+  });
+  f2.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (n) => f2.elements[n].value;
+    const body = {
+      email, code: v('code'), firstName: v('firstName'), lastName: v('lastName'), nickname: v('nickname'), password: v('password'),
+      address: { line1: v('line1'), line2: v('line2'), city: v('city'), state: v('state'), zip: v('zip') },
+      level: f2.querySelector('input[name=level]:checked')?.value,
+      adult: f2.adult.checked, us: f2.us.checked, agree: f2.agree.checked,
+    };
+    msg.textContent = 'Opening your account…';
+    const r = await api('join/finish', { method: 'POST', body });
+    if (!r.ok) { msg.textContent = say(r); return; }
+    msg.textContent = r.data.payNext ? 'Welcome to PaperBackSwap! Taking you to the Kiosk to start your membership…' : 'Welcome to PaperBackSwap! Taking you to Your First Week…';
+    location.href = root + (r.data.payNext ? 'kiosk/index.html' : 'first-week/index.html');
+  });
+  document.querySelector('[data-again]').addEventListener('click', () => { step2.hidden = true; step1.hidden = false; msg.textContent = ''; f1.email.focus(); });
+</script>

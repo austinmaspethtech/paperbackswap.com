@@ -70,6 +70,11 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p data-my-membership></p>
       <p><a href={L('/kiosk/')}>Renew or change it in the Kiosk</a> · <a href={L('/history/')}>My History</a> · <a href={L('/my-lists/')}>My Book Lists</a></p>
     </section>
+
+    <section class="panel">
+      <h2>Signing in</h2>
+      <p><a href={L('/password/')}>Set or change my password</a> · <a href={L('/close-account/')}>Close my account</a></p>
+    </section>
   </div>
 </Base>
 <script>

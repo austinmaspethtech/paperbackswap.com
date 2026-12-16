@@ -105,6 +105,24 @@ export const SAY = {
   too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
   no_address: 'That member hasn’t added a mailing address yet.',
   not_enough_to_give: 'That’s more than you have on your Library Card. Try a smaller amount.',
+  // Sign-in, joining and closing an account
+  bad_password: 'That email and password didn’t match. If you haven’t set a password on the new site yet, or your old one doesn’t work, use “Email me a code instead”.',
+  use_code: 'That’s a lot of tries. For your safety, please sign in with an emailed code for now.',
+  human_check: 'Please tick the “I’m not a robot” box first.',
+  slow_down: 'We’ve had a lot of tries from your connection. Please wait a little, then try again.',
+  password_short: 'Please use at least 8 characters. A short sentence you’ll remember works well.',
+  password_long: 'That password is longer than we can take. Please use 128 characters or fewer.',
+  password_common: 'That password is one people guess first. Please choose something more your own.',
+  password_personal: 'Please don’t use your email or nickname in your password.',
+  bad_current_password: 'That isn’t your current password. You can reset it from the Sign In page.',
+  must_be_adult: 'PaperBackSwap members must be 18 or older. Please tick the box to confirm.',
+  us_only: 'PaperBackSwap swaps by US mail, so members need a US mailing address (APO, FPO and DPO count).',
+  must_agree: 'Please read the PaperBackSwap promise and tick the box to agree.',
+  pick_membership: 'Please choose a membership. A la Carte is free to start.',
+  already_member: 'That email already belongs to a member. Please sign in instead.',
+  type_close: 'Please type the word CLOSE to confirm.',
+  swaps_open: 'You have swaps in progress. Please finish them first, so nobody is left waiting for a book.',
+  balances_changed: 'Your balances changed a moment ago. Please look over what you’d leave behind once more.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 
