@@ -23,7 +23,7 @@ import { SITE } from '../lib/public-pages.js';
   <link rel="canonical" href={SITE + Astro.url.pathname.replace(/index\.html$/, '')} />
   <title>{title} · PaperBackSwap</title>
   <script is:inline>if(/(^|\.)paperbackswap\.com$|\.workers\.dev$|\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))document.documentElement.setAttribute('data-live','true');try{if(document.documentElement.hasAttribute('data-live'))localStorage.removeItem('pbs-test-state-v1');var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
-  <link rel="icon" href={L(`/brand/pbs-logo-stacked.svg`)} type="image/svg+xml" />
+  <link rel="icon" href={L(`/brand/pbs-mark-classic.svg`)} type="image/svg+xml" />
 </head>
 <body class={bodyClass}>
   <a class="skip" href="#main">Skip to the main content</a>
@@ -50,7 +50,7 @@ import { SITE } from '../lib/public-pages.js';
   <header>
     <div class="site-top">
       <div class="wrap">
-        <a class="logo" href={L(`/`)}><img src={L(`/brand/pbs-logo-horizontal.svg`)} alt="PaperBackSwap home" width="1212" height="330" /></a>
+        <a class="logo" href={L(`/`)}><img src={L(`/brand/pbs-logo-classic.svg`)} alt="PaperBackSwap home" width="2760" height="632" /></a>
         <form class="top-search" action={L(`/find/`)} role="search">
           <label for="q-top" class="skip">Search books</label>
           <input id="q-top" type="search" name="q" placeholder="Title, author or ISBN" />
