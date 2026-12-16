@@ -18,7 +18,7 @@ export const LIFE = {
 export const HOME_STATS = [
   { id: 'savings', value: '$82M', label: 'Member savings', says: 'Kept in readers’ pockets instead of paid at retail prices' },
   { id: 'books', value: '656K+', label: 'Books available', says: 'A library made of members’ shelves, growing every day' },
-  { id: 'members', value: '10K+', label: 'Members', says: 'Swapping, sharing and talking books' },
+  { id: 'members', value: '10K+', label: 'Members Online', says: 'Swapping, sharing and talking books' },
 ];
 
 /** The 11-character video id from a YouTube link (watch, youtu.be, shorts or embed), or null. */
