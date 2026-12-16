@@ -1,6 +1,6 @@
 # Security review (launch item C31)
 
-Reviewed 2026-12-16 on branch `feat/signin`, over the whole site as it stood on `rebuild-test-site` plus the sign-in, joining and closing work. Re-run this review before cutover and after any big change to the server.
+Reviewed 2026-12-16 on branch `claude/project-thread-m0acz1`, over the whole site as it stood on `rebuild-test-site` plus the sign-in, joining and closing work. Re-run this review before cutover and after any big change to the server.
 
 ## Summary
 No serious problems found. Two things must happen before launch (marked **Before launch**), and a few small improvements are listed for later.

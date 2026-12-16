@@ -2,7 +2,7 @@
 
 Launch items C7 (password sign-in), C8 (joining), C9 (bot protection), C10 (closing an account). Security notes: `docs/security-review.md`.
 
-**Status:** Built on branch `feat/signin` (Dec 16, 2026). Tested in `tests/signin-join.test.js` and clicked through in a browser against the real API on an in-memory database.
+**Status:** Built on branch `claude/project-thread-m0acz1` (Dec 16, 2026). Tested in `tests/signin-join.test.js` and clicked through in a browser against the real API on an in-memory database.
 
 ## Sign In (`/sign-in/`)
 - Email and password, with "Show my password". Or "Email me a code instead" (6 digits, 15 minutes). The code always works, so nobody is locked out.
