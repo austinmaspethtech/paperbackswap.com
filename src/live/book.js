@@ -114,7 +114,7 @@ async function reviews(box, workId, m) {
       return `<br><button type="button" class="btn btn-plain mark-btn" data-helpful="${x.id}" aria-pressed="${marked.has(x.id)}" aria-label="Mark ${esc(x.by)}’s review helpful">${marked.has(x.id) ? '✓ Helpful' : 'Helpful'}</button>${n}`;
     };
     const rx = d.reviews.length ? (await api(`reactions?kind=review&ids=${d.reviews.map((x) => x.id).join(',')}`)).data || {} : {};
-    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${smilies(esc(x.body))}</span>` : ''}${helpful(x)}${reactionBar('review', x.id, rx[x.id], !!m)}</li>`).join('');
+    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${smilies(esc(x.body))}</span>` : ''}${helpful(x)}${reactionBar('review', x.id, rx[x.id], !!m, !!m && x.by === myName)}</li>`).join('');
   };
   await load();
   wireReactions(list, (t) => { box.querySelector('[data-review-msg]').textContent = t; });

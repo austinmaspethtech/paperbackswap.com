@@ -73,7 +73,9 @@ describe('Reactions', () => {
     expect(postId).toBeGreaterThan(0);
     await fun.react(h.db, b, 'post', postId, 'love', true, T0);
     await fun.react(h.db, b, 'post', postId, 'love', true, T0); // twice is once
-    const r = await fun.react(h.db, a, 'post', postId, 'love', true, T0);
+    await expect(fun.react(h.db, a, 'post', postId, 'love', true, T0)).rejects.toEqual(err('own_post'));
+    const c = await h.member('c');
+    const r = await fun.react(h.db, c, 'post', postId, 'love', true, T0);
     expect(r).toEqual({ counts: { love: 2 }, mine: ['love'] });
     expect((await fun.reactionsFor(h.db, 'post', [postId], b))[postId].mine).toEqual(['love']);
     await fun.react(h.db, b, 'post', postId, 'love', false, T0);
@@ -84,6 +86,7 @@ describe('Reactions', () => {
     await writeReview(h.db, a, workId, { rating: 4, body: 'Sample review body.' }, T0);
     const [{ id }] = await h.db.query(`SELECT id FROM reviews`);
     expect((await fun.react(h.db, b, 'review', Number(id), 'books', true, T0)).counts).toEqual({ books: 1 });
+    await expect(fun.react(h.db, a, 'review', Number(id), 'books', true, T0)).rejects.toEqual(err('own_review'));
     expect(topicId).toBeGreaterThan(0);
   });
 });
@@ -126,6 +129,43 @@ describe('Photos', () => {
   });
 });
 
+describe('Photo metadata', () => {
+  const bytes = (...xs) => Uint8Array.from(xs.flat());
+  const ascii = (t) => [...t].map((c) => c.charCodeAt(0));
+  const has = (b, t) => Buffer.from(b).includes(Buffer.from(t));
+  it('takes location and camera details out of JPEG, PNG and WebP files', () => {
+    const exif = ascii('Exif\0\0GPS 40.7N 74.0W');
+    const app1 = [0xff, 0xe1, 0, exif.length + 2, ...exif];
+    const app0 = [0xff, 0xe0, 0, 7, ...ascii('JFIF\0')];
+    const com = [0xff, 0xfe, 0, 8, ...ascii('secret')];
+    const jpeg = bytes([0xff, 0xd8], app0, app1, com, [0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9]);
+    const j = fun.stripMetadata('image/jpeg', jpeg);
+    expect(has(j, 'GPS')).toBe(false);
+    expect(has(j, 'secret')).toBe(false);
+    expect(has(j, 'JFIF')).toBe(true);
+    expect([...j.slice(-2)]).toEqual([0xff, 0xd9]);
+
+    const png = Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0));
+    const text = [0, 0, 0, 12, ...ascii('tEXtGPS 40.7N 74'), 0, 0, 0, 0];
+    const withText = bytes([...png.slice(0, 33)], text, [...png.slice(33)]);
+    const p = fun.stripMetadata('image/png', withText);
+    expect(has(p, 'GPS')).toBe(false);
+    expect(p.length).toBe(png.length);
+
+    const vp8x = [...ascii('VP8X'), 10, 0, 0, 0, 0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const exifChunk = [...ascii('EXIF'), 8, 0, 0, 0, ...ascii('GPS 40.7')];
+    const img = [...ascii('VP8 '), 4, 0, 0, 0, 1, 2, 3, 4];
+    const body = [...ascii('WEBP'), ...vp8x, ...exifChunk, ...img];
+    const size = body.length;
+    const webp = bytes(ascii('RIFF'), [size & 255, size >> 8, 0, 0], body);
+    const w = fun.stripMetadata('image/webp', webp);
+    expect(has(w, 'GPS')).toBe(false);
+    expect(w[20] & 0x0c).toBe(0);
+    expect(w[4] | (w[5] << 8)).toBe(w.length - 8);
+    expect(fun.stripMetadata('image/jpeg', bytes([0xff, 0xd8, 0x00, 0x00]))).toBe(null);
+  });
+});
+
 describe('Smilies and the Member Blogs forum', () => {
   it('turns known :codes: into pictures and leaves the rest alone', () => {
     expect(withSmilies('Hello :wave: and :nope:', '/')).toBe('Hello <img class="smilie" src="/smilies/wave.svg" alt="Bookworm waving" title="Bookworm waving" width="40" height="40"> and :nope:');
@@ -136,7 +176,7 @@ describe('Smilies and the Member Blogs forum', () => {
     expect((await forums(h.db)).map((f) => f.slug)).toContain('blogs');
     const a = await h.member('a');
     const { topicId, postId } = await newTopic(h.db, a, 'blogs', 'Sample: my year in books', 'Sample blog post.', T0);
-    await fun.react(h.db, a, 'post', postId, 'books', true, T0);
+    await fun.react(h.db, await h.member('b'), 'post', postId, 'books', true, T0);
     const res = await handle(new Request(`https://pbs.example.test/api/topics/${topicId}`), { db: h.db, now: T0 });
     const t = await res.json();
     expect(t.posts[0]).toMatchObject({ reactions: { counts: { books: 1 } }, photos: [] });

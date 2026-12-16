@@ -33,7 +33,7 @@ async function show() {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
         <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
-          <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${photoStrip(x.photos)}${reactionBar('post', x.id, x.reactions, !!member)}${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
+          <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${photoStrip(x.photos)}${reactionBar('post', x.id, x.reactions, !!member, x.mine)}${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
             : `<button type="button" class="btn btn-plain mark-btn" data-thank="${x.id}" aria-pressed="${!!x.thanked}" aria-label="Thank ${esc(x.by)} for post #${x.id}">${x.thanked ? '✓ Thanked' : 'Thank you'}</button>`}
