@@ -1,24 +1,96 @@
 ---
+// Bring a Goodreads or StoryGraph list over (launch list C29). The file is read in the browser;
+// only titles, authors, ISBNs and shelves go to the server, and nothing is added until the member checks it.
 import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Import your to-read list">
-  <p class="notice"><strong>Design only.</strong> Nothing can be uploaded on the test site.</p>
+<Base title="Import your to-read list" current="/wish-list/">
   <h1>Bring your to-read list with you</h1>
-  <p class="lead">Keep a list on Goodreads or StoryGraph? Bring it here and we’ll add those books to your Wish List.</p>
+  <p class="lead">Keep a list on Goodreads or StoryGraph? Bring it here. Books you want to read go on your Wish List, and books you’ve read go on Books I’ve Read.</p>
   <ol>
-    <li>Download your list from Goodreads or StoryGraph (they call it an “export”).</li>
-    <li>Choose the file below.</li>
+    <li>Download your list. On Goodreads: My Books, then Import and export, then Export Library. On StoryGraph: Manage Account, then Export StoryGraph Library.</li>
+    <li>Choose the file below. It stays on your computer while we read it.</li>
     <li>Check what we found, then add them.</li>
   </ol>
-  <div class="later">Choose your file <span class="tag">Coming later</span></div>
-  <section class="panel" style="margin-top:24px">
-    <h2>What we found <span class="sample">Sample</span></h2>
-    <p>14 books matched. 3 to-read books will go to your Wish List and 11 read books to Books I’ve Read.</p>
-    <h3>We couldn’t match these 3</h3>
-    <ul>
-      <li>A self-published memoir with no ISBN. You can add it to the Club Wish List by hand.</li>
-      <li>An ebook-only edition. The club only swaps printed books and audiobooks on CD.</li>
-      <li>A title whose ISBN didn’t check out. Could one digit be off?</li>
-    </ul>
+  <p data-sample-only class="notice">Importing works on the live test site. <span class="sample">Sample</span></p>
+  <form class="panel" data-pick data-live-only>
+    <p><label for="export-file">Your export file (.csv)</label><br /><input type="file" id="export-file" accept=".csv,text/csv" /></p>
+    <p data-pick-msg role="status" aria-live="polite"></p>
+  </form>
+  <section class="panel" data-found hidden>
+    <h2>What we found</h2>
+    <p data-summary></p>
+    <form data-apply>
+      <fieldset>
+        <legend>Untick anything you don’t want added</legend>
+        <ul class="import-list" data-matched></ul>
+      </fieldset>
+      <p><button class="btn btn-primary" type="submit" data-apply-btn>Add them</button></p>
+      <p data-apply-msg role="status" aria-live="polite"></p>
+    </form>
+    <div data-unmatched-box hidden>
+      <h3>We couldn’t match these</h3>
+      <p class="muted">Books with an ISBN that nobody has posted yet can still go on your Wish List: we’ll look each one up and add it to the Club Wish List, so you’re first in line when one is posted.</p>
+      <ul class="req-list" data-unmatched></ul>
+    </div>
   </section>
+  <p><a href={L('/wish-list/')}>Go to my Wish List</a> · <a href={L('/my-lists/')}>My lists</a></p>
 </Base>
+<script>
+  import { me, api, say, esc } from '../lib/api.js';
+  import { readExport } from '../lib/reading-export.js';
+  const $ = (s) => document.querySelector(s);
+  const WHY = { ebook: 'an ebook edition; the club swaps printed books and audiobooks on CD', no_isbn: 'no ISBN in your file, and no book here with that exact title and author', not_in_catalog: 'nobody has posted it yet' };
+  const SHELF = { 'to-read': 'Wish List', read: 'Books I’ve Read', reading: 'currently reading (left alone)' };
+  let matched = [];
+  me().then((m) => {
+    if (!m) { $('[data-pick-msg]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to bring your list over.`; $('#export-file').disabled = true; return; }
+    $('#export-file').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      const out = $('[data-pick-msg]');
+      if (!f) return;
+      if (f.size > 10_000_000) { out.textContent = 'That file is too big. Is it the export from Goodreads or StoryGraph?'; return; }
+      let parsed;
+      try { parsed = readExport(await f.text()); } catch { out.textContent = 'That doesn’t look like a Goodreads or StoryGraph export. Choose the .csv file they sent you.'; return; }
+      out.textContent = `Reading ${parsed.books.length} books from your ${parsed.source} file…`;
+      const r = await api('import/preview', { method: 'POST', body: { books: parsed.books } });
+      if (!r.ok) { out.textContent = say(r); return; }
+      out.textContent = '';
+      matched = r.data.matched;
+      const fresh = matched.filter((x) => !x.already && x.shelf !== 'reading');
+      const n = (shelf) => fresh.filter((x) => x.shelf === shelf).length;
+      $('[data-summary]').textContent = `${r.data.total} books in your ${parsed.source} list. ${matched.length} matched: ${n('to-read')} to add to your Wish List and ${n('read')} to Books I’ve Read.${r.data.cut ? ' Only the first 3,000 were read.' : ''}`;
+      $('[data-matched]').innerHTML = matched.map((x, i) => `<li><input type="checkbox" id="im-${i}" data-i="${i}" ${x.already || x.shelf === 'reading' ? 'disabled' : 'checked'} />
+        <label for="im-${i}"><em>${esc(x.title)}</em> by ${esc(x.author)}</label> <span class="muted">→ ${SHELF[x.shelf]}${x.already ? ', already there' : ''}${x.by === 'title' ? ' (matched by title)' : ''}</span></li>`).join('') || '<li>None of your books matched yet.</li>';
+      $('[data-apply-btn]').hidden = !fresh.length;
+      const um = r.data.unmatched;
+      $('[data-unmatched-box]').hidden = !um.length;
+      $('[data-unmatched]').innerHTML = um.slice(0, 300).map((x) => `<li><em>${esc(x.title)}</em>${x.author ? ` by ${esc(x.author)}` : ''} <span class="muted">(${WHY[x.why]})</span>
+        ${x.why === 'not_in_catalog' && x.shelf === 'to-read' ? `<br><button type="button" class="btn btn-plain" data-wish-isbn="${x.isbn}" aria-label="Add ${esc(x.title)} to my Wish List">Add to my Wish List</button>` : ''}</li>`).join('');
+      $('[data-found]').hidden = false;
+      $('[data-found]').scrollIntoView({ block: 'start' });
+    });
+    $('[data-apply]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const items = [...document.querySelectorAll('[data-matched] input:checked')].map((b) => matched[Number(b.dataset.i)]).map((x) => ({ workId: x.workId, shelf: x.shelf }));
+      const out = $('[data-apply-msg]');
+      if (!items.length) { out.textContent = 'Tick at least one book.'; return; }
+      $('[data-apply-btn]').disabled = true;
+      out.textContent = `Adding ${items.length} books…`;
+      const r = await api('import/apply', { method: 'POST', body: { items } });
+      $('[data-apply-btn]').disabled = false;
+      if (!r.ok) { out.textContent = say(r); return; }
+      const d = r.data;
+      out.textContent = [d.wished && `${d.wished} added to your Wish List`, d.reminders && `${d.reminders} went to your Reminder List because your Wish List is full`, d.read && `${d.read} added to Books I’ve Read`].filter(Boolean).join('. ') + '. Welcome home.';
+      for (const b of document.querySelectorAll('[data-matched] input:checked')) { b.checked = false; b.disabled = true; }
+    });
+    $('[data-unmatched]').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-wish-isbn]');
+      if (!b) return;
+      b.disabled = true;
+      const r = await api(`books/${b.dataset.wishIsbn}/wish`, { method: 'POST' });
+      b.replaceWith(Object.assign(document.createElement('span'), { textContent: r.ok ? 'On your Wish List.' : say(r) }));
+    });
+  });
+</script>

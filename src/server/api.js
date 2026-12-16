@@ -5,6 +5,7 @@ import { recentChecks } from './ledger-check.js';
 import { homeSections } from './home.js';
 import * as ed from './editions.js';
 import * as fr from './friends.js';
+import * as imp from './import-list.js';
 import * as browse from './browse.js';
 import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
@@ -211,6 +212,8 @@ const ROUTES = [
   ['POST', '/api/account/prefs', 'member', async (c) => json(await acct.setPrefs(c.db, c.me.id, c.body))],
   ['POST', '/api/account/vacation', 'member', async (c) => json(await acct.setVacation(c.db, c.me.id, c.body.on === true, c.now))],
   ['GET', '/api/history', 'member', async (c) => json(await acct.history(c.db, c.me.id, { before: c.url.searchParams.get('before'), now: c.now }))],
+  ['POST', '/api/import/preview', 'member', async (c) => json(await imp.previewImport(c.db, c.me.id, c.body?.books))],
+  ['POST', '/api/import/apply', 'member', async (c) => json(await imp.applyImport(c.db, c.me.id, c.body?.items, c.now))],
   ['GET', '/api/lists', 'member', async (c) => json(await acct.myLists(c.db, c.me.id))],
   ['POST', '/api/lists', 'member', async (c) => json(await acct.addToList(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
   ['POST', `/api/lists/${ID}/remove`, 'member', async (c) => json(await acct.removeFromList(c.db, c.me.id, num(c.m[1])))],
