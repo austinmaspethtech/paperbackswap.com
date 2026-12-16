@@ -2,7 +2,7 @@
 // labeled inputs, one h1 per page, and WCAG AA contrast for the theme token pairs design.md allows.
 // Run after `npm run build`: node scripts/check-site.mjs
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const problems = [];
@@ -29,11 +29,12 @@ for (const p of pages) {
     const id = (attrs.match(/\bid="([^"]+)"/) || [])[1];
     if (!id || !html.includes(`for="${id}"`)) problems.push(`${rel}: ${m[1]} without a label${id ? ` (#${id})` : ''}`);
   }
-  for (const m of html.matchAll(/href="(\/[^"#?]*)/g)) {
+  for (const m of html.matchAll(/href="(\.{1,2}\/[^"#?]*|\/[^"#?]*)/g)) {
     links++;
     const target = m[1];
-    const file = target.endsWith('/') ? join(dist, target, 'index.html') : join(dist, target);
-    if (!existsSync(file) && !existsSync(join(dist, target, 'index.html'))) problems.push(`${rel}: broken link ${target}`);
+    const abs = target.startsWith('/') ? join(dist, target) : resolve(dirname(p), target);
+    const file = abs.endsWith('/') || target.endsWith('/') ? join(abs, 'index.html') : abs;
+    if (!existsSync(file)) problems.push(`${rel}: broken link ${target}`);
   }
 }
 

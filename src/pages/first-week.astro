@@ -24,8 +24,9 @@ import Base from '../layouts/Base.astro';
     ['Mail your first book', s.booksMailed > 0, '/library-card/'],
     ['Get your first Stamp', s.stamps.length > 0, '/library-card/'],
   ];
-  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-  document.querySelector('[data-list]').innerHTML = items.map(([t, done, href]) => `<li class="${done ? 'done' : ''}"><a href="${base}${href}">${t}</a></li>`).join('');
+  import { linkFrom } from '../lib/link.js';
+  const L = (p) => linkFrom(document.documentElement.dataset.root, p);
+  document.querySelector('[data-list]').innerHTML = items.map(([t, done, href]) => `<li class="${done ? 'done' : ''}"><a href="${L(href)}">${t}</a></li>`).join('');
   const n = items.filter((i) => i[1]).length;
   document.querySelector('[data-progress]').textContent = `${n} of ${items.length} done. There’s no rush.`;
 </script>

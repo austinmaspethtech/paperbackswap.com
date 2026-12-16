@@ -34,10 +34,11 @@ const formats = [...new Set(books.map((b) => b.format))].sort();
   const form = document.querySelector('[data-find]');
   for (const [k, v] of params) { const el = form.elements[k]; if (el) el.type === 'checkbox' ? (el.checked = true) : (el.value = v); }
   const res = searchBooks(books, params.get('q'), { genre: params.get('genre') || '', format: params.get('format') || '', available: params.has('available') });
-  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const ul = document.querySelector('[data-results]');
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  ul.innerHTML = res.map((b) => `<li><a href="${base}/book/${b.slug}/"><div class="cover" aria-hidden="true">${esc(b.title)}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)} · ${b.format}</span></li>`).join('');
+  ul.innerHTML = res.map((b) => `<li><a href="${L(`/book/${b.slug}/`)}"><div class="cover" aria-hidden="true">${esc(b.title)}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)} · ${b.format}</span></li>`).join('');
   document.querySelector('[data-count]').textContent = res.length ? `${res.length} book${res.length > 1 ? 's' : ''} found.` : '';
   document.querySelector('[data-none]').hidden = res.length > 0;
 </script>

@@ -5,10 +5,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/relativize.mjs",
     "preview": "astro preview",
     "test": "vitest run",
-    "check": "astro build && node scripts/check-site.mjs"
+    "check": "npm run build && node scripts/check-site.mjs"
   },
   "keywords": [],
   "author": "",

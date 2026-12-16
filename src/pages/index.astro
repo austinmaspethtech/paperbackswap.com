@@ -3,7 +3,8 @@ import Base from '../layouts/Base.astro';
 import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
 import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_MEMBERS } from '../lib/sample.js';
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 ---
@@ -11,7 +12,7 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
   <section class="panel">
     <h1 data-greeting>Welcome back, Margaret.</h1>
     <p class="lead" data-waiting>You have 1 book to mail and 1 on its way to you.</p>
-    <form action={`${base}/find/`} role="search" style="display:flex;gap:8px;flex-wrap:wrap">
+    <form action={L(`/find/`)} role="search" style="display:flex;gap:8px;flex-wrap:wrap">
       <label for="q-home" class="skip">Search books</label>
       <input id="q-home" type="search" name="q" placeholder="What are you looking for?" style="flex:1;min-width:200px" />
       <button class="btn btn-primary" type="submit">Find a book</button>
@@ -32,7 +33,7 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
     <h2 id="talk">What members are talking about <span class="sample">Sample</span></h2>
     <ul class="check">
       {SAMPLE_POSTS.map((p) => (
-        <li class="done" style="list-style:none"><a href={`${base}/community/`}>{p.topic}</a>. {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
+        <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a>. {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
       ))}
     </ul>
   </section>
@@ -40,14 +41,14 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
   <section aria-labelledby="posted">
     <h2 id="posted">On members’ shelves now</h2>
     <ul class="shelf">
-      {justPosted.map((b) => <li><a href={`${base}/book/${b.slug}/`}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.author}</span></li>)}
+      {justPosted.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.author}</span></li>)}
     </ul>
   </section>
 
   <section aria-labelledby="wished">
     <h2 id="wished">Most wished for</h2>
     <ul class="shelf">
-      {mostWished.map((b) => <li><a href={`${base}/book/${b.slug}/`}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.wishers} members waiting</span></li>)}
+      {mostWished.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.wishers} members waiting</span></li>)}
     </ul>
   </section>
 
@@ -55,7 +56,7 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
     <section class="panel" aria-labelledby="honor">
       <h2 id="honor">December Honor Roll <span class="sample">Sample</span></h2>
       <p><strong>Member of the Month: {SAMPLE_MEMBERS[2].name}</strong> of {SAMPLE_MEMBERS[2].town}, in the club since {SAMPLE_MEMBERS[2].since}. She mailed 38 books this month, every one wrapped like a gift.</p>
-      <p><a href={`${base}/community/`}>See the whole Honor Roll</a></p>
+      <p><a href={L(`/community/`)}>See the whole Honor Roll</a></p>
     </section>
     <section class="panel" aria-labelledby="numbers">
       <h2 id="numbers">The club in numbers</h2>

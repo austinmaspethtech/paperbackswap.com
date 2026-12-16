@@ -7,7 +7,8 @@ export function getStaticPaths() {
   return books.map((b) => ({ params: { slug: b.slug }, props: { book: b } }));
 }
 const { book } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+import { rootFor, linkFrom } from '../../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
 ---
 <Base title={book.title} current="/find/">
@@ -40,7 +41,7 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     <h2>What members say <span class="sample">Sample</span></h2>
     <p class="later">Member reviews will appear here. <span class="tag">Coming later</span></p>
   </section>
-  <p><a href={`${base}/find/`}>Back to Find Books</a></p>
+  <p><a href={L(`/find/`)}>Back to Find Books</a></p>
   <script id="book" type="application/json" set:html={JSON.stringify(book)}></script>
 </Base>
 <script>
@@ -72,6 +73,6 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     if (st.wishes.some((w) => w.slug === book.slug)) { msg.textContent = 'It’s already on your Wish List.'; return; }
     if (!canAddWish(st.wishes.length, st.membership)) { msg.textContent = `Your Wish List is full (${MEMBERSHIPS[st.membership].wishLimit}). Remove one to make room.`; return; }
     update((x) => ({ ...x, wishes: [...x.wishes, { id: 'w' + Date.now(), slug: book.slug, addedAt: new Date().toISOString().slice(0, 10) }] }));
-    msg.innerHTML = `Added to your Wish List. You’re #${book.wishers + 1} in line. <a href="${import.meta.env.BASE_URL.replace(/\/$/, '')}/wish-list/">See your Wish List</a>`;
+    msg.innerHTML = `Added to your Wish List. You’re #${book.wishers + 1} in line. <a href="${L('/wish-list/')}">See your Wish List</a>`;
   });
 </script>

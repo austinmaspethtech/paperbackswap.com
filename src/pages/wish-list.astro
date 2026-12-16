@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import { books } from '../data/catalog.js';
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="My Wish List" current="/wish-list/">
   <h1>My Wish List</h1>
@@ -14,7 +15,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <div class="panel" data-empty hidden>
     <h2>Your shelf of wishes is empty.</h2>
     <p>What’s the book you’ve never found at a thrift store? Start there.</p>
-    <p><a class="btn btn-primary" href={`${base}/find/`}>Find a book</a></p>
+    <p><a class="btn btn-primary" href={L(`/find/`)}>Find a book</a></p>
   </div>
   <p class="muted">The line is first come, first served by the date you wished. If someone ahead of you was on hold or on vacation, they step back in at their old place when they return.</p>
   <p><button class="btn btn-plain" data-grant>Test only: grant a wish</button></p>
@@ -24,7 +25,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   import { getState, update } from '../lib/store.js';
   import { MEMBERSHIPS } from '../lib/rules.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
-  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  import { linkFrom } from '../lib/link.js';
+  const L = (p) => linkFrom(document.documentElement.dataset.root, p);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   function render() {
     const s = getState();
@@ -36,8 +38,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     const rows = [...s.wishes].sort((a, b) => a.addedAt.localeCompare(b.addedAt)).map((w) => {
       const b = by[w.slug]; if (!b) return '';
       const ahead = (s.ahead && s.ahead[w.slug]) ?? b.wishers;
-      const place = b.copies > 0 && ahead === 0 ? `<strong>Available now.</strong> <a href="${base}/book/${b.slug}/">Order it</a>` : `You’re #${ahead + 1} in line.`;
-      return `<tr><td><a href="${base}/book/${b.slug}/"><em>${b.title}</em></a><br><span class="muted">${b.author}</span></td><td>${w.addedAt}</td><td>${place}</td><td><button class="btn btn-plain" data-remove="${w.id}">Remove</button></td></tr>`;
+      const place = b.copies > 0 && ahead === 0 ? `<strong>Available now.</strong> <a href="${L(`/book/${b.slug}/`)}">Order it</a>` : `You’re #${ahead + 1} in line.`;
+      return `<tr><td><a href="${L(`/book/${b.slug}/`)}"><em>${b.title}</em></a><br><span class="muted">${b.author}</span></td><td>${w.addedAt}</td><td>${place}</td><td><button class="btn btn-plain" data-remove="${w.id}">Remove</button></td></tr>`;
     });
     document.querySelector('[data-table] tbody').innerHTML = rows.join('');
   }
@@ -50,6 +52,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     const s = getState();
     const w = [...s.wishes].sort((a, b) => a.addedAt.localeCompare(b.addedAt))[0];
     if (!w) return;
-    location.href = `${base}/wish-granted/?book=${w.slug}&since=${w.addedAt}`;
+    location.href = L(`/wish-granted/?book=${w.slug}&since=${w.addedAt}`);
   });
 </script>
