@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { POST_OK, POST_NOT_OK, CONDITION } from '../data/posting-rules.js';
+import { AGREEMENT } from '../lib/agreement.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="What You Can Post">
+  <h1>What You Can Post</h1>
+  <p class="lead">Post a book you’d be happy to find in your own mailbox. Here’s what the club accepts, and the promise every member makes when they join.</p>
+  <p class="notice">Draft for the PaperBackSwap team to confirm before launch.</p>
+  <section class="panel" aria-labelledby="cond-h">
+    <h2 id="cond-h">The Golden Book Rule: condition</h2>
+    <ul>{CONDITION.map((c) => <li>{c}</li>)}</ul>
+  </section>
+  <section class="panel" aria-labelledby="ok-h">
+    <h2 id="ok-h">Welcome on your Bookshelf</h2>
+    <dl class="rules-list">{POST_OK.map(([t, d]) => <><dt>{t}</dt><dd>{d}</dd></>)}</dl>
+  </section>
+  <section class="panel" aria-labelledby="no-h">
+    <h2 id="no-h">Please don’t post</h2>
+    <ul>{POST_NOT_OK.map((c) => <li>{c}</li>)}</ul>
+  </section>
+  <section class="panel" aria-labelledby="pr-h">
+    <h2 id="pr-h">The PaperBackSwap promise</h2>
+    <p>Every member agrees to this when they join:</p>
+    <ol>{AGREEMENT.points.map((p) => <li>{p}</li>)}</ol>
+  </section>
+  <p>Not sure about a book? <a href={L('/help/')}>Ask the team</a>. See also the <a href={L('/terms/')}>Terms of Service</a> and <a href={L('/privacy/')}>Privacy Policy</a>.</p>
+</Base>

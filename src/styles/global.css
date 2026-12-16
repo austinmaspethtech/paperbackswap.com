@@ -383,3 +383,8 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 /* Library Sale Helper */
 .sale-results li.sale-yes { border-left: 4px solid var(--brand-blue); padding-left: 12px; }
 .sale-flag { display: inline-block; background: var(--panel-blue); border: 1px solid var(--accent); color: var(--ink); font-weight: bold; font-size: .85rem; padding: 1px 8px; border-radius: 8px; }
+
+/* Terms, Privacy and posting rules */
+.legal h2 { margin-top: 1.4em; }
+.rules-list dt { font-weight: bold; margin-top: .6em; }
+.rules-list dd { margin-left: 0; }

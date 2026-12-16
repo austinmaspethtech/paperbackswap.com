@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { DEADLINES, PRICES, MEMBERSHIPS } from '../lib/rules.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const fee = `${Math.round(PRICES.swapFee * 100)}¢`;
+---
+<Base title="Terms of Service">
+  <h1>Terms of Service</h1>
+  <p class="notice"><strong>Draft.</strong> Written for Austin to review with PBS’s lawyer before launch. Not in force, and not legal advice.</p>
+  <div class="panel legal">
+    <h2>1. The club</h2>
+    <p>PaperBackSwap is a book-swapping club run by PaperBackSwap, LLC (“PBS,” “we”). Members mail books to each other and use Book Credits to request books. By joining or using the site you agree to these terms, the <a href={L('/posting-rules/')}>posting rules</a> and the <a href={L('/privacy/')}>Privacy Policy</a>.</p>
+    <h2>2. Who can join</h2>
+    <p>You must be 18 or older with a US mailing address (APO, FPO and DPO addresses count). Each person may have one account. A second account needs the team’s approval first. Keep your sign-in details to yourself; you’re responsible for what happens on your account.</p>
+    <h2>3. Swapping</h2>
+    <ul>
+      <li>Only post books you have in hand that meet the posting rules.</li>
+      <li>Answer a request within {DEADLINES.respondDays} days. Once you say yes, mail the book within {DEADLINES.mailByDaysAfterAccept} days and pay its postage.</li>
+      <li>Mark books received when they arrive. A book not marked received {DEADLINES.lostAfterDaysContiguous} days after it was mailed ({DEADLINES.lostAfterDaysOutside} outside the contiguous US) is treated as lost, and the requester’s credit is returned.</li>
+      <li>PBS doesn’t own, inspect or guarantee the books members send, and isn’t responsible for the postal service. The team looks into problems and acts when a member shows a pattern of them.</li>
+    </ul>
+    <h2>4. Book Credits, PBS Money and memberships</h2>
+    <ul>
+      <li>Book Credits are for requesting books in the club. They have no cash value, can’t be sold or transferred except as the site allows (gifts, giving to causes), and aren’t refunded when an account closes.</li>
+      <li>PBS Money is a prepaid balance for Swap Fees, Printable Postage and the PBS Market. It isn’t a bank account and earns no interest.</li>
+      <li>Memberships: Standard ${MEMBERSHIPS.standard.price} a year, Limited ${MEMBERSHIPS.limited.price} a year, A la Carte free with a {fee} Swap Fee per request. Prices can change; a change applies at your next renewal.</li>
+      <li>Kiosk purchases are final except where the law or these terms say otherwise. Ask the team about a mistake.</li>
+    </ul>
+    <h2>5. Being a good neighbor</h2>
+    <p>Be courteous in the forums and in messages. No advertising or selling, no spam, no harassment, no hate speech, and no contacting members outside the site without their permission. Don’t share anyone’s personal details. What you post (reviews, forum posts, photos) must be yours to share; you let PBS show it on the site.</p>
+    <h2>6. When things go wrong</h2>
+    <p>The team may hold, limit or close an account that breaks these terms, for example duplicate accounts, books repeatedly not mailed, or misuse of credits. Credits gained by breaking the rules may be removed. You can close your account at any time from My Account.</p>
+    <h2>7. The legal parts</h2>
+    <p>The site is provided as is. To the extent the law allows, PBS isn’t liable for indirect losses, and its total liability is limited to what you paid PBS in the previous 12 months. These terms are governed by the laws of [state to confirm]. We’ll tell members by email before material changes take effect.</p>
+    <p class="muted">Questions for Austin: the company name and state, the governing law, and whether to keep the old site’s arbitration clause (docs/questions.md #49).</p>
+  </div>
+</Base>

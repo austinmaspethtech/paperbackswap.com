@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Privacy Policy">
+  <h1>Privacy Policy</h1>
+  <p class="notice"><strong>Draft.</strong> Written for Austin to review before launch. It describes what the new site actually does.</p>
+  <div class="panel legal">
+    <h2>What we keep</h2>
+    <ul>
+      <li><strong>Your account:</strong> name, nickname, email, mailing address, membership, and a scrambled (hashed) version of your password.</li>
+      <li><strong>Your swaps:</strong> the books you post, request, wish for and receive, your credits and PBS Money, and the notes you exchange with swap partners.</li>
+      <li><strong>What you write:</strong> reviews, forum posts, messages, photos and thank-you notes.</li>
+      <li><strong>Safety signs:</strong> a scrambled code for the network you joined from and, for card payments, the card’s fingerprint from Stripe (never the card number). The team uses these only to spot one person behind several accounts.</li>
+    </ul>
+    <h2>Who sees what</h2>
+    <ul>
+      <li>Other members see your nickname, and your town and state on swaps. Your full name and address go only to a member who has agreed to mail you a book, or whose book you’ve agreed to mail.</li>
+      <li>Your member page is private unless you choose to show it. The Honor Roll lists you only if you opt in.</li>
+      <li>PBS staff can see account records to help members and keep the club fair. Every staff change is logged.</li>
+    </ul>
+    <h2>Companies that help us run the club</h2>
+    <p>We share only what each one needs: Cloudflare (hosting and the “are you a person” check), Neon (the database), Stripe (card payments), EasyPost (postage labels: names and addresses on the label), Postmark (sending email), and Open Library and Google Books (book covers and details; your browser loads covers without telling them which page you’re on). We don’t sell or rent your information, and the site shows no ads.</p>
+    <h2>Email</h2>
+    <p>We email you about your swaps and account. Reminders, offers and the Daily Digest can be turned off on <a href={L('/email/')}>Email Choices</a>.</p>
+    <h2>Cookies</h2>
+    <p>One cookie keeps you signed in. A few choices (like text size or a closed notice) are kept in your own browser. No advertising or tracking cookies.</p>
+    <h2>Your choices</h2>
+    <p>You can change your details on My Account, download your history, and close your account. When you close it, your sign-in details are removed; your swap records are kept so other members’ histories and the club’s accounts stay correct. Ask the team for a copy of your data or to have it removed where the law allows.</p>
+    <p>Members must be 18 or older; we don’t knowingly keep information about children. Questions: <a href={L('/help/')}>ask the team</a>.</p>
+  </div>
+</Base>

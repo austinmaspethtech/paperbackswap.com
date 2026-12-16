@@ -48,8 +48,10 @@ jobs:
     name: Database migrations and tests (Neon)
     runs-on: ubuntu-latest
     needs: site
-    # Only on our own branches, never for pull requests from forks.
-    if: github.event_name != 'pull_request'
+    # Only the branch the live test site deploys from touches the shared Neon database. Other branches'
+    # migrations reach it when they're merged (a half-finished migration applied from a feature branch
+    # is skipped later by name, which is how 204 went missing on Dec 16).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/rebuild-test-site'
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
