@@ -57,6 +57,8 @@ const fee = Math.round(PRICES.kioskFee * 100);
   <div class="confirm" data-confirm hidden>
     <h2 data-confirm-title tabindex="-1">Check your order</h2>
     <p data-confirm-text></p>
+    <p data-confirm-upgrade hidden><button type="button" class="btn btn-primary" data-switch-upgrade>Move to Standard today for $10.00 instead</button></p>
+    <p data-confirm-msg class="error" aria-live="polite"></p>
     <p>
       <button type="button" class="btn btn-primary" data-pay="card">Pay by card</button>
       <button type="button" class="btn btn-plain" data-pay="money">Pay from PBS Money</button>
@@ -113,20 +115,29 @@ const fee = Math.round(PRICES.kioskFee * 100);
       pending = o;
       let text = `${d[0]}: ${money(d[1])}, plus the ${FEE}¢ Kiosk fee. Total ${money(d[1] + FEE)}.`;
       if ((o.item === 'standard' || o.item === 'limited') && info.membership) text += ` It starts the day after your current membership ends.`;
+      // A Limited member picking Standard: the $10 move makes them Standard today; $25 only starts after this year.
+      const offerUpgrade = o.item === 'standard' && info.level === 'limited' && info.membership;
+      if (offerUpgrade) text = `You’re a Limited member until ${when(info.membership.endsOn)}. A Standard year for ${money(d[1])} (plus the ${FEE}¢ fee) would start after that. To be Standard today for the rest of this year, the move to Standard is $10.00.`;
+      $('[data-confirm-upgrade]').hidden = !offerUpgrade;
+      $('[data-confirm-msg]').textContent = '';
       $('[data-confirm-text]').textContent = text;
-      $('[data-pay="money"]').hidden = o.item === 'money';
-      $('[data-pay="money"]').textContent = `Pay from PBS Money (you have ${money(info.balances.moneyCents)})`;
+      const total = d[1] + FEE, have = info.balances.moneyCents;
+      const pm = $('[data-pay="money"]');
+      pm.hidden = o.item === 'money';
+      pm.disabled = have < total;
+      pm.textContent = have < total ? `PBS Money: you have ${money(have)}, ${money(total - have)} short` : `Pay from PBS Money (you have ${money(have)})`;
       $('[data-confirm]').hidden = false;
       $('[data-confirm-title]').focus();
       return;
     }
+    if (e.target.closest('[data-switch-upgrade]')) { document.querySelector('[data-buy="upgrade"]').click(); return; }
     const p = e.target.closest('[data-pay]');
     if (!p || !pending) return;
     if (p.dataset.pay === 'cancel') { $('[data-confirm]').hidden = true; pending = null; return; }
     p.disabled = true;
     const r = await api('kiosk/checkout', { method: 'POST', body: { ...pending, payWith: p.dataset.pay } });
     p.disabled = false;
-    if (!r.ok) { tell(ksay(r)); return; }
+    if (!r.ok) { $('[data-confirm-msg]').textContent = ksay(r); return; }
     $('[data-confirm]').hidden = true; pending = null;
     if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + r.data.redirect.slice(1).replace(/^test-checkout\//, 'test-checkout/index.html') : r.data.redirect; return; }
     tell('Done. It’s on your Library Card, and your receipt is below and in your email.');
@@ -156,6 +167,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
   const q = new URLSearchParams(location.search);
   async function waitFor(id, tries = 0) {
     const r = await api(`kiosk/payments/${id}`);
+    if (r.ok && r.data.status === 'canceled') { tell('That order was canceled, and nothing was charged.'); return; }
     if (r.ok && r.data.status === 'paid') { tell(`Thank you. Paid in full: ${r.data.what}. It’s on your Library Card, and your receipt is below and in your email.`); load(); return; }
     if (tries < 10) { tell('Thank you. We’re waiting for the card payment to clear…'); setTimeout(() => waitFor(id, tries + 1), 1500); }
     else tell('Your payment hasn’t cleared yet. It will show up here once it does; there’s no need to pay again.');

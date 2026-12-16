@@ -124,7 +124,7 @@ export async function startCheckout(db, memberId, body, { env = {}, fetch: fetch
   const session = await stripe(env, fetchFn).createCheckout({
     paymentId: id, name: `${paymentLine({ ...p, price_cents: p.priceCents })} + ${money(fee)} Kiosk fee`, amountCents: total,
     email: m.email.endsWith('@example.test') ? undefined : m.email,
-    successUrl: `${site}/kiosk/?paid=${id}`, cancelUrl: `${site}/kiosk/?canceled=${id}`,
+    successUrl: `${site}/${p.item === 'gift' ? 'gift' : 'kiosk'}/?paid=${id}`, cancelUrl: `${site}/${p.item === 'gift' ? 'gift' : 'kiosk'}/?canceled=${id}`,
   });
   await db.query(`UPDATE payments SET provider_ref = $2 WHERE id = $1`, [id, session.id]);
   return { paymentId: id, redirect: session.url };
@@ -338,6 +338,7 @@ const publicPayment = (p) => ({
   id: num(p.id), item: p.item, what: paymentLine({ ...p, details: parse(p.details) }), quantity: p.quantity,
   priceCents: p.price_cents, feeCents: p.fee_cents, totalCents: p.total_cents, method: p.method, status: p.status,
   createdAt: p.created_at, paidAt: p.paid_at, refundedAt: p.refunded_at,
+  giftTo: p.item === 'gift' ? (parse(p.details).toName || parse(p.details).toEmail) : undefined,
 });
 
 export async function kioskInfo(db, memberId, { env = {}, now = new Date() } = {}) {
@@ -347,6 +348,9 @@ export async function kioskInfo(db, memberId, { env = {}, now = new Date() } = {
   const subs = await db.query(`SELECT service, max(ends_on) AS ends FROM subscriptions WHERE member_id = $1 AND ends_on >= $2 GROUP BY service`, [memberId, day(now)]);
   const pays = await db.query(`SELECT * FROM payments WHERE member_id = $1 AND status <> 'canceled' AND (status <> 'pending' OR created_at > $2) ORDER BY id DESC LIMIT 25`, [memberId, new Date(now.getTime() - 86400e3)]);
   const parked = one(await db.query(`SELECT count(*)::int AS n FROM parked_wishes WHERE member_id = $1`, [memberId])).n;
+  const gifts = await db.query(
+    `SELECT g.kind, g.money_cents, g.to_name, g.to_email, g.code_last4, g.status, g.created_at, g.redeemed_at FROM gift_certificates g
+     JOIN payments p ON p.id = g.payment_id WHERE p.member_id = $1 ORDER BY g.id DESC LIMIT 25`, [memberId]);
   return {
     level,
     membership: current ? { level: current.level, endsOn: day(current.ends_on) } : null,
@@ -358,6 +362,7 @@ export async function kioskInfo(db, memberId, { env = {}, now = new Date() } = {
     feeCents: KIOSK_FEE_CENTS,
     payWithCard: stripeMode(env),
     receipts: pays.map(publicPayment),
+    gifts: gifts.map((g) => ({ what: g.kind === 'money' ? `$${(g.money_cents / 100).toFixed(2)} of PBS Money` : GIFT_LABEL[g.kind], toName: g.to_name, toEmail: g.to_email, last4: g.code_last4, status: g.status, createdAt: g.created_at, redeemedAt: g.redeemed_at })),
   };
 }
 

@@ -83,6 +83,8 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - **Member of the Week earns 1 Book Credit**, only when staff choose them, once a week. The only other credit reward. [Builder]
 - Migration numbers 200–249 belong to the rewards work. [Builder]
 
+- The gift buyer sees only the last 4 characters of a gift code on the site; the full code is in the recipient's email and the buyer's receipt email, never stored in plain text. [Builder, QA round 5]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

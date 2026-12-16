@@ -18,11 +18,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   import { ksay, money } from '../lib/kiosk-say.js';
   const $ = (s) => document.querySelector(s);
   const id = new URLSearchParams(location.search).get('p');
-  const kiosk = (q) => `${document.documentElement.dataset.root}kiosk/index.html?${q}`;
+  let back = 'kiosk';
+  const kiosk = (q) => `${document.documentElement.dataset.root}${back}/index.html?${q}`;
   me().then(async (m) => {
     if (!m || !/^\d+$/.test(id || '')) { $('[data-msg]').textContent = 'Please start from the Kiosk.'; return; }
     const r = await api(`kiosk/payments/${id}`);
     if (!r.ok) { $('[data-msg]').textContent = ksay(r); return; }
+    if (r.data.item === 'gift') back = 'gift';
+    if (r.data.status === 'canceled') { $('[data-msg]').textContent = 'This order was canceled, and nothing was charged. You can start a new one in the Kiosk.'; return; }
     if (r.data.status !== 'pending') { location.href = kiosk(`paid=${id}`); return; }
     $('[data-msg]').textContent = `${r.data.what}: ${money(r.data.priceCents)}, plus the ${r.data.feeCents}¢ Kiosk fee. Total ${money(r.data.totalCents)}.`;
     $('[data-actions]').hidden = false;
