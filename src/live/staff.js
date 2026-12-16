@@ -191,6 +191,19 @@ me().then(async (m) => {
     $('#sp-id').value = b.dataset.pickMember;
     $('#sp-note').focus();
   });
+  const roNow = async () => {
+    const r = await api('site');
+    $('[data-read-only-now]').textContent = r.ok && r.data.on ? `Read-only is ON${r.data.byVariable ? ' (set by the READ_ONLY variable in Cloudflare; turn it off there)' : ''}: “${r.data.message}”` : 'Read-only is off. The club is running normally.';
+  };
+  roNow();
+  $('[data-read-only-form]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const on = e.submitter?.dataset.ro === 'on';
+    if (on && !confirm('Pause the whole club? Members will not be able to request, post, mail or pay until you turn it off.')) return;
+    const r = await api('admin/read-only', { method: 'POST', body: { on, message: $('#ro-msg').value } });
+    tell(r.ok ? (on ? 'Read-only is on and logged.' : 'Read-only is off and logged.') : say(r));
+    await roNow(); await ticketsAndLog();
+  });
   $('[data-spot-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const kind = $('#sp-kind').value;

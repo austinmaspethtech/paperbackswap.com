@@ -82,6 +82,7 @@ const nav = [
       </div>
     </div>
   </header>
+  <div class="vacation-band" data-read-only-band role="status" hidden><div class="wrap" data-read-only-text></div></div>
   <div class="vacation-band" data-vacation-band hidden><div class="wrap">You’re on Vacation Hold: nobody can request your books until you’re back. <a href={L('/account/')}>End my Vacation Hold</a></div></div>
   <main id="main" class="wrap fade-in">
     <slot />
@@ -129,6 +130,12 @@ const nav = [
       const st = getState();
       if (st.membership !== 'guest') fill({ credits: st.credits, moneyCents: Math.round(st.pbsMoney * 100), toMail: st.toMail.length, toReceive: st.onTheWay.length, freeSwaps: st.freeSwaps || 0, limited: st.membership === 'limited' });
     }
+    // Read-only mode (moving to the new site, or an emergency): say so on every page.
+    if (isLive()) api('site').then(({ ok, data: s }) => {
+        if (!ok || !s.on) return;
+        document.querySelector('[data-read-only-text]').textContent = s.message;
+        document.querySelector('[data-read-only-band]').hidden = false;
+      });
     // The real site: the signed-in member's own numbers, kept fresh after every action. Guests see no strip.
     const acct = document.querySelector('[data-account]');
     let drawn = false;
