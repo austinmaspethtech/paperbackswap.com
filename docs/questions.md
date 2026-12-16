@@ -31,7 +31,7 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 ## Product questions for Austin
 11. **Guests and the Wish List.** Should guests be able to start a Wish List before joining (competitive-comparison.md suggests yes)? If so, what limit, and does it carry over when they join?
 12. **Sample reviews.** The book pages show short invented reviews, labeled Sample. Are you comfortable with that for a private prototype, given the "no AI-written reviews" rule? (They're placeholder text, not a feature.) The alternative is a "reviews will appear here" note.
-13. **Book descriptions.** We left out publisher descriptions so nothing reads as an AI summary. Will the real catalog export include descriptions we're licensed to show?
+13. **Book descriptions.** Answered Dec 16: descriptions come from Open Library, then Google Books (ISBNdb later), always credited, never AI-written. Still worth asking Len whether the old catalog has its own descriptions.
 14. **The Amazon decision.** Amazon is left out of the test, as instructed. When you decide where it belongs later, the homepage has a natural spot below "The club in numbers."
 15. **Menu.** The menu is Home, Find Books, My Wish List, My Library Card, Community, Help. The Bookshelf and Kiosk sit under My Library Card. Does that match how you want members to find posting?
 16. **Dark mode.** Worth offering later, or not needed?
@@ -49,3 +49,4 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 24. **Swap Fee refunds:** when a request is canceled or lost, is the 99¢ Swap Fee (or Free Swap) given back? The new ledger assumes not, for now.
 25. **Wish List offers (Liese):** the server assumes (a) "Not Now" passes on this copy but keeps the wish and its place, once per book; (b) "Decline" takes the book off the Wish List; (c) an offer left unanswered for 48 hours keeps the wish; (d) a member who can't afford an auto-request gets a normal 48-hour offer; (e) a copy goes to each wisher at most once, then waits on the shelf. Which of these match the old site?
 26. **Passwords:** sign-in is by emailed code for now. To keep members' existing passwords we need the old site's password-hash format from Len's export.
+27. **Reviews in the export:** we need the old reviews and ratings (book, member, rating, text, date) in Len's export so they carry over.

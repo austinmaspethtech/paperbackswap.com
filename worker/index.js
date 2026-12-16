@@ -19,7 +19,7 @@ export default {
     if (!env.DATABASE_URL) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
     }
-    return withDb(env, ctx, (db) => handle(request, { db, mailer: outboxMailer(db) }));
+    return withDb(env, ctx, (db) => handle(request, { db, mailer: outboxMailer(db), env }));
   },
   async scheduled(_event, env, ctx) {
     if (env.DATABASE_URL) await withDb(env, ctx, (db) => sweep(db));

@@ -22,6 +22,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Printable Postage](postage.md): Adapter placeholder only.
 - [Email](email.md): Not built.
 - [Migration and cutover](migration.md): Reconciliation check built; waiting on the export.
+- [Book details (covers and descriptions)](book-details.md): Server lookup built; covers showing. (approved Dec 16)
 - [At-a-glance strip](at-a-glance-strip.md): Built with sample data. (approved Dec 16)
 - [Text-size control](text-size-control.md): Built; remembered per browser. (approved Dec 16)
 - [Never cut off book titles](never-cut-off-titles.md): Built and checked. (approved Dec 16)

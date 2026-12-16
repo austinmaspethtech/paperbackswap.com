@@ -31,6 +31,12 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
       </div>
     </div>
   </div>
+  <section class="panel" data-about hidden>
+    <h2>About this book</h2>
+    <p data-desc style="white-space:pre-line"></p>
+    <p class="muted" data-facts></p>
+    <p class="muted" data-credit></p>
+  </section>
   {holders.length > 0 && (
     <section class="panel">
       <h2>On these members’ shelves <span class="sample">Sample</span></h2>
@@ -48,6 +54,19 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
   import { getState, update } from '../../lib/store.js';
   import { requestCost, applyRequest, canAddWish, MEMBERSHIPS } from '../../lib/rules.js';
   const book = JSON.parse(document.getElementById('book').textContent);
+  // Description and details from the server's ISBN lookup. Quietly skipped where there's no server (the preview).
+  fetch(`${document.documentElement.dataset.root}api/books/${book.isbns[0]}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info) => {
+      if (!info || !info.found) return;
+      const box = document.querySelector('[data-about]');
+      if (info.description) box.querySelector('[data-desc]').textContent = info.description;
+      const facts = [info.publisher, info.published && `published ${info.published}`, info.pages && `${info.pages} pages`].filter(Boolean);
+      box.querySelector('[data-facts]').textContent = facts.join(' · ');
+      if (info.descriptionCredit) box.querySelector('[data-credit]').textContent = `Description from ${info.descriptionCredit}.`;
+      if (info.description || facts.length) box.hidden = false;
+    })
+    .catch(() => {});
   const s = getState();
   const cost = requestCost(book, s);
   const avail = document.querySelector('[data-avail]');

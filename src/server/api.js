@@ -1,6 +1,7 @@
 // The /api routes. Runs inside the Cloudflare Worker (worker/index.js) and in tests with any db.
 import { ClubError, num } from './db.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut } from './auth.js';
+import { lookupBook, reviewsFor } from './metadata.js';
 import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance } from './club.js';
 
 const json = (body, status = 200, headers = {}) =>
@@ -17,8 +18,8 @@ async function body(req) {
   try { return await req.json(); } catch { throw new ClubError('bad_request'); }
 }
 
-/** handle(request, { db, mailer, now }) -> Response */
-export async function handle(req, { db, mailer, now = new Date() }) {
+/** handle(request, { db, mailer, env, fetch, now }) -> Response */
+export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globalThis.fetch, now = new Date() }) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = req.method;
@@ -39,6 +40,16 @@ export async function handle(req, { db, mailer, now = new Date() }) {
       await signOut(db, cookieToken(req));
       return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) });
     }
+
+    // Public: book details and member reviews. Cached for a day in browsers and Cloudflare.
+    let b = path.match(/^\/api\/books\/([0-9Xx-]{10,17})$/);
+    if (b && method === 'GET') {
+      const info = await lookupBook(db, b[1], { fetch: fetchFn, env, now });
+      if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
+      return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
+    }
+    b = path.match(/^\/api\/works\/(\d+)\/reviews$/);
+    if (b && method === 'GET') return json(await reviewsFor(db, num(b[1])), 200, { 'cache-control': 'public, max-age=300' });
 
     const me = await memberForSession(db, cookieToken(req), now);
     if (!me) throw new ClubError('sign_in', 401);

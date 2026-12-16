@@ -29,6 +29,8 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Sign-in starts with emailed one-time codes (no passwords until the old hash format is known). Codes and session tokens are stored only as hashes; 5 tries per code, 5 codes an hour. [Builder]
 - The API runs in the same Cloudflare Worker as the site (`/api/*`), reaching Neon with its serverless driver. Server tests run on PGlite, an in-memory Postgres, so `npm test` needs no network. [Builder]
 - Wish List offer rules follow the assumptions in docs/questions.md #25 until Liese confirms. [Builder, unconfirmed]
+- Book covers and descriptions are looked up by ISBN: Open Library first, then Google Books, with an ISBNdb slot for later (paid key). Results are saved in the database and the source is credited on the page. [Austin, Dec 16]
+- Ratings and reviews are only our members' own: old ones are imported from Len's export, new ones are written on the site. No reviews are copied from other sites. [Austin, Dec 16]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

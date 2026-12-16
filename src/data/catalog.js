@@ -1,6 +1,6 @@
 // SAMPLE catalog. Book facts only (title, author, ISBN, format, genre).
 // Most titles are real "most wished for" books from the PBS admin Wish List report (Dec 16, 2026);
-// ISBNs marked fromAdmin came from that report. Others were entered by hand: run the cover script to verify.
+// ISBNs marked fromAdmin came from that report. Others were entered by hand (standard US editions). Covers load from Open Library by ISBN.
 // "wishers" and "copies" are invented sample counts. Replace this file with data/catalog.csv later.
 
 export const books = [
