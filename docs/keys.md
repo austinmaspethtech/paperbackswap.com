@@ -18,7 +18,7 @@ Sample members (`@example.test`) are never emailed, in any mode.
 
 1. Create the Stripe account (PBS email). Stay in **Test mode** (toggle at the top of the dashboard).
 2. Developers → API keys → copy the **Secret key** that starts with `sk_test_`. Add it as secret `STRIPE_SECRET_KEY`.
-3. Developers → Webhooks → Add endpoint: `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/stripe`, events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy the **Signing secret** (`whsec_…`) and add it as secret `STRIPE_WEBHOOK_SECRET`.
+3. Developers → Webhooks → Add endpoint: `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/stripe`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy the **Signing secret** (`whsec_…`) and add it as secret `STRIPE_WEBHOOK_SECRET`.
 4. Try it: Kiosk → Buy credits → Pay by card → card number `4242 4242 4242 4242`, any future date, any CVC.
 
 The site doesn't need the webhook to work (the Kiosk also asks Stripe directly when you come back from paying), but the webhook catches payments where the member closes the tab.
@@ -44,5 +44,6 @@ The site doesn't need the webhook to work (the Kiosk also asks Stripe directly w
 |---|---|---|
 | `SITE_URL` | Variable | `https://paperbackswap-com.paperbackswap.workers.dev` (links in emails, Stripe return pages). Change at cutover. |
 | `POSTMARK_STREAM` | Variable | `outbound` |
+| `STRIPE_TAX` | Variable | Off. `yes` turns on Stripe Tax in Checkout. Only after PBS's accountant says which Kiosk sales owe sales tax and Stripe Tax is set up in the dashboard. |
 
 The Staff Desk page "Kiosk payments, refunds and email" (`/staff-money/`) shows which of these are connected, without ever showing a key.
