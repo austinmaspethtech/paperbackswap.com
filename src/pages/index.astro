@@ -16,160 +16,175 @@ const shortTestimonials = testimonials.filter((t) => t.text.join(' ').length <= 
 const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.bookOfWeek], ['Book of the Month', SP.bookOfMonth]];
 ---
 <Base title="Home" current="/">
-  <section class="panel">
-    <h1 data-greeting>Welcome to PaperBackSwap.</h1>
-    <p class="lead" data-waiting>A book club by mail, run by readers since 2004. Post the books you’re done with. Request the ones you’ve been looking for.</p>
-    <form action={L(`/find/`)} role="search" style="display:flex;gap:8px;flex-wrap:wrap">
-      <label for="q-home" class="skip">Search books</label>
-      <input id="q-home" type="search" name="q" placeholder="What are you looking for?" style="flex:1;min-width:200px" />
-      <button class="btn btn-primary" type="submit">Find a book</button>
-    </form>
-  </section>
-
-  <section aria-labelledby="power-h" class="panel">
-    <h2 id="power-h">The power of our community</h2>
-    <div class="power" data-power>
-      {HOME_STATS.map((x) => <div><span class="big">{x.value}</span><span class="lbl">{x.label}</span><span class="muted">{x.says}</span></div>)}
-    </div>
-    <p data-live-only data-odo-line hidden style="text-align:center">Books swapped on the new site so far: <span class="odometer" data-odometer></span><span data-here-now></span></p>
-    <p data-live-only data-on-this-day hidden class="muted" style="text-align:center"></p>
-  </section>
-
-  <section aria-labelledby="album-h">
-    <h2 id="album-h">From the club’s Photo Album</h2>
-    <ul class="photo-strip" data-sample-only>
-      {[1, 2, 3, 4].map(() => <li><div class="frame" aria-hidden="true"></div></li>)}
-    </ul>
-    <p class="muted" data-sample-only>Empty frames for now <span class="sample">Sample</span>: members’ own photos of reading nooks, shelves and gatherings go here once the team has looked at them.</p>
-    <ul class="photo-strip" data-live-only data-photo-strip></ul>
-    <p data-live-only data-haul-week hidden></p>
-    <p><a href={L('/album/')}>Open the Photo Album</a> · <a href={L('/album/#mailbox-day')}>Mailbox Day hauls</a> · <a href={L('/videos/')}>Member Videos</a> · <a href={L('/gatherings/')}>Gatherings</a></p>
-  </section>
-
-  <section aria-labelledby="spot" class="spotlights">
-    <h2 id="spot">This week at the club <span class="sample" data-sample-only>Sample</span></h2>
-    <div class="spot-grid" data-sample-only>
-      <div class="panel spot">
-        <p class="kind">Member of the Week</p>
-        <h3>{SP.memberOfWeek.nickname}</h3>
-        <p class="muted"><span class="standing">Trusted Member</span> · 14 Stamps</p>
-        <p>{SP.memberOfWeek.note}</p>
-        <p><a href={L('/honor-roll/')}>The Honor Roll</a></p>
-      </div>
-      {sampleBooks.map(([kind, x]) => (
-        <div class="panel spot">
-          <p class="kind">{kind}</p>
-          {bySlug[x.slug].isbns?.[0] && <img class="spot-cover" src={`https://covers.openlibrary.org/b/isbn/${bySlug[x.slug].isbns[0]}-M.jpg?default=false`} alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />}
-          <h3><a href={L(`/book/${x.slug}/`)}><em>{bySlug[x.slug].title}</em></a></h3>
-          <p class="muted">by {bySlug[x.slug].author}</p>
-          <p>{x.note}</p>
-        </div>
-      ))}
-      <div class="panel spot">
-        <p class="kind">Hot Topic</p>
-        <h3><a href={L('/community/')}>{SP.hotTopic.title}</a></h3>
-        <p>{SP.hotTopic.note}</p>
-      </div>
-      <div class="panel spot">
-        <p class="kind">Review of the Week</p>
-        <h3><a href={L(`/book/${SP.reviewOfWeek.slug}/`)}><em>{bySlug[SP.reviewOfWeek.slug].title}</em></a></h3>
-        <blockquote>“{SP.reviewOfWeek.excerpt}”</blockquote>
-        <p class="muted">{SP.reviewOfWeek.by} · {SP.reviewOfWeek.helpful} members found this helpful</p>
-      </div>
-    </div>
-    <div class="spot-grid" data-live-only data-spotlights><p>Loading…</p></div>
-    <p><a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/stamps/')}>Stamps and your Book Passport</a></p>
-  </section>
-
-  <section aria-labelledby="how">
-    <h2 id="how">How swapping works</h2>
-    <ol class="steps">
-      <li><strong>Post books</strong> you’re ready to pass along.</li>
-      <li><strong>Mail them</strong> when a member asks. You pay that postage.</li>
-      <li><strong>Earn a credit</strong> for every book you mail.</li>
-      <li><strong>Spend credits</strong> on any book in the club, mailed to you free by its owner.</li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="featured" class="featured-strip">
-    <h2 id="featured">Featured in <a class="muted" href={L('/press/')}>more…</a></h2>
-    <ul class="featured-in">
-      {FEATURED_IN.slice(0, 8).map((f) => <li><a href={L(`/press/`) + `#p-${f.ids[0]}`}>{f.name}</a></li>)}
-    </ul>
-  </section>
-
-  <section aria-labelledby="saying" class="panel carousel" data-carousel>
-    <h2 id="saying">What members are saying</h2>
-    <ul class="testimonials" data-slides>
-      {shortTestimonials.map((t) => (
-        <li>
-          <blockquote>{t.text.map((p) => <p>{p}</p>)}</blockquote>
-          <p class="who">{t.by}</p>
-        </li>
-      ))}
-    </ul>
-    <div class="carousel-controls" data-controls hidden>
-      <button type="button" class="btn btn-plain" data-prev>Previous</button>
-      <button type="button" class="btn btn-plain" data-next>Next</button>
-      <button type="button" class="btn btn-plain" data-pause aria-pressed="false">Pause</button>
-      <span class="muted" data-count aria-live="polite"></span>
-    </div>
-    <p><a href={L('/press/') + '#members'}>Read them all</a> · <a href={L('/press/')}>Press &amp; Media</a></p>
-  </section>
-
-  <section aria-labelledby="talk" class="panel">
-    <h2 id="talk">What members are talking about <span class="sample" data-sample-only>Sample</span></h2>
-    <ul class="check" data-live-only data-talk><li>Loading…</li></ul>
-    <ul class="check" data-sample-only>
-      {SAMPLE_POSTS.map((p) => (
-        <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a> {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
-      ))}
-    </ul>
-  </section>
-
-  <section aria-labelledby="posted">
-    <h2 id="posted">On members’ shelves now</h2>
-    <ul class="shelf" data-live-only data-just-posted></ul>
-    <ul class="shelf" data-sample-only>
-      {justPosted.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.author}</span></li>)}
-    </ul>
-  </section>
-
-  <section aria-labelledby="wished">
-    <h2 id="wished">Most wished for</h2>
-    <ul class="shelf" data-live-only data-most-wished></ul>
-    <p data-live-only><a href={L('/top-100/')}>See the Top 100s</a> · <a href={L('/club-wish-list/')}>Club Wish List</a></p>
-    <ul class="shelf" data-sample-only>
-      {mostWished.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.wishers} members waiting</span></li>)}
-    </ul>
-  </section>
-
-  <section aria-labelledby="stories-h">
-    <h2 id="stories-h">Club Stories <span class="sample" data-sample-only>Sample</span></h2>
-    <p class="muted">In members’ own words. <a href={L('/our-story/')}>Read our story</a>, too.</p>
-    <ul class="stories" data-sample-only>
-      {SAMPLE_STORIES.map((x) => <li><blockquote>“{x.body}”<cite>{x.by} <span class="sample">Sample</span></cite></blockquote></li>)}
-    </ul>
-    <ul class="stories" data-live-only data-stories><li>Loading…</li></ul>
-    <details class="panel" data-story-box data-live-only hidden>
-      <summary><strong>Tell us your PaperBackSwap story</strong></summary>
-      <form data-story-form>
-        <p class="muted">A book that found you, a friend you made, a Wish List win. The team reads every one and picks a few to show here.</p>
-        <p><label for="st-body">Your story</label><br /><textarea id="st-body" rows="5" maxlength="1500" style="width:100%" required></textarea></p>
-        <p><label for="st-by">Sign it as</label><br /><input id="st-by" maxlength="80" required placeholder="Your nickname and state, like JuneBug, Kentucky" style="width:100%;max-width:420px" /></p>
-        <p><button class="btn btn-primary" type="submit">Send my story</button> <span role="status" aria-live="polite" data-story-msg></span></p>
+  <div class="home-cols">
+  <div class="home-main">
+    <section class="panel home-hero">
+      <h1 data-greeting>Welcome to PaperBackSwap.</h1>
+      <p class="lead" data-waiting>A book club by mail, run by readers since 2004. Post the books you’re done with. Request the ones you’ve been looking for.</p>
+      <form action={L(`/find/`)} role="search" style="display:flex;gap:8px;flex-wrap:wrap">
+        <label for="q-home" class="skip">Search books</label>
+        <input id="q-home" type="search" name="q" placeholder="What are you looking for?" style="flex:1;min-width:200px" />
+        <button class="btn btn-primary" type="submit">Find a book</button>
       </form>
-    </details>
-  </section>
+    </section>
 
-  <div style="margin-top:24px">
-    <section class="panel" aria-labelledby="numbers">
-      <h2 id="numbers">The club in numbers</h2>
-      <ul data-live-only data-numbers></ul>
-      <ul data-sample-only>
-        {CLUB_NUMBERS.map(([n, label]) => <li><strong>{n}</strong> {label}</li>)}
+
+    <section aria-labelledby="wished">
+      <h2 id="wished">Most wished for</h2>
+      <ul class="shelf" data-live-only data-most-wished></ul>
+      <p data-live-only><a href={L('/top-100/')}>See the Top 100s</a> · <a href={L('/club-wish-list/')}>Club Wish List</a></p>
+      <ul class="shelf" data-sample-only>
+        {mostWished.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.wishers} members waiting</span></li>)}
       </ul>
     </section>
+
+
+    <section aria-labelledby="posted" class="has-burst">
+      <h2 id="posted">On members’ shelves now</h2>
+      <span class="burst" aria-hidden="true">New!</span>
+      <ul class="shelf" data-live-only data-just-posted></ul>
+      <ul class="shelf" data-sample-only>
+        {justPosted.map((b) => <li><a href={L(`/book/${b.slug}/`)}><Cover book={b} /><span class="t">{b.title}</span></a><span class="muted">{b.author}</span></li>)}
+      </ul>
+    </section>
+
+
+    <section aria-labelledby="spot" class="spotlights">
+      <h2 id="spot">This week at the club <span class="sample" data-sample-only>Sample</span></h2>
+      <div class="spot-grid" data-sample-only>
+        <div class="panel spot">
+          <p class="kind">Member of the Week</p>
+          <h3>{SP.memberOfWeek.nickname}</h3>
+          <p class="muted"><span class="standing">Trusted Member</span> · 14 Stamps</p>
+          <p>{SP.memberOfWeek.note}</p>
+          <p><a href={L('/honor-roll/')}>The Honor Roll</a></p>
+        </div>
+        {sampleBooks.map(([kind, x]) => (
+          <div class="panel spot">
+            <p class="kind">{kind}</p>
+            {bySlug[x.slug].isbns?.[0] && <img class="spot-cover" src={`https://covers.openlibrary.org/b/isbn/${bySlug[x.slug].isbns[0]}-M.jpg?default=false`} alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />}
+            <h3><a href={L(`/book/${x.slug}/`)}><em>{bySlug[x.slug].title}</em></a></h3>
+            <p class="muted">by {bySlug[x.slug].author}</p>
+            <p>{x.note}</p>
+          </div>
+        ))}
+        <div class="panel spot">
+          <p class="kind">Hot Topic</p>
+          <h3><a href={L('/community/')}>{SP.hotTopic.title}</a></h3>
+          <p>{SP.hotTopic.note}</p>
+        </div>
+        <div class="panel spot">
+          <p class="kind">Review of the Week</p>
+          <h3><a href={L(`/book/${SP.reviewOfWeek.slug}/`)}><em>{bySlug[SP.reviewOfWeek.slug].title}</em></a></h3>
+          <blockquote>“{SP.reviewOfWeek.excerpt}”</blockquote>
+          <p class="muted">{SP.reviewOfWeek.by} · {SP.reviewOfWeek.helpful} members found this helpful</p>
+        </div>
+      </div>
+      <div class="spot-grid" data-live-only data-spotlights><p>Loading…</p></div>
+      <p><a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/stamps/')}>Stamps and your Book Passport</a></p>
+    </section>
+
+
+    <section aria-labelledby="album-h">
+      <h2 id="album-h">From the club’s Photo Album</h2>
+      <ul class="photo-strip" data-sample-only>
+        {[1, 2, 3, 4].map(() => <li><div class="frame" aria-hidden="true"></div></li>)}
+      </ul>
+      <p class="muted" data-sample-only>Empty frames for now <span class="sample">Sample</span>: members’ own photos of reading nooks, shelves and gatherings go here once the team has looked at them.</p>
+      <ul class="photo-strip" data-live-only data-photo-strip></ul>
+      <p data-live-only data-haul-week hidden></p>
+      <p><a href={L('/album/')}>Open the Photo Album</a> · <a href={L('/album/#mailbox-day')}>Mailbox Day hauls</a> · <a href={L('/videos/')}>Member Videos</a> · <a href={L('/gatherings/')}>Gatherings</a></p>
+    </section>
+
+
+    <section aria-labelledby="how">
+      <h2 id="how">How swapping works</h2>
+      <ol class="steps">
+        <li><strong>Post books</strong> you’re ready to pass along.</li>
+        <li><strong>Mail them</strong> when a member asks. You pay that postage.</li>
+        <li><strong>Earn a credit</strong> for every book you mail.</li>
+        <li><strong>Spend credits</strong> on any book in the club, mailed to you free by its owner.</li>
+      </ol>
+    </section>
+
+
+    <section aria-labelledby="stories-h">
+      <h2 id="stories-h">Club Stories <span class="sample" data-sample-only>Sample</span></h2>
+      <p class="muted">In members’ own words. <a href={L('/our-story/')}>Read our story</a>, too.</p>
+      <ul class="stories" data-sample-only>
+        {SAMPLE_STORIES.map((x) => <li><blockquote>“{x.body}”<cite>{x.by} <span class="sample">Sample</span></cite></blockquote></li>)}
+      </ul>
+      <ul class="stories" data-live-only data-stories><li>Loading…</li></ul>
+      <details class="panel" data-story-box data-live-only hidden>
+        <summary><strong>Tell us your PaperBackSwap story</strong></summary>
+        <form data-story-form>
+          <p class="muted">A book that found you, a friend you made, a Wish List win. The team reads every one and picks a few to show here.</p>
+          <p><label for="st-body">Your story</label><br /><textarea id="st-body" rows="5" maxlength="1500" style="width:100%" required></textarea></p>
+          <p><label for="st-by">Sign it as</label><br /><input id="st-by" maxlength="80" required placeholder="Your nickname and state, like JuneBug, Kentucky" style="width:100%;max-width:420px" /></p>
+          <p><button class="btn btn-primary" type="submit">Send my story</button> <span role="status" aria-live="polite" data-story-msg></span></p>
+        </form>
+      </details>
+    </section>
+
+  </div>
+  <aside class="home-side" aria-label="Around the club">
+    <section aria-labelledby="power-h" class="panel">
+      <h2 id="power-h">The power of our community</h2>
+      <div class="power" data-power>
+        {HOME_STATS.map((x) => <div><span class="big">{x.value}</span><span class="lbl">{x.label}</span><span class="muted">{x.says}</span></div>)}
+      </div>
+      <p data-live-only data-odo-line hidden style="text-align:center">Books swapped on the new site so far: <span class="odometer" data-odometer></span><span data-here-now></span></p>
+      <p data-live-only data-on-this-day hidden class="muted" style="text-align:center"></p>
+    </section>
+
+
+    <section aria-labelledby="saying" class="panel carousel" data-carousel>
+      <h2 id="saying">What members are saying</h2>
+      <ul class="testimonials" data-slides>
+        {shortTestimonials.map((t) => (
+          <li>
+            <blockquote>{t.text.map((p) => <p>{p}</p>)}</blockquote>
+            <p class="who">{t.by}</p>
+          </li>
+        ))}
+      </ul>
+      <div class="carousel-controls" data-controls hidden>
+        <button type="button" class="btn btn-plain" data-prev>Previous</button>
+        <button type="button" class="btn btn-plain" data-next>Next</button>
+        <button type="button" class="btn btn-plain" data-pause aria-pressed="false">Pause</button>
+        <span class="muted" data-count aria-live="polite"></span>
+      </div>
+      <p><a href={L('/press/') + '#members'}>Read them all</a> · <a href={L('/press/')}>Press &amp; Media</a></p>
+    </section>
+
+
+    <section aria-labelledby="talk" class="panel">
+      <h2 id="talk">What members are talking about <span class="sample" data-sample-only>Sample</span></h2>
+      <ul class="check" data-live-only data-talk><li>Loading…</li></ul>
+      <ul class="check" data-sample-only>
+        {SAMPLE_POSTS.map((p) => (
+          <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a> {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
+        ))}
+      </ul>
+    </section>
+
+
+    <section aria-labelledby="featured" class="panel featured-strip">
+      <h2 id="featured">Featured in <a class="muted" href={L('/press/')}>more…</a></h2>
+      <ul class="featured-in">
+        {FEATURED_IN.slice(0, 8).map((f) => <li><a href={L(`/press/`) + `#p-${f.ids[0]}`}>{f.name}</a></li>)}
+      </ul>
+    </section>
+
+
+        <section class="panel" aria-labelledby="numbers">
+        <h2 id="numbers">The club in numbers</h2>
+        <ul data-live-only data-numbers></ul>
+        <ul data-sample-only>
+          {CLUB_NUMBERS.map(([n, label]) => <li><strong>{n}</strong> {label}</li>)}
+        </ul>
+      </section>
+  </aside>
   </div>
 </Base>
 <script>

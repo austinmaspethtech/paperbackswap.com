@@ -117,3 +117,6 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
   - Videos are the member's own YouTube videos. They are embedded with youtube-nocookie and load only when the member presses play.
   - Book Clubs are forums by interest. [Austin]
 
+## 2026-12-16 (2005 look)
+- The site gets a mid-2000s personality, "the 2005 look": glossy blue tabs, beveled boxes with glossy title bars, faint pinstripes, Georgia headings, covers standing on wooden shelves, a ruled paper Member Card and a "New!" starburst on Home. Home has a main column and a sidebar of boxes on wide screens. Chosen from three mockups (https://claude.ai/artifact/RtaymRNpjELhANKSi2cj6T): A "The Reading Room" mixed with B "The Corner Bookshop". Built as one layer, `src/styles/look-2005.css`, on top of `global.css`; delete its import in `Base.astro` to turn it off. Colors stay today's paperbackswap.com blues, with no yellow. [Austin asked for 2004–2005 vibes; the A+B mix is Claude's recommendation, pending his pick]
+
