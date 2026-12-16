@@ -55,4 +55,16 @@ export const PHOTOS = {
  * Stamp. Members whose imported membership is a current paid one (Standard or Limited) also get
  * `credits` Book Credit(s), once per account. A la Carte and lapsed members get the Stamp only.
  */
-export const WELCOME_BACK = { credits: 1, paidLevels: ['standard', 'limited'] };
+export const WELCOME_BACK = { credits: 1, paidLevels: ['standard', 'limited'], daysAfterLaunch: 90 };
+
+/**
+ * The last day the Welcome Back credit is given (YYYY-MM-DD), or null for no end yet.
+ * A date staff set wins. Otherwise it's 90 days after launch, counted from the day the Sample data
+ * was cleared for the real import. Before that there's no end (the test site).
+ */
+export function welcomeBackUntil({ setting = null, launchedAt = null } = {}) {
+  if (setting && /^\d{4}-\d{2}-\d{2}$/.test(setting)) return setting;
+  if (!launchedAt) return null;
+  const d = new Date(launchedAt);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + WELCOME_BACK.daysAfterLaunch * 864e5).toISOString().slice(0, 10);
+}

@@ -132,6 +132,17 @@ import Base from '../layouts/Base.astro';
     </section>
 
     <section class="panel">
+      <h2>Welcome Back credit</h2>
+      <p class="muted">Members from the old site with a paid membership get 1 Book Credit the first time they sign in. It ends 90 days after launch unless you set a different last day here. The Welcome Back Stamp never ends.</p>
+      <p data-wb-now>Checking…</p>
+      <form data-wb-form style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p><label for="wb-until">Last day (leave empty for 90 days after launch)</label><br /><input id="wb-until" type="date" /></p>
+        <p style="flex:1;min-width:200px"><label for="wb-note">Reason</label><br /><input id="wb-note" required minlength="3" maxlength="200" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Save</button></p>
+      </form>
+    </section>
+
+    <section class="panel">
       <h2>Read-only mode</h2>
       <p>For moving day or an emergency: members can look around and sign in, but nothing can change and deadlines stand still. Every page shows the message below.</p>
       <form data-read-only-form>

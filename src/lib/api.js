@@ -128,6 +128,7 @@ export const SAY = {
   own_review: 'That’s your own review. Other members can mark it helpful.',
   bad_photo: 'That picture couldn’t be used. Try a JPEG, PNG or WebP photo.',
   too_many_photos: 'That’s as many photos as we can take for now: 3 a post and 10 a day.',
+  bad_date: 'Please use a date like 2027-06-30.',
   choose_first: 'Choose that spotlight first, then add its picture.',
   alt_needed: 'Please describe the picture in a few words, for members who can’t see it.',
   own_post: 'That’s your own post. Other members can thank you for it.',

@@ -27,6 +27,15 @@ const EFFECT = {
 };
 const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
+async function welcomeBackNow() {
+  const r = await api('admin/welcome-back');
+  if (!r.ok) return;
+  const w = r.data;
+  $('[data-wb-now]').textContent = w.until
+    ? `The credit is given through ${day(w.until)}${w.setByStaff ? ' (set by staff)' : ' (90 days after launch)'}.`
+    : 'No end date yet. It will be 90 days after launch, counted from the day the Sample data is cleared.';
+}
+
 async function photoQueue() {
   const r = await api('admin/photos');
   if (!r.ok) return;
@@ -197,6 +206,13 @@ me().then(async (m) => {
   });
   spots();
   photoQueue();
+  welcomeBackNow();
+  $('[data-wb-form]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('admin/welcome-back', { method: 'POST', body: { until: $('#wb-until').value, note: $('#wb-note').value } });
+    tell(r.ok ? 'Saved and logged.' : say(r));
+    if (r.ok) { e.target.reset(); await welcomeBackNow(); await ticketsAndLog(); }
+  });
   $('[data-photo-queue]').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-photo]');
     if (!b) return;

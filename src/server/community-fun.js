@@ -1,7 +1,7 @@
 // Welcome back for imported members, emoji reactions, and photos in forum posts.
 // Rules and limits: src/lib/community-fun.js. See docs/features/community-fun.md.
 import { ClubError, one, num } from './db.js';
-import { REACTION_IDS, REACTIONS, PHOTOS, WELCOME_BACK } from '../lib/community-fun.js';
+import { REACTION_IDS, REACTIONS, PHOTOS, WELCOME_BACK, welcomeBackUntil } from '../lib/community-fun.js';
 import { membershipOf, balances } from './club.js';
 
 // ---------- Welcome back ----------
@@ -18,14 +18,37 @@ export async function welcomeBack(db, memberId, now = new Date()) {
     [memberId, now]));
   if (!first) return null;
   const level = await membershipOf(db, memberId, now);
+  const until = (await welcomeBackWindow(db)).until;
+  const open = !until || now.toISOString().slice(0, 10) <= until;
   let credits = 0;
-  if (WELCOME_BACK.paidLevels.includes(level) && WELCOME_BACK.credits > 0) {
+  if (open && WELCOME_BACK.paidLevels.includes(level) && WELCOME_BACK.credits > 0) {
     const got = await db.query(
       `INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'credit', $2, 'welcome_back', $3)
        ON CONFLICT DO NOTHING RETURNING id`, [memberId, WELCOME_BACK.credits, now]);
     credits = got.length ? WELCOME_BACK.credits : 0;
   }
   return { welcomeBack: true, credits };
+}
+
+/** The Welcome Back credit's last day: the staff setting, or 90 days after launch. */
+export async function welcomeBackWindow(db) {
+  const [set] = await db.query(`SELECT value, updated_at FROM site_settings WHERE name = 'welcome_back_until'`);
+  const [launch] = await db.query(`SELECT set_at FROM site_flags WHERE name = 'sample_removed'`);
+  return { until: welcomeBackUntil({ setting: set?.value, launchedAt: launch?.set_at }), setByStaff: !!set?.value, launchedAt: launch ? new Date(launch.set_at).toISOString().slice(0, 10) : null };
+}
+
+/** Staff set (or clear, with an empty date) the Welcome Back credit's last day. Logged. */
+export async function setWelcomeBackUntil(db, staffId, date, note) {
+  const d = String(date || '').trim();
+  if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new ClubError('bad_date');
+  const n = String(note || '').trim();
+  if (n.length < 3) throw new ClubError('note_needed');
+  await db.tx(async (t) => {
+    await t.query(`INSERT INTO site_settings (name, value, updated_by, updated_at) VALUES ('welcome_back_until', $1, $2, now())
+                   ON CONFLICT (name) DO UPDATE SET value = $1, updated_by = $2, updated_at = now()`, [d || null, staffId]);
+    await t.query(`INSERT INTO staff_actions (staff_id, action, target, note) VALUES ($1, 'welcome_back_until', $2, $3)`, [staffId, d || 'cleared', n]);
+  });
+  return welcomeBackWindow(db);
 }
 
 /** What a returning member sees on the Welcome Back page: what came over from the old site. */
