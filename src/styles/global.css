@@ -379,3 +379,7 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 .kids-totals { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .kids-totals strong { font-size: 1.4rem; color: var(--brand-blue); }
 .kids-ship { border-left: 4px solid var(--brand-blue); padding: 4px 12px; margin: 8px 0; }
+
+/* Library Sale Helper */
+.sale-results li.sale-yes { border-left: 4px solid var(--brand-blue); padding-left: 12px; }
+.sale-flag { display: inline-block; background: #FFCC33; color: #222; font-weight: bold; font-size: .85rem; padding: 1px 8px; border-radius: 8px; }

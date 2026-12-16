@@ -1,0 +1,101 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Library Sale Helper" current="/wish-list/">
+  <h1>Library Sale Helper</h1>
+  <p class="lead">At a library sale or a thrift shop? Scan a book’s barcode, or type its ISBN, to see whether club members are wishing for it. Filling a wish nobody else can is one of the nicest things you can do here.</p>
+
+  <section class="panel" data-member hidden aria-labelledby="chk-h">
+    <h2 id="chk-h">Check a book</h2>
+    <form data-check novalidate>
+      <p><label for="chk-isbn">ISBN (from the back cover)</label><br />
+        <input id="chk-isbn" inputmode="numeric" autocomplete="off" style="width:100%;max-width:22em" /></p>
+      <p class="scan-row" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">Check</button>
+        <button type="button" class="btn btn-plain" data-scan>📷 Scan barcodes</button>
+      </p>
+    </form>
+    <div class="scanner" data-scanner hidden>
+      <video data-scan-video aria-label="Camera view for scanning a barcode"></video>
+      <p data-scan-msg role="status" aria-live="polite">Hold the barcode inside the frame. Keep scanning: each book shows up below.</p>
+      <p><button type="button" class="btn btn-primary" data-scan-stop>Done scanning</button></p>
+    </div>
+    <p data-msg role="status" aria-live="polite"></p>
+    <ul class="req-list sale-results" data-results></ul>
+  </section>
+  <p data-gate class="muted"><a href={L('/sign-in/')}>Sign in</a> to check books against members’ Wish Lists.</p>
+
+  <section class="panel" aria-labelledby="uw-h">
+    <h2 id="uw-h">Unique Wishes</h2>
+    <p>Books only one or two members are wishing for, and nobody has a copy to send. They’re easy to miss, so keep an eye out for them. Longest waits first.</p>
+    <ul class="req-list" data-unique><li>Loading…</li></ul>
+    <p data-unique-more hidden><button class="btn btn-plain" type="button">More</button></p>
+  </section>
+</Base>
+<script>
+  import { me, api, say, esc } from '../lib/api.js';
+  import { canScan, startScanner, bookCode } from '../lib/scan.js';
+  const $ = (s) => document.querySelector(s);
+  const root = document.documentElement.dataset.root;
+  const since = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const postLink = (isbn) => `${root}bookshelf/index.html?isbn=${encodeURIComponent(isbn)}`;
+  const seen = new Set();
+
+  function resultItem(b) {
+    if (!b.known) return `<li><strong>${esc(b.isbn)}</strong>: not in the club’s catalog yet, so nobody is wishing for it. <span class="muted">You can still post it when you get home.</span></li>`;
+    if (!b.wishers) return `<li><strong>${esc(b.title)}</strong> <span class="muted">${esc(b.author || '')}</span><br>No one is wishing for this one just now.</li>`;
+    const head = b.unique ? '<span class="sale-flag">Unique Wish</span> ' : b.worthIt ? '<span class="sale-flag">Wished for</span> ' : '';
+    return `<li class="${b.worthIt ? 'sale-yes' : ''}">${head}<strong>${esc(b.title)}</strong> <span class="muted">${esc(b.author || '')}</span><br>
+      ${b.wishers} member${b.wishers === 1 ? ' is' : 's are'} wishing for it${b.waitingSince ? `, the first since ${since(b.waitingSince)}` : ''}.
+      ${b.copiesFree ? `${b.copiesFree} cop${b.copiesFree === 1 ? 'y is' : 'ies are'} already on members’ shelves.` : 'Nobody has a copy to send.'}
+      ${b.worthIt ? `<br><a href="${postLink(b.isbn)}">Bought it? Post it to your Bookshelf</a> and it goes to the member who has waited longest.` : ''}</li>`;
+  }
+
+  async function check(isbns) {
+    const fresh = isbns.filter((i) => !seen.has(i));
+    if (!fresh.length) return;
+    fresh.forEach((i) => seen.add(i));
+    $('[data-msg]').textContent = 'Checking…';
+    const r = await api('wish-check', { method: 'POST', body: { isbns: fresh } });
+    if (!r.ok) { fresh.forEach((i) => seen.delete(i)); $('[data-msg]').textContent = r.offline ? 'The helper works on the live test site.' : say(r); return; }
+    $('[data-msg]').textContent = '';
+    $('[data-results]').insertAdjacentHTML('afterbegin', r.data.map(resultItem).join(''));
+    if (r.data.some((b) => b.worthIt)) navigator.vibrate?.([60, 40, 60]);
+  }
+
+  $('[data-check]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = $('#chk-isbn').value.replace(/[^0-9Xx]/g, '');
+    if (!(raw.length === 10 || raw.length === 13)) { $('[data-msg]').textContent = 'An ISBN has 10 or 13 digits. It’s usually on the back cover, above the barcode.'; return; }
+    seen.delete(raw.toUpperCase());
+    check([raw.toUpperCase()]);
+    $('#chk-isbn').value = '';
+  });
+
+  const scanBtn = $('[data-scan]');
+  let stop = null;
+  if (!canScan()) scanBtn.hidden = true;
+  scanBtn.addEventListener('click', async () => {
+    $('[data-scanner]').hidden = false; scanBtn.hidden = true;
+    try {
+      stop = await startScanner($('[data-scan-video]'), (isbn) => { if (bookCode(isbn)) check([isbn]); });
+    } catch { $('[data-scan-msg]').textContent = 'We couldn’t open your camera. Check that this site may use it, or type the ISBN instead.'; }
+  });
+  $('[data-scan-stop]').addEventListener('click', () => { stop?.(); stop = null; $('[data-scanner]').hidden = true; scanBtn.hidden = false; scanBtn.focus(); });
+
+  let page = 1;
+  async function unique(append = false) {
+    const r = await api(`unique-wishes?page=${page}`);
+    if (!r.ok) { $('[data-unique]').innerHTML = '<li>Unique Wishes show on the live test site.</li>'; return; }
+    const html = r.data.books.map((b) => `<li><strong>${esc(b.title)}</strong> <span class="muted">${esc(b.author || '')}</span><br>
+      ${b.wishers === 1 ? 'One member has' : 'Two members have'} wished for it since ${since(b.waitingSince)}.
+      ${b.isbn ? `<a href="${postLink(b.isbn)}">I have it: post it</a>` : ''}</li>`).join('');
+    $('[data-unique]').innerHTML = append ? $('[data-unique]').innerHTML + html : (html || '<li>Every wish has a copy waiting somewhere. Lovely.</li>');
+    $('[data-unique-more]').hidden = !r.data.more;
+  }
+  $('[data-unique-more] button').addEventListener('click', () => { page++; unique(true); });
+  unique();
+  me().then((m) => { if (!m) return; $('[data-gate]').hidden = true; $('[data-member]').hidden = false; });
+</script>

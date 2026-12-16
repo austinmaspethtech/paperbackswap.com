@@ -24,6 +24,7 @@ import * as acct from './account.js';
 import { resetSampleSwaps } from './sample-swaps.js';
 import * as kids from './kids.js';
 import * as newMembers from './new-members.js';
+import * as wishCheck from './wish-check.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
@@ -181,6 +182,9 @@ const ROUTES = [
   ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
 
   // Club Wish List (public), services, Box-O-Books, Book Journal, Market
+  // Library-sale helper: does anyone wish for these books? And the Unique Wishes list.
+  ['POST', '/api/wish-check', 'member', async (c) => json(await wishCheck.checkIsbns(c.db, c.body.isbns))],
+  ['GET', '/api/unique-wishes', 'public', async (c) => json(await wishCheck.uniqueWishes(c.db, { page: c.url.searchParams.get('page') }), 200, { 'cache-control': 'public, max-age=300' })],
   ['GET', '/api/club-wish-list', 'public', async (c) => json(await svc.clubWishList(c.db), 200, { 'cache-control': 'public, max-age=300' })],
   ['GET', '/api/services', 'member', async (c) => json(await svc.myServices(c.db, c.me.id, c.now))],
   ['GET', '/api/boxes', 'member', async (c) => json({ listings: await svc.boxListings(c.db, c.me.id), trades: await svc.myBoxTrades(c.db, c.me.id), services: await svc.myServices(c.db, c.me.id, c.now) })],

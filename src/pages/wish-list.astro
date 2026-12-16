@@ -6,6 +6,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="My Wish List" current="/wish-list/">
   <h1>My Wish List</h1>
+  <p class="muted">At a library sale? The <a href="../library-sale/index.html">Library Sale Helper</a> scans barcodes and tells you which books members are wishing for, including Unique Wishes only one or two members want.</p>
   <p class="lead" data-count></p>
   <p class="muted">Keep a list on Goodreads or StoryGraph? <a href={L('/import/')}>Bring it over</a> in a minute.</p>
   <p class="notice" data-granted hidden></p>
