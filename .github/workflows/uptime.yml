@@ -1,0 +1,29 @@
+name: Uptime check
+
+# Launch list C32: every 30 minutes, ask the site whether it's healthy (/api/health: database, email
+# delivery, the 15-minute sweep, last night's ledger check). A failed run makes GitHub email the
+# repository's owner. Set the repository variable UPTIME_URL to the production address at cutover.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health
+        env:
+          URL: ${{ vars.UPTIME_URL || 'https://paperbackswap-com.paperbackswap.workers.dev' }}
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 20 "$URL/api/health" || true)
+            if [ "$code" = "200" ]; then cat health.json; echo; exit 0; fi
+            echo "Attempt $i: HTTP $code"; cat health.json 2>/dev/null; echo; sleep 30
+          done
+          echo "::error::The site's health check failed three times in a row."
+          exit 1

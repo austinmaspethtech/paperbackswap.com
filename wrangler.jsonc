@@ -6,6 +6,7 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true }, // Workers Logs: every error is kept and searchable in the dashboard (C32)
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -17,4 +18,28 @@
   "triggers": { "crons": ["*/15 * * * *"] }
   // Printable Postage label copies (docs/keys.md). Uncomment once Austin has created the R2 bucket:
   // , "r2_buckets": [{ "binding": "LABELS", "bucket_name": "pbs-labels" }]
+
+  // Launch list C30: separate staging and production Workers (docs/environments.md).
+  // The settings above stay the test site (deployed from rebuild-test-site). These two are deployed with
+  // `npx wrangler deploy --env staging` / `--env production` once Austin has made their databases,
+  // Hyperdrive configs and buckets under the PBS account; fill in the ids then.
+  , "env": {
+    "staging": {
+      "name": "paperbackswap-staging",
+      "workers_dev": true,
+      "triggers": { "crons": ["*/15 * * * *"] },
+      "vars": { "SITE_URL": "https://staging.paperbackswap.com" }
+      // , "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<staging Hyperdrive id>" }]
+      // , "r2_buckets": [{ "binding": "LABELS", "bucket_name": "pbs-labels-staging" }, { "binding": "BACKUPS", "bucket_name": "pbs-backups-staging" }]
+    },
+    "production": {
+      "name": "paperbackswap-production",
+      "workers_dev": false,
+      "triggers": { "crons": ["*/15 * * * *"] },
+      "vars": { "SITE_URL": "https://www.paperbackswap.com" }
+      // , "routes": [{ "pattern": "www.paperbackswap.com", "custom_domain": true }, { "pattern": "paperbackswap.com", "custom_domain": true }]
+      // , "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<production Hyperdrive id>" }]
+      // , "r2_buckets": [{ "binding": "LABELS", "bucket_name": "pbs-labels" }, { "binding": "BACKUPS", "bucket_name": "pbs-backups" }]
+    }
+  }
 }

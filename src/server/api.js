@@ -3,6 +3,7 @@
 import { ClubError, num } from './db.js';
 import { recentChecks } from './ledger-check.js';
 import { homeSections } from './home.js';
+import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
@@ -163,6 +164,7 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
+  ['GET', '/api/health', 'public', async (c) => { const h = await health(c.db, c.now); return json(h, h.ok ? 200 : 503, { 'cache-control': 'no-store' }); }],
   ['GET', '/api/home', 'public', async (c) => json(await homeSections(c.db, c.now), 200, { 'cache-control': 'public, max-age=120' })],
   ['GET', '/api/site', 'public', async (c) => json(await readOnlyState(c.db, c.env), 200, { 'cache-control': 'no-store' })],
   ['POST', '/api/admin/read-only', 'staff', async (c) => json(await setReadOnly(c.db, c.me.id, !!c.body.on, c.body.message))],

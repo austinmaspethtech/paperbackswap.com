@@ -38,3 +38,15 @@ describe('read-only mode', () => {
     expect(r.status).toBe(503);
   });
 });
+
+describe('health check', () => {
+  it('answers ok on a quiet club and flags stuck email', async () => {
+    const ok = await (await call('/api/health')).json();
+    expect(ok).toMatchObject({ ok: true, checks: { database: { ok: true }, email: { ok: true } } });
+    const a = await h.member('a');
+    await h.db.query(`INSERT INTO email_outbox (member_id, template, data, created_at) VALUES ($1, 'help_reply', '{}', now() - interval '2 hours')`, [a]);
+    const r = await call('/api/health');
+    expect(r.status).toBe(503);
+    expect((await r.json()).checks.email).toEqual({ ok: false, stuckOverAnHour: 1 });
+  });
+});

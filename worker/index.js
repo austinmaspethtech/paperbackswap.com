@@ -1,6 +1,7 @@
 // Cloudflare Worker: /api/* runs here; every other path is the static site in dist/.
 // DATABASE_URL is a Cloudflare secret that Austin sets. Without it the API says it isn't set up yet.
 import { Pool } from '@neondatabase/serverless';
+import pg from 'pg';
 import { fromPool } from '../src/server/db.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
@@ -14,8 +15,11 @@ import { sweepRateEvents } from '../src/server/human.js';
 import { legacyRedirect } from '../src/server/redirects.js';
 import { withPageHeaders } from '../src/server/headers.js';
 
+// The database: through Cloudflare Hyperdrive (connection pooling and caching close to the database)
+// when the HYPERDRIVE binding is set up (docs/environments.md), otherwise straight to Neon.
+const hasDb = (env) => !!(env.HYPERDRIVE || env.DATABASE_URL);
 function withDb(env, ctx, fn) {
-  const pool = new Pool({ connectionString: env.DATABASE_URL });
+  const pool = env.HYPERDRIVE ? new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max: 5 }) : new Pool({ connectionString: env.DATABASE_URL });
   const db = fromPool(pool);
   return fn(db).finally(() => ctx.waitUntil(pool.end()));
 }
@@ -30,7 +34,7 @@ export default {
       const open = searchEnginesOn(env, url.hostname);
       if (url.pathname === '/robots.txt') return new Response(robotsTxt(open), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (/^\/sitemap(-pages|-books-\d+)?\.xml$/.test(url.pathname)) {
-        if (!open || !env.DATABASE_URL) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
+        if (!open || !hasDb(env)) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
         return withDb(env, ctx, async (db) => {
           const body = await sitemap(db, url.pathname);
           return body ? new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } }) : new Response('Not found', { status: 404 });
@@ -41,7 +45,7 @@ export default {
       page.headers.delete('x-robots-tag');
       return new HTMLRewriter().on('meta[name="robots"]', { element: (el) => el.setAttribute('content', 'index, follow') }).transform(page);
     }
-    if (!env.DATABASE_URL) {
+    if (!hasDb(env)) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
     }
     if (isHookPath(url.pathname)) return withDb(env, ctx, (db) => handleHook(request, { db, env }));
@@ -56,7 +60,7 @@ export default {
     });
   },
   async scheduled(event, env, ctx) {
-    if (!env.DATABASE_URL) return;
+    if (!hasDb(env)) return;
     await withDb(env, ctx, async (db) => {
       const now = new Date();
       // While the club is read-only (moving house), deadlines stand still: no expiries or reminders.

@@ -1,0 +1,45 @@
+name: Nightly database backup
+
+# Launch list C32: a full, encrypted copy of the database in Cloudflare R2 every night, on top of
+# Neon's own restore points. Skips quietly until Austin adds the secrets (docs/environments.md).
+on:
+  schedule:
+    - cron: '30 7 * * *' # 7:30 UTC, about 2:30 AM Eastern
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET || 'pbs-backups' }}
+    steps:
+      - name: Skip until the backup secrets are set
+        id: guard
+        run: |
+          for v in BACKUP_DATABASE_URL BACKUP_PASSPHRASE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "$v not set; skipping the backup."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+      - name: Dump the database (Postgres 17 tools, custom format)
+        if: steps.guard.outputs.skip != 'true'
+        run: docker run --rm -e URL="$BACKUP_DATABASE_URL" postgres:17 sh -c 'pg_dump "$URL" --format=custom --no-owner --no-privileges' > pbs.dump
+      - name: Encrypt
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          test -s pbs.dump
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in pbs.dump -out pbs.dump.enc -pass env:BACKUP_PASSPHRASE
+          rm pbs.dump
+          ls -lh pbs.dump.enc
+      - name: Upload to R2
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          name="pbs-$(date -u +%Y-%m-%d).dump.enc"
+          aws s3 cp pbs.dump.enc "s3://$R2_BACKUP_BUCKET/daily/$name" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --region auto
+          echo "Saved $name"
