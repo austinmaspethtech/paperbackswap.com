@@ -31,7 +31,9 @@ export const DEADLINES = {
   lostAfterDaysOutside: 35, // QUESTIONS.md #7 (sourced)
 };
 
-export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2 };
+// Welcome Credits (the new-member bonus, reworked Dec 16): set aside at joining, added once the
+// member has posted 10 books AND their first mailed book has arrived. Details: src/lib/rewards.js.
+export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2, afterFirstMailing: true };
 
 /** Credits a request costs: 1 per book, 2 for audiobooks on CD. */
 export function creditsFor(book) {

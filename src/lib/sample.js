@@ -45,3 +45,26 @@ export const CLUB_NUMBERS = [
   ['25,000', 'active members'],
   ['9.5 days', 'average trip for a book'],
 ];
+
+// Sample counts behind Margaret's Stamps and Bookworm (preview only).
+export const SAMPLE_STAMP_STATS = { mailed: 212, received: 198, wishesGranted: 41, reviews: 14, helpful: 23, thanks: 31, posts: 64, saidHello: 1, gifts: 1, memberOfWeek: 0, years: 17 };
+
+// Sample Honor Roll for the preview. Invented nicknames.
+export const SAMPLE_HONOR = {
+  mailed: [['LorraineReads', 38], ['RuthInMontana', 31], ['DaleSwaps', 24], ['JuneBug', 19], ['HectorV', 12]],
+  helpful: [['JuneBug', 41], ['LorraineReads', 27], ['PaperMoon', 15]],
+  thanks: [['DaleSwaps', 52], ['RuthInMontana', 33], ['HectorV', 20]],
+  reviews: [['PaperMoon', 9], ['JuneBug', 6], ['LorraineReads', 4]],
+  received: [['RuthInMontana', 22], ['HectorV', 17], ['JuneBug', 11]],
+  bookworms: [['LorraineReads', 21], ['DaleSwaps', 17], ['JuneBug', 14], ['RuthInMontana', 11], ['HectorV', 6]],
+};
+
+// Sample spotlights for the preview's home page.
+export const SAMPLE_SPOTLIGHTS = {
+  memberOfWeek: { nickname: 'LorraineReads', note: 'Mailed 38 books this month, every one wrapped like a gift.' },
+  bookOfDay: { slug: 'the-hobbit', note: 'A copy is on a member’s shelf right now.' },
+  bookOfWeek: { slug: 'where-the-crawdads-sing', note: 'Requested 14 times this week.' },
+  bookOfMonth: { slug: 'the-warmth-of-other-suns', note: 'Rated 4.8 of 5 by 12 members this month.' },
+  hotTopic: { title: 'What are you reading this week?', note: '23 members talking this week.' },
+  reviewOfWeek: { by: 'JuneBug', slug: 'the-help', excerpt: 'I put off reading this for years and I’m sorry I did. The voices are what stay with you. Aibileen especially. I passed it to my sister the day I finished.', helpful: 17 },
+};

@@ -109,6 +109,8 @@ const REASON = {
   kiosk_fee: 'Kiosk fee',
   market_refund: 'PBS Market refund',
   donation: 'Gift to a cause',
+  new_member_bonus: 'Welcome Credits',
+  member_of_week: 'Member of the Week',
 };
 
 export async function history(db, memberId, { before = null, limit = 50 } = {}) {

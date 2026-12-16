@@ -106,6 +106,9 @@ export const SAY = {
   no_address: 'That member hasn’t added a mailing address yet.',
   which_member: 'More than one member’s nickname starts that way. Pick one from the list as you type.',
   not_enough_to_give: 'That’s more than you have on your Library Card. Try a smaller amount.',
+  own_review: 'That’s your own review. Other members can mark it helpful.',
+  own_post: 'That’s your own post. Other members can thank you for it.',
+  not_on_honor_roll: 'That member hasn’t chosen to be on the Honor Roll, so they can’t be Member of the Week.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 

@@ -30,10 +30,13 @@ export async function topic(db, topicId, viewerId = null) {
   const t = one(await db.query(`SELECT t.id, t.title, t.locked, f.slug, f.name FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden`, [topicId]));
   if (!t) throw new ClubError('not_found', 404);
   const posts = await db.query(
-    `SELECT p.id, p.body, p.created_at, p.edited_at, p.member_id, m.forum_signature, ${who} AS by FROM forum_posts p JOIN members m ON m.id = p.member_id
-     WHERE p.topic_id = $1 AND NOT p.hidden ORDER BY p.created_at, p.id`, [topicId]);
+    `SELECT p.id, p.body, p.created_at, p.edited_at, p.member_id, m.forum_signature, ${who} AS by,
+            (SELECT count(*)::int FROM post_thanks x WHERE x.post_id = p.id) AS thanks,
+            EXISTS (SELECT 1 FROM post_thanks x WHERE x.post_id = p.id AND x.member_id = $2) AS thanked
+     FROM forum_posts p JOIN members m ON m.id = p.member_id
+     WHERE p.topic_id = $1 AND NOT p.hidden ORDER BY p.created_at, p.id`, [topicId, viewerId ?? 0]);
   return { id: num(t.id), title: t.title, locked: t.locked, forum: { slug: t.slug, name: t.name },
-    posts: posts.map((p) => ({ id: num(p.id), body: p.body, by: p.by, at: iso(p.created_at), edited: iso(p.edited_at), signature: p.forum_signature, mine: viewerId != null && num(p.member_id) === viewerId })) };
+    posts: posts.map((p) => ({ id: num(p.id), body: p.body, by: p.by, at: iso(p.created_at), edited: iso(p.edited_at), signature: p.forum_signature, thanks: p.thanks, thanked: !!p.thanked, mine: viewerId != null && num(p.member_id) === viewerId })) };
 }
 
 async function canPost(db, memberId, now) {

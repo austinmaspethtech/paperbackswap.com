@@ -54,6 +54,11 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Austin doesn't want work paused for his sign-off: decide as he would and bring only true blockers. The launch list runs in three parallel threads, with migration numbers split (below 100 here, 100–149 sign-in and joining, 150–199 payments, postage and email) so merges don't collide. The extras once marked for cutting (saved searches, series alerts, barcode scanning, friends and Stamps, Member of the Month, referrals, volunteer roles, Goodreads import, R2 covers) are kept, after the core. [Austin, Dec 16]
 - Every push runs a phone-sized click-through test in CI alongside the unit tests. [Builder]
 
+- **Member rewards** (Dec 16, Austin asked for them; details in `docs/features/stamps-and-honor-roll.md`): Stamps, the Bookworm, the Honor Roll by week/month/year/all time, Member of the Week, Book of the Day/Week/Month, Hot Topic and Review of the Week, Helpful marks on reviews and Thank you on forum posts. Recognition only: no points, no cash value, counted fresh from real activity so moderation removes what spam earned. Marks count only from members 30+ days in with a finished swap. Member-facing words follow the voice guide (Stamps, Honor Roll; never points, leaderboard, unlock). [Builder, for Austin]
+- **The new-member bonus becomes Welcome Credits**: 2 Book Credits set aside and shown at joining, added once the member has posted 10 books AND their first mailed book is marked received (no problem) by a member 30+ days in, at a different address. Once per member, once per home. Replaces "2 credits at 10 books posted". Liese to confirm (questions.md #32). [Austin asked for a sign-up reward tied to really mailing; Builder chose the rules]
+- **Member of the Week earns 1 Book Credit**, only when staff choose them, once a week. The only other credit reward. [Builder]
+- Migration numbers 200–249 belong to the rewards work. [Builder]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

@@ -105,9 +105,27 @@ async function reviews(box, workId, m) {
     if (!r.ok) return;
     const d = r.data;
     box.querySelector('[data-review-summary]').textContent = d.ratings ? `${d.average.toFixed(1)} out of 5 from ${plural(d.ratings, 'member')}.` : 'No reviews yet. Be the first to say what you thought.';
-    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${esc(x.body)}</span>` : ''}</li>`).join('');
+    const myName = m ? (m.member.nickname || m.member.firstName) : null;
+    const marked = m ? new Set((await api(`works/${workId}/my-helpful`)).data?.reviewIds || []) : new Set();
+    const helpful = (x) => {
+      const n = x.helpful ? ` <span class="muted" data-helpful-n="${x.id}">${plural(x.helpful, 'member')} found this helpful</span>` : ` <span class="muted" data-helpful-n="${x.id}"></span>`;
+      if (!m || !x.body || x.by === myName) return x.helpful ? `<br>${n}` : '';
+      return `<br><button type="button" class="btn btn-plain mark-btn" data-helpful="${x.id}" aria-pressed="${marked.has(x.id)}" aria-label="Mark ${esc(x.by)}’s review helpful">${marked.has(x.id) ? '✓ Helpful' : 'Helpful'}</button>${n}`;
+    };
+    list.innerHTML = d.reviews.map((x) => `<li>${stars(x.rating)} <strong>${esc(x.by)}</strong> <span class="muted">${when(x.on)}</span>${x.body ? `<br><span style="white-space:pre-line">${esc(x.body)}</span>` : ''}${helpful(x)}</li>`).join('');
   };
   await load();
+  list.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-helpful]');
+    if (!b) return;
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    const r = await api(`reviews/${b.dataset.helpful}/helpful`, { method: 'POST', body: { on } });
+    if (!r.ok) { box.querySelector('[data-review-msg]').textContent = say(r); return; }
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? '✓ Helpful' : 'Helpful';
+    const n = list.querySelector(`[data-helpful-n="${b.dataset.helpful}"]`);
+    if (n) n.textContent = r.data.helpful ? `${plural(r.data.helpful, 'member')} found this helpful` : '';
+  });
   const form = box.querySelector('[data-review-form]');
   if (!m || !form) return;
   form.hidden = false;

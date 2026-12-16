@@ -24,6 +24,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - QA round 3 (`/mnt/project-files/new-pbs/qa/qa-round-3.md`) fixes: no "edited 1970" on old posts, book details cached for an hour instead of a day, quotes shown as quotes, Community's sample-only numbers hidden on the live site with links to Giving and the Honor Roll, 4 more forums (18 in all, migration 009), nickname suggestions and part-name matching when writing a message.
 - Click-through test (`npm run e2e`, `scripts/e2e.mjs`): a phone-sized browser signs in as sample members and orders, mails, messages, reports a problem, reads the staff reply, gives, uses Vacation Hold and checks every page fits 375px. Runs in CI as its own job.
 - Parallel build (Dec 16, Austin approved): three threads split launch list C1–C37. This branch: C1–C6, C17–C21, C30, C32, C33, C35, then C22–C29, C34, C36, C37 and the extras. Thread B: password sign-in and joining (C7–C10, C31, migrations 100–149). Thread C: payments, postage and email (C11–C16, migrations 150–199). This branch keeps migrations below 100 and merges B and C when they're ready.
+- Member rewards (Dec 16, branch `claude/project-thread-1vy2o3`, migration 200, `docs/features/stamps-and-honor-roll.md`): Stamps (26) and a Bookworm that grows with them on My Library Card and `/stamps/`; the Honor Roll by week, month, year and all time (`/honor-roll/`); "This week at the club" on Home (Member of the Week, Book of the Day/Week/Month, Hot Topic, Review of the Week), worked out from club activity unless staff choose on the Staff Desk; Helpful on reviews and Thank you on forum posts. Recognition only, counted fresh, marks count only from established members. The new-member bonus is now Welcome Credits: 2 credits shown at joining, added after 10 books posted and a first book mailed and received (once per member and per home). Member of the Week (staff pick) earns 1 credit. 14 unit tests and 6 click-through checks.
 - Checks: 104 tests (`npm test`), 53 of them run the server against an in-memory Postgres (PGlite); `npm run check` builds 46 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page, color contrast, and no cut-off titles.
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 
@@ -36,6 +37,9 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 3. Import scripts for Len's export, with balance reconciliation.
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
 5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Optional: a `GOOGLE_BOOKS_KEY` Cloudflare secret (free) so Google's shared daily limit doesn't block lookups.
+
+6. Rewards branch: merge `claude/project-thread-1vy2o3` into `rebuild-test-site`. When the sign-in branch (Thread B) merges, its `maybeGiveNewMemberBonus` (pays at 10 books) must give way to `maybeGiveWelcomeCredits` in `src/server/rewards.js`, and the join page's bonus wording should match ("set aside now, added after your first mailed book arrives").
+7. Later, with Austin and Daniel: passwords (how old-site passwords carry over, D2) and the Turnstile human check settings.
 
 ## Blocked
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Neon is on Austin's personal account for now. Stripe, EasyPost and Postmark later, under the PBS email.

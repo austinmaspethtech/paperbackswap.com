@@ -1,0 +1,94 @@
+---
+import Base from '../layouts/Base.astro';
+import { STAMPS, BOOKWORM, stampsFor, bookwormFor, MEANINGFUL_REVIEW_CHARS, COUNTED_POSTS_PER_DAY, ESTABLISHED, MEMBER_OF_WEEK_CREDITS } from '../lib/rewards.js';
+import { NEW_MEMBER_BONUS } from '../lib/rules.js';
+import { SAMPLE_STAMP_STATS } from '../lib/sample.js';
+import { bookwormSvg } from '../lib/bookworm.js';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const groups = [...new Set(STAMPS.map((s) => s.group))];
+const sample = stampsFor(SAMPLE_STAMP_STATS);
+const sampleWorm = bookwormFor(sample.earned.length);
+const sampleIds = new Set(sample.earned.map((s) => s.id));
+---
+<Base title="Stamps and your Bookworm" current="/library-card/">
+  <h1>Stamps and your Bookworm</h1>
+  <p class="lead">Stamps go on your Library Card for the things that keep the club going: mailing books, writing reviews other members find helpful, and being a good neighbor in the forums. Your Bookworm grows as you collect them.</p>
+
+  <section class="panel" aria-labelledby="yours">
+    <h2 id="yours">Your Bookworm <span class="sample" data-sample-only>Sample</span></h2>
+    <div class="bookworm" data-worm>
+      <div class="bookworm-pic" data-worm-pic set:html={bookwormSvg(sampleWorm.stage, 120)}></div>
+      <div>
+        <p class="hero-num" data-worm-name>{sampleWorm.name}</p>
+        <p data-worm-line>{sample.earned.length} Stamps. {sampleWorm.nextName ? `${sampleWorm.toGrow} more to grow into a ${sampleWorm.nextName}.` : 'The biggest Bookworm in the club.'}</p>
+      </div>
+    </div>
+    <p data-live-only data-worm-signin hidden><a href={L('/sign-in/')}>Sign in</a> to see your own Bookworm and Stamps.</p>
+    <h3>Next Stamps to earn</h3>
+    <ul class="check" data-next>
+      {sample.next.filter((s) => !['memberOfWeek', 'years'].includes(s.stat)).slice(0, 4).map((s) => <li><strong>{s.name}</strong>: {s.says} <span class="muted">{s.toGo} to go</span></li>)}
+    </ul>
+    <p data-honor-line class="muted">Your Stamps show on the <a href={L('/honor-roll/')}>Honor Roll</a> only if you choose it on <a href={L('/account/')}>My Account</a>.</p>
+  </section>
+
+  <section aria-labelledby="all">
+    <h2 id="all">Every Stamp</h2>
+    {groups.map((g) => (
+      <section class="panel">
+        <h3>{g}</h3>
+        <ul class="stamp-list">
+          {STAMPS.filter((s) => s.group === g).map((s) => (
+            <li data-stamp-id={s.id} class={sampleIds.has(s.id) ? 'earned' : ''}>
+              <span class="stamp">{s.name}</span> <span>{s.says}</span> <span class="earned-tag" data-earned-tag>{sampleIds.has(s.id) ? '✓ Earned' : ''}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </section>
+
+  <section class="panel" aria-labelledby="worms">
+    <h2 id="worms">How the Bookworm grows</h2>
+    <ul class="worm-stages">
+      {BOOKWORM.map((b) => <li><span set:html={bookwormSvg(b.stage, 60)}></span> <strong>{b.name}</strong> <span class="muted">{b.from === 0 ? 'to start' : b.from === 1 ? '1 Stamp' : `${b.from} Stamps`}</span></li>)}
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="fair">
+    <h2 id="fair">Fair play</h2>
+    <ul>
+      <li>Stamps are for fun and thanks. They aren’t worth Book Credits or PBS Money, and they can’t be bought or traded.</li>
+      <li>A book you mail counts once the member marks it received.</li>
+      <li>Reviews count when they’re a few sentences long ({MEANINGFUL_REVIEW_CHARS} characters or more). Forum posts count up to {COUNTED_POSTS_PER_DAY} a day.</li>
+      <li>“Helpful” and “Thank you” marks count when they come from members who’ve been in the club {ESTABLISHED.daysInClub} days and finished a swap. You can’t mark your own.</li>
+      <li>If the team removes a post or review, its Stamps go with it.</li>
+      <li>Each week the team chooses a Member of the Week from the Honor Roll. They get a Stamp and {MEMBER_OF_WEEK_CREDITS} Book Credit as a thank-you.</li>
+      <li>New members have {NEW_MEMBER_BONUS.credits} Welcome Credits set aside. They’re added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and your first mailed book has arrived. <a href={L('/first-week/')}>Your First Week</a> shows how close you are.</li>
+    </ul>
+  </section>
+</Base>
+<script>
+  import { api, isLive, esc, plural } from '../lib/api.js';
+  import { bookwormSvg } from '../lib/bookworm.js';
+  const $ = (s) => document.querySelector(s);
+  if (isLive()) {
+    $('[data-worm]').hidden = true;
+    $('[data-next]').innerHTML = '';
+    document.querySelectorAll('[data-stamp-id]').forEach((li) => { li.classList.remove('earned'); li.querySelector('[data-earned-tag]').textContent = ''; });
+    api('stamps').then((r) => {
+      if (!r.ok) { $('[data-worm-signin]').hidden = false; $('[data-next]').innerHTML = '<li>Sign in to see what’s next for you.</li>'; return; }
+      const d = r.data;
+      $('[data-worm]').hidden = false;
+      $('[data-worm-pic]').innerHTML = bookwormSvg(d.bookworm.stage, 120);
+      $('[data-worm-name]').textContent = d.bookworm.name;
+      $('[data-worm-line]').textContent = `${plural(d.stamps.length, 'Stamp')}. ${d.bookworm.nextName ? `${d.bookworm.toGrow} more to grow into a ${d.bookworm.nextName}.` : 'The biggest Bookworm in the club.'}`;
+      $('[data-next]').innerHTML = d.next.map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.says)} <span class="muted">${s.toGo} to go</span></li>`).join('') || '<li>You’ve earned every Stamp there is. Thank you.</li>';
+      for (const s of d.stamps) {
+        const li = document.querySelector(`[data-stamp-id="${s.id}"]`);
+        if (li) { li.classList.add('earned'); li.querySelector('[data-earned-tag]').textContent = '✓ Earned'; }
+      }
+      if (d.onHonorRoll) $('[data-honor-line]').textContent = 'You’re on the Honor Roll. Other members can see your Stamps.';
+    });
+  }
+</script>
