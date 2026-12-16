@@ -2,6 +2,7 @@
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
 import { bookwormSvg } from '../lib/bookworm.js';
+import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
 const btn = (id, to, label, book, cls = 'btn-primary') =>
@@ -73,15 +74,23 @@ ${noteFrom(x.to, x.requesterNote)}<br>
 
 function requesterItem(x) {
   if (x.status === 'mailed') {
-    return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}.${noteFrom(x.from, x.mailNote)}<br>Did it arrive? One click lets ${esc(x.from)} know, and they earn their Book Credit.<br>
-      ${msgLink(x, x.from)}<br>${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
-      <div class="problem-form" data-problem-form="${x.id}" hidden>
-        <fieldset><legend>What went wrong?</legend>
-          ${PROBLEMS.map(([k, label], i) => `<input type="radio" id="pr-${x.id}-${k}" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> <label for="pr-${x.id}-${k}">${label}</label><br>`).join('')}
+    return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}.${noteFrom(x.from, x.mailNote)}<br>Did it arrive? Telling ${esc(x.from)} earns them their Book Credit.<br>
+      ${msgLink(x, x.from)}<br><button type="button" class="btn btn-primary" data-arrived-step="${x.id}" aria-expanded="false" aria-label="It arrived: ${esc(x.title)}">It arrived</button>
+      <div class="problem-form" data-arrived-form="${x.id}" hidden>
+        <fieldset><legend>How did it arrive?</legend>
+          <input type="radio" id="ok-${x.id}" name="how-${x.id}" value="ok" checked> <label for="ok-${x.id}">In good shape</label><br>
+          <input type="radio" id="bad-${x.id}" name="how-${x.id}" value="problem"> <label for="bad-${x.id}">With a problem</label>
         </fieldset>
-        <p><label for="pd-${x.id}">Tell us a little more (optional)</label><br><textarea id="pd-${x.id}" rows="3" maxlength="2000" style="width:100%"></textarea></p>
-        <p class="muted">This marks the book received and sends your note to the PaperBackSwap team, who will write back on your Help page.</p>
-        <p>${btn(x.id, 'received_with_problem', 'Send to the team', x.title)}</p>
+        <div data-problem-form="${x.id}" hidden>
+          <fieldset><legend>What went wrong?</legend>
+            ${PROBLEMS.map(([k, label], i) => `<input type="radio" id="pr-${x.id}-${k}" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> <label for="pr-${x.id}-${k}">${label}</label><br>`).join('')}
+          </fieldset>
+          <p><label for="pd-${x.id}">Tell the team a little more (optional)</label><br><textarea id="pd-${x.id}" rows="3" maxlength="2000" style="width:100%"></textarea></p>
+          <p class="muted">The team will write back on your Help page. ${esc(x.from)} still earns their credit for mailing it.</p>
+        </div>
+        <p><label for="ty-${x.id}">Say thank you to ${esc(x.from)} (optional)</label><br><textarea id="ty-${x.id}" rows="2" maxlength="500" style="width:100%" placeholder="Thank you! It came wrapped so nicely."></textarea></p>
+        <p><input type="checkbox" id="gj-${x.id}"> <label for="gj-${x.id}">${esc(x.from)} did an extra great job (a lovely copy, carefully wrapped)</label></p>
+        <p><button type="button" class="btn btn-primary" data-receive="${x.id}" aria-label="Mark as received: ${esc(x.title)}">Mark as received</button></p>
       </div></li>`;
   }
   return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
@@ -119,6 +128,32 @@ async function render(m) {
   return true;
 }
 
+// Thank-you notes other members left me (kept apart from the request notes above: these come after a book arrives).
+async function thanks() {
+  const list = $('[data-thanks]');
+  if (!list) return;
+  const r = await api('thanks');
+  if (!r.ok) { list.innerHTML = ''; return; }
+  const { notes, unread } = r.data;
+  list.innerHTML = notes.length ? notes.map((n) => `<li class="thanks-note"><span class="tag-thanks">Thank you</span> from ${esc(n.from)} for <em>${esc(n.title)}</em>, ${when(n.on)}${n.unread ? ' <strong>(new)</strong>' : ''}<br>“${esc(n.body)}”
+    <br><button type="button" class="btn-link" data-report-thanks="${n.id}" aria-label="Report this note from ${esc(n.from)}">Report this note</button></li>`).join('')
+    : '<li>No notes yet. They’ll show here when a member you mailed a book to writes one.</li>';
+  const tag = $('[data-thanks-new]');
+  tag.hidden = !unread;
+  tag.textContent = unread ? `${unread} new` : '';
+  if (unread) api('thanks/read', { method: 'POST', body: {} });
+  if (!list.dataset.wired) {
+    list.dataset.wired = '1';
+    list.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-report-thanks]');
+      if (!b || !confirm('Report this note to the PaperBackSwap team? They’ll take a look and may remove it.')) return;
+      const out = await api(`thanks/${b.dataset.reportThanks}/report`, { method: 'POST', body: {} });
+      $('[data-thanks-msg]').textContent = out.ok ? 'Thank you. The team will take a look.' : say(out);
+      if (out.ok) b.remove();
+    });
+  }
+}
+
 function totals(m) {
   if (!m) return;
   $('[data-credits]').textContent = m.glance.credits;
@@ -144,13 +179,45 @@ me().then(async (m) => {
   }
   if (!(await render(m))) return;
   onMe(totals);
+  thanks();
+  wireThanksForm($('[data-live-msg]').parentElement);
+  $('[data-live-requests]').addEventListener('change', (e) => {
+    const m2 = e.target.name?.match(/^how-(\d+)$/);
+    if (m2) document.querySelector(`[data-problem-form="${m2[1]}"]`).hidden = e.target.value !== 'problem';
+  });
   $('[data-live-requests]').addEventListener('click', async (e) => {
-    const p = e.target.closest('[data-problem]');
-    if (p) {
-      const form = document.querySelector(`[data-problem-form="${p.dataset.problem}"]`);
+    const step = e.target.closest('[data-arrived-step]');
+    if (step) {
+      const form = document.querySelector(`[data-arrived-form="${step.dataset.arrivedStep}"]`);
       form.hidden = !form.hidden;
-      p.setAttribute('aria-expanded', String(!form.hidden));
+      step.setAttribute('aria-expanded', String(!form.hidden));
       if (!form.hidden) form.querySelector('input')?.focus();
+      return;
+    }
+    const rc = e.target.closest('[data-receive]');
+    if (rc) {
+      const id = rc.dataset.receive;
+      const x = rows.get(id);
+      const problem = document.getElementById(`bad-${id}`).checked;
+      const body = { to: problem ? 'received_with_problem' : 'received', thanks: document.getElementById(`ty-${id}`).value.trim() || undefined, greatJob: document.getElementById(`gj-${id}`).checked };
+      if (problem) {
+        body.problem = document.querySelector(`input[name="pr-${id}"]:checked`)?.value || 'other';
+        body.details = document.getElementById(`pd-${id}`)?.value || undefined;
+      }
+      rc.disabled = true;
+      const thanks = body.thanks;
+      delete body.thanks;
+      const r = await api(`requests/${id}`, { method: 'POST', body });
+      if (!r.ok) { rc.disabled = false; say2(say(r)); return; }
+      // The thank-you note goes through the thank-you notes feature (src/server/feeling.js).
+      const t = thanks ? await api(`requests/${id}/thanks`, { method: 'POST', body: { note: thanks } }) : null;
+      await render(m);
+      if (!problem && !thanks) {
+        const g = await api(`requests/${id}/granted`);
+        if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
+      }
+      say2(DONE[body.to](x) + (t?.ok ? ` Your thank-you note is on its way to ${x.from}.` : t ? ` Your note couldn’t be sent: ${say(t)}` : body.greatJob ? ` We’ll let ${x.from} know they did a great job.` : ''));
+      if (!thanks && !problem) $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
       return;
     }
     const b = e.target.closest('[data-move]');
@@ -176,6 +243,12 @@ me().then(async (m) => {
       const at = document.querySelector(`[data-trk="${id}"]`)?.closest('li');
       at?.insertAdjacentHTML('afterbegin', `<p class="notice" role="status">${esc(DONE.accepted({ ...x, mailBy: rows.get(id)?.mailBy }))}</p>`);
       at?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else if (to === 'received') {
+      // A book from their Wish List gets the full Wish Granted moment; any other book, a thank-you form here.
+      const g = await api(`requests/${id}/granted`);
+      if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
+      say2(DONE.received(x));
+      $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
     } else say2(DONE[to](x));
   });
 });

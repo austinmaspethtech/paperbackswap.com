@@ -35,12 +35,36 @@ export async function updateProfile(db, memberId, body = {}) {
   const first = clean(body.firstName, 60);
   const last = clean(body.lastName, 60);
   if (!first || !last) throw new ClubError('name_needed');
-  let nick = clean(body.nickname, 30) || null;
-  if (nick && !/^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/.test(nick)) throw new ClubError('bad_nickname');
-  const taken = nick && one(await db.query(`SELECT 1 FROM members WHERE lower(nickname) = lower($1) AND id <> $2`, [nick, memberId]));
-  if (taken) throw new ClubError('nickname_taken', 409);
+  // Every member has a nickname (Liese's review, Dec 16): it's how members know each other and one way to sign in.
+  // A nickname kept as it was is fine even if it predates today's rules (imported or Sample ones).
+  const nick = clean(body.nickname, 30);
+  const was = one(await db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]))?.nickname;
+  if (!nick) throw new ClubError('need_nickname');
+  if (nick !== was) await checkNickname(db, memberId, nick);
   await db.query(`UPDATE members SET first_name = $2, last_name = $3, nickname = $4 WHERE id = $1`, [memberId, first, last, nick]);
   return { ok: true };
+}
+
+const NICK_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/;
+async function checkNickname(db, memberId, nick) {
+  if (!NICK_RE.test(nick) || nick.includes('@')) throw new ClubError('bad_nickname');
+  const taken = one(await db.query(`SELECT 1 FROM members WHERE lower(nickname) = lower($1) AND id <> $2`, [nick, memberId]));
+  if (taken) throw new ClubError('nickname_taken', 409);
+}
+
+/** For members who came over without a nickname (or never chose one): pick one before going on. */
+export async function chooseNickname(db, memberId, raw) {
+  const nick = clean(raw, 30);
+  if (!nick) throw new ClubError('need_nickname');
+  await checkNickname(db, memberId, nick);
+  try {
+    const r = await db.query(`UPDATE members SET nickname = $2 WHERE id = $1 AND nickname IS NULL RETURNING nickname`, [memberId, nick]);
+    if (!r.length) throw new ClubError('nickname_set', 409);
+  } catch (e) {
+    if (e.code === '23505') throw new ClubError('nickname_taken', 409);
+    throw e;
+  }
+  return { nickname: nick };
 }
 
 export async function updateAddress(db, memberId, body = {}) {

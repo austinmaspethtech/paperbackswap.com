@@ -18,6 +18,7 @@ describe('My Account', () => {
     await acct.updateProfile(h.db, a, { firstName: 'Sample', lastName: 'Reader', nickname: 'SampleRosa' });
     await expect(acct.updateProfile(h.db, b, { firstName: 'Sample', lastName: 'B', nickname: 'samplerosa' })).rejects.toEqual(err('nickname_taken'));
     await expect(acct.updateProfile(h.db, b, { firstName: '', lastName: 'B' })).rejects.toEqual(err('name_needed'));
+    await expect(acct.updateProfile(h.db, a, { firstName: 'Sample', lastName: 'Reader', nickname: '' })).rejects.toEqual(err('need_nickname'));
     await expect(acct.updateAddress(h.db, a, { line1: '1 Sample Lane', city: 'Sampleton', state: 'ZZ', zip: '12345' })).rejects.toEqual(err('bad_state'));
     await expect(acct.updateAddress(h.db, a, { line1: '1 Sample Lane', city: 'Sampleton', state: 'GA', zip: '123' })).rejects.toEqual(err('bad_zip'));
     expect((await acct.updateAddress(h.db, a, { line1: 'Unit 1 Box 2', city: 'APO', state: 'ae', zip: '09001' })).military).toBe(true);

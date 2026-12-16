@@ -9,7 +9,7 @@ import * as imp from './import-list.js';
 import * as browse from './browse.js';
 import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
-import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
+import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState, loginEmail } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
@@ -21,10 +21,12 @@ import * as admin from './admin.js';
 import { searchBooks } from './search.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
+import { resetSampleSwaps } from './sample-swaps.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
 import * as fun from './community-fun.js';
+import * as feel from './feeling.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
@@ -51,6 +53,14 @@ async function readBody(req) {
 
 // Welcome back writes a Stamp date and maybe a credit, so it waits while the site is read-only.
 const welcomeIfOpen = async (c, memberId) => ((await readOnlyState(c.db, c.env)).on ? null : fun.welcomeBack(c.db, memberId, c.now));
+// After any sign-in: the welcome-back gift (imported members), and whether they still need to choose a nickname.
+const afterSignIn = async (c, memberId) => {
+  const readOnly = (await readOnlyState(c.db, c.env)).on;
+  const w = readOnly ? null : await fun.welcomeBack(c.db, memberId, c.now);
+  if (readOnly) return {};
+  const [m] = await c.db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]);
+  return { ...w, ...(m && !m.nickname ? { needNickname: true } : {}) };
+};
 
 const isbnOr400 = (raw) => { const i = toIsbn13(raw); if (!i) throw new ClubError('bad_isbn'); return i; };
 const ISBN = '([0-9Xx-]{10,17})';
@@ -62,20 +72,21 @@ const ROUTES = [
   ['GET', '/api/auth/options', 'public', async (c) => json({ humanCheckSiteKey: humanCheckOn(c.env) ? c.env.TURNSTILE_SITE_KEY : null, agreement: AGREEMENT })],
   ['POST', '/api/sign-in/start', 'public', async (c) => {
     await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
-    return json(await startSignIn(c.db, c.mailer, c.body.email, c.now));
+    return json(await startSignIn(c.db, c.mailer, await loginEmail(c.db, c.body.email), c.now));
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {
-    const s = await passwordSignIn(c.db, c.body.email, c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);
-    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    const s = await passwordSignIn(c.db, await loginEmail(c.db, c.body.email), c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);
+    return json({ signedIn: true, ...(await afterSignIn(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/password/forgot', 'public', async (c) => {
     await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
-    return json(await startReset(c.db, c.mailer, c.body.email, c.now));
+    return json(await startReset(c.db, c.mailer, await loginEmail(c.db, c.body.email), c.now));
   }],
   ['POST', '/api/password/reset', 'public', async (c) => {
-    const s = await finishReset(c.db, c.mailer, c.body.email, c.body.code, c.body.password, c.now);
-    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    const s = await finishReset(c.db, c.mailer, await loginEmail(c.db, c.body.email), c.body.code, c.body.password, c.now);
+    return json({ signedIn: true, ...(await afterSignIn(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
+  ['POST', '/api/account/nickname', 'member', async (c) => json(await acct.chooseNickname(c.db, c.me.id, c.body.nickname))],
   ['GET', '/api/account/password', 'member', async (c) => json(await passwordState(c.db, c.me.id))],
   ['POST', '/api/account/password', 'member', async (c) => json(await changePassword(c.db, c.mailer, c.me.id, c.body.current, c.body.password, cookieToken(c.req), c.now))],
   // Joining
@@ -91,8 +102,8 @@ const ROUTES = [
     return json(out, 200, { 'set-cookie': setCookie('', 0) });
   }],
   ['POST', '/api/sign-in/finish', 'public', async (c) => {
-    const s = await finishSignIn(c.db, c.body.email, c.body.code, c.now);
-    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    const s = await finishSignIn(c.db, await loginEmail(c.db, c.body.email), c.body.code, c.now);
+    return json({ signedIn: true, ...(await afterSignIn(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/sign-out', 'public', async (c) => { await signOut(c.db, cookieToken(c.req)); return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) }); }],
 
@@ -150,8 +161,8 @@ const ROUTES = [
   ['POST', `/api/works/${ID}/wish-formats`, 'member', async (c) => json(await ed.setWishFormats(c.db, c.me.id, num(c.m[1]), c.body.formats ?? null))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now, null, { note: c.body?.note }))],
-  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note }))],
-  ['POST', `/api/requests/${ID}/arrived`, 'member', async (c) => json(await arrivedLate(c.db, c.me.id, num(c.m[1]), c.now, { problem: c.body.problem || null, details: c.body.details }))],
+  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note, greatJob: c.body.greatJob }))],
+  ['POST', `/api/requests/${ID}/arrived`, 'member', async (c) => json(await arrivedLate(c.db, c.me.id, num(c.m[1]), c.now, { problem: c.body.problem || null, details: c.body.details, greatJob: c.body.greatJob }))],
   ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
   ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
   ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
@@ -186,6 +197,13 @@ const ROUTES = [
   ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  // Test site only: clear the swaps between Sample members and make a fresh set (books in every state).
+  ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
+    const out = await resetSampleSwaps(c.db, c.now);
+    if (out.reset) await c.db.query(`INSERT INTO staff_actions (staff_id, action, target, note) VALUES ($1, 'sample_reset', 'sample swaps', $2)`,
+      [c.me.id, `Reset Sample swaps: ${out.made.onTheWay} on the way, ${out.made.toMail} to mail, ${out.made.waiting} waiting, ${out.made.received} received`]);
+    return json(out);
+  }],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
   ['GET', '/api/health', 'public', async (c) => { const h = await health(c.db, c.now); return json(h, h.ok ? 200 : 503, { 'cache-control': 'no-store' }); }],
   ['GET', '/api/genres', 'public', async (c) => json(await browse.genres(c.db), 200, { 'cache-control': 'public, max-age=3600' })],
@@ -263,6 +281,23 @@ const ROUTES = [
   ['POST', '/api/admin/spotlights', 'staff', async (c) => json(await rw.chooseSpotlight(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
   // Kiosk, gift certificates, Printable Postage and email choices (src/server/kiosk-routes.js).
+  // More feeling: copy travel, thank-you notes, Wish Granted, Club Stories, Meet the Staff, Year in Books.
+  ['GET', '/api/copies/travel', 'public', async (c) => json(await feel.copyTravel(c.db, String(c.url.searchParams.get('ids') || '').split(',')), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', `/api/requests/${ID}/granted`, 'member', async (c) => json(await feel.grantedInfo(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['POST', `/api/requests/${ID}/thanks`, 'member', async (c) => json(await feel.sendThanks(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
+  ['GET', '/api/thanks', 'member', async (c) => json(await feel.myThanks(c.db, c.me.id))],
+  ['POST', '/api/thanks/read', 'member', async (c) => json(await feel.readThanks(c.db, c.me.id, c.now))],
+  ['POST', `/api/thanks/${ID}/report`, 'member', async (c) => json(await feel.reportThanks(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['GET', '/api/stories', 'public', async (c) => json(await feel.clubStories(c.db), 200, { 'cache-control': 'public, max-age=300' })],
+  ['POST', '/api/stories', 'member', async (c) => json(await feel.submitStory(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/staff-profiles', 'public', async (c) => json(await feel.staffProfiles(c.db), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/year-in-books', 'member', async (c) => json(await feel.yearInBooks(c.db, c.me.id, c.url.searchParams.get('year'), c.now))],
+  ['GET', '/api/admin/thanks', 'staff', async (c) => json(await feel.thanksQueue(c.db))],
+  ['POST', `/api/admin/thanks/${ID}`, 'staff', async (c) => json(await feel.decideThanks(c.db, c.me.id, num(c.m[1]), c.body.hide === true, c.body.note))],
+  ['GET', '/api/admin/stories', 'staff', async (c) => json(await feel.storyQueue(c.db))],
+  ['POST', `/api/admin/stories/${ID}`, 'staff', async (c) => json(await feel.decideStory(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note, c.now))],
+  ['GET', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.staffProfiles(c.db, true))],
+  ['POST', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.saveStaffProfile(c.db, c.me.id, c.body))],
   ...KIOSK_ROUTES(json),
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 

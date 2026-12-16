@@ -91,8 +91,8 @@ async function signIn(email) {
   await page.click('[data-use-code]');
   await page.fill('#email', email);
   await page.click('[data-step=email] button');
-  await page.waitForSelector('text=/code: \\d{6}/');
-  const code = (await page.innerText('main')).match(/code: (\d{6})/)[1];
+  await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-sample-digits]')?.textContent || ''));
+  const code = (await page.innerText('[data-sample-digits]')).trim();
   await page.fill('#code', code);
   await Promise.all([page.waitForURL(/\/library-card\/(index\.html)?$/), page.click('[data-step=code] button[type=submit]')]);
   await settle();
@@ -160,7 +160,7 @@ try {
   check('giving works', true);
 
   await signOut();
-  await signIn('sample-sender@example.test');
+  await signIn('SampleSam'); // sign in by nickname (Liese's review)
   await go('library-card/');
   check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
@@ -234,11 +234,14 @@ try {
   await page.waitForSelector('[data-g-wrap="unread"]:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('strip shows the new message', (await text('[data-glance]')).includes('1 new message'));
   await go('library-card/');
-  await page.click('[data-problem]');
+  await page.click('[data-arrived-step]');
+  check('marking received asks how it arrived and offers a thank-you', await page.isVisible('[data-arrived-form] textarea[id^="ty-"]') && await page.isVisible('[data-arrived-form] input[id^="gj-"]'));
+  await page.check('input[id^="bad-"]');
   await page.check('input[value=odor]');
-  await page.click('[data-to="received_with_problem"]');
+  await page.check('[data-arrived-form] input[id^="gj-"]');
+  await page.click('[data-receive]');
   await page.waitForSelector('text=Thank you for telling us');
-  check('problem report sends', true);
+  check('problem report sends with the great-job mark', (await text('[data-live-msg]')).includes('did a great job'));
 
   await signOut();
   await signIn('sample-sender@example.test');
@@ -258,6 +261,26 @@ try {
   await go('history/');
   await page.waitForSelector('[data-member-area]:not([hidden])');
   check('history lists the request', (await text('[data-ledger]')).includes('Requested a book'));
+
+  // More feeling: the Wish Granted page for a finished swap, a thank-you note, a Club Story, Year in Books.
+  const [rq] = await db.query(`SELECT id FROM requests WHERE requester_id = $1 AND status IN ('received', 'received_with_problem') ORDER BY id DESC LIMIT 1`, [rosa]);
+  await go(`wish-granted/?request=${rq.id}`);
+  await page.waitForSelector('[data-thanks-form]');
+  check('the Wish Granted page says who sent it and from which state', (await text('[data-g-from]')).includes('SampleSam') && (await text('[data-g-from]')).includes('Georgia'));
+  await page.fill(`#tn-${rq.id}`, 'Sample: thank you for mailing it!');
+  await page.click('[data-thanks-form] button');
+  await page.waitForSelector('text=Your note is on its way');
+  check('leaves a thank-you note for the sender', (await db.query(`SELECT count(*)::int AS n FROM thank_notes WHERE to_id = $1`, [sam]))[0].n === 1);
+  await go('');
+  await page.click('[data-story-box] summary');
+  await page.fill('#st-body', 'Sample: the club found me a book I had looked for since I was a girl.');
+  await page.fill('#st-by', 'SampleRosa, Georgia');
+  await page.click('[data-story-form] button');
+  await page.waitForSelector('text=The team will read it soon');
+  check('sends a Club Story to the team', true);
+  await go('year-in-books/');
+  await page.waitForSelector('[data-y-body]:not([hidden])');
+  check('Your Year in Books counts the year’s swaps', (await text('[data-y-big]')).includes('books came to you'));
 
   // Stamps, Helpful and Thank you, the Honor Roll and spotlights (Rosa's swap is finished now).
   await go('book/to-kill-a-mockingbird/');
@@ -309,6 +332,30 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-spotlights]').textContent.includes('Member of the Week'));
   check('home shows this week at the club', (await text('[data-spotlights]')).includes('SampleSam'));
 
+  // Sam reads Rosa's note on his Library Card, and shows her story on Home from the Staff Desk.
+  await signOut();
+  await signIn('sample-sender@example.test');
+  await go('library-card/');
+  await page.waitForSelector('[data-thanks] .thanks-note');
+  check('the sender sees the thank-you note on their Library Card', (await text('[data-thanks]')).includes('Sample: thank you for mailing it!'));
+  await go('staff/');
+  await page.waitForSelector('[data-story="1"][data-status="shown"]');
+  await page.click('[data-story="1"][data-status="shown"]');
+  await page.waitForSelector('text=Shown on Home and logged.');
+  await page.fill('#pf-name', 'Sample Ruth');
+  await page.fill('#pf-role', 'Member Help');
+  await page.fill('#pf-blurb', 'Sample: answers your Help questions most weekdays.');
+  await page.click('[data-profile-form] button.btn-primary');
+  await page.waitForSelector('text=Profile saved and logged.');
+  await go('');
+  await page.waitForFunction(() => document.querySelector('[data-stories]').textContent.includes('SampleRosa, Georgia'));
+  check('Home shows the chosen Club Story', true);
+  await go('help/');
+  await page.waitForFunction(() => document.querySelector('[data-staff]').textContent.includes('Sample Ruth'));
+  check('Help shows Meet the Staff', true);
+  await signOut();
+  await signIn('sample-reader@example.test');
+
   await go('nope/deeper/');
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
@@ -316,7 +363,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam', 'our-story/', 'year-in-books/', `wish-granted/?request=${rq.id}`]) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)
@@ -360,6 +407,27 @@ try {
   await signOut();
   for (const path of ['', 'find/', 'sign-in/', 'book/to-kill-a-mockingbird/', 'community/', 'help/']) await runAxe(path);
   check(`accessibility rules pass on ${pages.length} pages`, axeProblems.length === 0, '\n  ' + axeProblems.join('\n  '));
+
+  // A member who came over without a nickname chooses one right after signing in (Liese's review).
+  const nonick = await h.member('nonick');
+  await db.query(`UPDATE members SET email = 'sample-nonick@example.test', nickname = NULL WHERE id = $1`, [nonick]);
+  await go('sign-in/');
+  await page.click('[data-use-code]');
+  await page.fill('#email', 'sample-nonick@example.test');
+  await page.click('[data-step=email] button');
+  await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-sample-digits]')?.textContent || ''));
+  check('Sample sign-in says the code is on the page', (await text('[data-sample-code]')).includes('Sample sign-in: your code appears below'));
+  await page.fill('#code', (await page.innerText('[data-sample-digits]')).trim());
+  await Promise.all([page.waitForURL(/\/choose-nickname\//), page.click('[data-step=code] button[type=submit]')]);
+  await settle();
+  await page.fill('#nick', 'SampleRosa');
+  await page.click('[data-nick-form] button');
+  await page.waitForSelector('[data-msg]:has-text("Another member")');
+  check('a taken nickname is refused', true);
+  await page.fill('#nick', 'SampleNewcomer');
+  await Promise.all([page.waitForURL(/\/library-card\//), page.click('[data-nick-form] button')]);
+  await settle();
+  check('header shows the new nickname', (await text('[data-account]')).includes('SampleNewcomer'));
 } catch (e) {
   failures.push(e.message);
   console.error(e);

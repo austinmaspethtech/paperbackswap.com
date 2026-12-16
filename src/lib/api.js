@@ -55,7 +55,8 @@ export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many
 
 /** Librarian-voice messages for the server's error codes. */
 export const SAY = {
-  bad_email: 'That email doesn’t look quite right. Could you check it?',
+  bad_email: 'That email or nickname doesn’t look quite right. Could you check it?',
+  nickname_set: 'You already have a nickname. You can change it on My Account.',
   bad_code: 'That code didn’t match, or it has expired. You can ask for a new one.',
   too_many_codes: 'We’ve sent several codes in the last hour. Please wait a little, then try again.',
   sign_in: 'Please sign in first.',
@@ -139,6 +140,15 @@ export const SAY = {
   too_many_photos: 'That’s as many photos as we can take for now: 3 a post and 10 a day.',
   bad_date: 'Please use a date like 2027-06-30.',
   choose_first: 'Choose that spotlight first, then add its picture.',
+  note_length: 'Please write a few words, up to 500 characters.',
+  not_arrived: 'You can leave a thank-you note once the book has arrived.',
+  thanks_too_late: 'It’s been a while since this book arrived, so the thank-you note window has closed.',
+  already_thanked: 'You’ve already left a thank-you note for this one. Thank you!',
+  story_length: 'Please write at least a couple of sentences, up to 1,500 characters.',
+  attribution_needed: 'Please tell us how to sign your story, like “JuneBug, Kentucky”.',
+  story_waiting: 'Thank you! Your last story is still with the team. You can send another once they’ve read it.',
+  profile_incomplete: 'Please fill in a name, a role and a few words about them.',
+  bad_year: 'Please pick a year from the list.',
   alt_needed: 'Please describe the picture in a few words, for members who can’t see it.',
   own_post: 'That’s your own post. Other members can thank you for it.',
   not_on_honor_roll: 'That member hasn’t chosen to be on the Honor Roll, so they can’t be Member of the Week.',

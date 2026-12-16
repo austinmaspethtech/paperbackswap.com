@@ -40,6 +40,20 @@ export function sameText(a, b) {
 }
 
 export const cleanEmail = (e) => String(e || '').trim().toLowerCase();
+export const NICKNAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/;
+
+/**
+ * Members sign in with their email or their nickname. A nickname is looked up to its email; an unknown
+ * nickname becomes an address that matches nobody, so the answer is the same as for an unknown email
+ * (nobody can test which nicknames or emails belong to members).
+ */
+export async function loginEmail(db, login) {
+  const raw = String(login || '').trim();
+  if (raw.includes('@') || raw.length < 2 || raw.length > 40) return cleanEmail(raw);
+  const m = one(await db.query(`SELECT email FROM members WHERE lower(nickname) = lower($1) AND email IS NOT NULL LIMIT 1`, [raw]));
+  return m ? cleanEmail(m.email) : `unknown-nickname@nickname.invalid`;
+}
+
 const later = (now, ms) => new Date(now.getTime() + ms);
 
 /**

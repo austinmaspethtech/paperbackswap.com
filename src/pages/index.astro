@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
-import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP } from '../lib/sample.js';
+import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP, SAMPLE_STORIES } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 import { bookwormSvg } from '../lib/bookworm.js';
 import testimonials from '../data/testimonials.json';
@@ -124,6 +124,24 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
     </ul>
   </section>
 
+  <section aria-labelledby="stories-h">
+    <h2 id="stories-h">Club Stories <span class="sample" data-sample-only>Sample</span></h2>
+    <p class="muted">In members’ own words. <a href={L('/our-story/')}>Read our story</a>, too.</p>
+    <ul class="stories" data-sample-only>
+      {SAMPLE_STORIES.map((x) => <li><blockquote>“{x.body}”<cite>{x.by} <span class="sample">Sample</span></cite></blockquote></li>)}
+    </ul>
+    <ul class="stories" data-live-only data-stories><li>Loading…</li></ul>
+    <details class="panel" data-story-box data-live-only hidden>
+      <summary><strong>Tell us your PaperBackSwap story</strong></summary>
+      <form data-story-form>
+        <p class="muted">A book that found you, a friend you made, a Wish List win. The team reads every one and picks a few to show here.</p>
+        <p><label for="st-body">Your story</label><br /><textarea id="st-body" rows="5" maxlength="1500" style="width:100%" required></textarea></p>
+        <p><label for="st-by">Sign it as</label><br /><input id="st-by" maxlength="80" required placeholder="Your nickname and state, like JuneBug, Kentucky" style="width:100%;max-width:420px" /></p>
+        <p><button class="btn btn-primary" type="submit">Send my story</button> <span role="status" aria-live="polite" data-story-msg></span></p>
+      </form>
+    </details>
+  </section>
+
   <div style="margin-top:24px">
     <section class="panel" aria-labelledby="numbers">
       <h2 id="numbers">The club in numbers</h2>
@@ -136,7 +154,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
 </Base>
 <script>
   import { getState } from '../lib/store.js';
-  import { me, api, esc, isLive } from '../lib/api.js';
+  import { me, api, esc, isLive, say } from '../lib/api.js';
   import { coverSrc } from '../lib/covers.js';
   import { bookwormSvg } from '../lib/bookworm.js';
   const g = document.querySelector('[data-greeting]');
@@ -155,7 +173,26 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
     const s = getState();
     if (s.membership !== 'guest') greet('Margaret', { toMail: s.toMail.length, toReceive: s.onTheWay.length });
   } else {
-    me().then((m) => { if (m) greet(m.member.nickname || m.member.firstName, m.glance); });
+    me().then((m) => {
+      if (!m) return;
+      greet(m.member.nickname || m.member.firstName, m.glance);
+      const box = document.querySelector('[data-story-box]');
+      box.hidden = false;
+      const by = document.getElementById('st-by');
+      if (!by.value) by.value = m.member.nickname || '';
+      document.querySelector('[data-story-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('stories', { method: 'POST', body: { body: document.getElementById('st-body').value, attribution: by.value } });
+        document.querySelector('[data-story-msg]').textContent = r.ok ? 'Thank you! The team will read it soon.' : say(r);
+        if (r.ok) document.getElementById('st-body').value = '';
+      });
+    });
+    api('stories').then((r) => {
+      const list = r.ok ? r.data : [];
+      document.querySelector('[data-stories]').innerHTML = list.length
+        ? list.map((x) => `<li><blockquote>“${esc(x.body).replace(/\n/g, '<br>')}”<cite>${esc(x.by)}</cite></blockquote></li>`).join('')
+        : '<li>Members’ stories will show here soon. Have one? We’d love to hear it.</li>';
+    });
     const root = document.documentElement.dataset.root;
     api('spotlights').then((r) => {
       const box = document.querySelector('[data-spotlights]');

@@ -15,7 +15,7 @@ export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
 // Anything not listed is essential: it can't be turned off, only stopped by a bounce or block.
 export const CATEGORY = {
   wish_offer: 'offer_email',
-  book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email',
+  book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email', thank_you_note: 'swap_email',
   reminder_posted: 'reminder_email', saved_search_match: 'reminder_email', edition_posted: 'offer_email',
   new_message: 'message_email', topic_reply: 'message_email',
   daily_digest: 'digest_email',
@@ -127,11 +127,19 @@ export const TEMPLATES = {
 
   book_received: ({ x, data }) => x.r && ({
     subject: `${x.r.title} arrived`,
-    lines: data.problem
+    lines: [...(data.problem
       ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Library Card. Someone from the team may be in touch.`]
       : x.r.arrivedLate ? [`Good news: ${x.r.title} reached ${x.r.requester} after all, and they’ve marked it received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']
-      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.'],
+      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']),
+      ...(x.r.greatJob ? [`${x.r.requester} says you did an extra great job with this one. Thank you for taking such care.`] : []),
+    ],
     button: { label: 'See your Library Card', path: '/library-card/' },
+  }),
+
+  thank_you_note: ({ x }) => x.r && ({
+    subject: `${x.r.requester} left you a thank-you note`,
+    lines: [`${x.r.requester} wrote you a short note about ${x.r.title}, the book you mailed them.`, 'It’s waiting on your Library Card.'],
+    button: { label: 'Read your note', path: '/library-card/' },
   }),
 
   request_canceled: ({ x, data }) => x.r && ({

@@ -32,7 +32,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
         <p><strong data-card-worm-name>{sampleWorm.name}</strong></p>
         <p data-card-worm-line>{sampleStamps.length} Stamps so far. {sampleWorm.toGrow} more to grow into a {sampleWorm.nextName}.</p>
         <p data-card-welcome hidden></p>
-        <p><a href={L('/stamps/')}>See your Stamps</a> · <a href={L('/honor-roll/')}>Honor Roll</a></p>
+        <p><a href={L('/stamps/')}>See your Stamps</a> · <a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/year-in-books/')}>Your Year in Books</a></p>
       </div>
     </div>
   </section>
@@ -62,6 +62,17 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <ul data-ontheway></ul>
   </section>
   </div>
+
+  <section class="panel" aria-labelledby="thanks-h">
+    <h2 id="thanks-h">Thank-you notes <span class="sample" data-sample-only>Sample</span> <span class="tag" data-thanks-new hidden></span></h2>
+    <p class="muted">When a member you mailed a book to writes you a note, it’s kept here.</p>
+    <ul class="thanks-list" data-sample-only>
+      <li class="thanks-note"><span class="tag-thanks">Thank you</span> from Ruth K. for <em>The Thursday Murder Club</em>, Dec 3<br />“It came wrapped so carefully, and it’s exactly the copy I hoped for. My book club will be thrilled.” <span class="sample">Sample</span></li>
+      <li class="thanks-note"><span class="tag-thanks">Thank you</span> from BookLady52 for <em>Lessons in Chemistry</em>, Nov 18<br />“This was on my Wish List for ages. Thank you for passing it on!” <span class="sample">Sample</span></li>
+    </ul>
+    <ul class="thanks-list" data-live-only data-thanks><li>Loading…</li></ul>
+    <p data-thanks-msg role="status" aria-live="polite"></p>
+  </section>
 
   <section class="panel">
     <h2>Your membership</h2>

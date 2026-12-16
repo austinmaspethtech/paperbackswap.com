@@ -86,6 +86,7 @@ import { SITE } from '../lib/public-pages.js';
   </header>
   <div class="vacation-band" data-read-only-band role="status" hidden><div class="wrap" data-read-only-text></div></div>
   <div class="vacation-band" data-vacation-band hidden><div class="wrap">You’re on Vacation Hold: nobody can request your books until you’re back. <a href={L('/account/')}>End my Vacation Hold</a></div></div>
+  <div class="season-band" data-season role="note" aria-label="A note for the season" hidden><div class="wrap"><span data-season-text></span> <a data-season-link hidden></a><button type="button" data-season-close>Close<span class="skip"> this note</span></button></div></div>
   <main id="main" class="wrap fade-in">
     <slot />
   </main>
@@ -93,7 +94,7 @@ import { SITE } from '../lib/public-pages.js';
     <div class="wrap">
       <p>Every book here was somebody’s favorite once. Pass it along.</p>
       <p><a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/gift/`)}>Gift Certificates</a> · <a href={L(`/email/`)}>Email Choices</a> · <a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/first-week/`)}>Your First Week</a> · <a href={L(`/import/`)}>Import your to-read list</a> · <a href={L(`/help/`)}>Help</a> · <a href={L(`/press/`)}>Press &amp; Media</a></p>
-      <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/messages/`)}>My Messages</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s</a> · <a href={L(`/honor-roll/`)}>Honor Roll</a> · <a href={L(`/stamps/`)}>Stamps</a> · <a href={L(`/giving/`)}>Giving</a></p>
+      <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/messages/`)}>My Messages</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s</a> · <a href={L(`/honor-roll/`)}>Honor Roll</a> · <a href={L(`/stamps/`)}>Stamps</a> · <a href={L(`/giving/`)}>Giving</a> · <a href={L(`/our-story/`)}>Our Story</a></p>
       <p><a href={L(`/club-wish-list/`)}>Club Wish List</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
       <p>PaperBackSwap preview. Every member, post and number marked “Sample” is invented.</p>
     </div>
@@ -147,6 +148,13 @@ import { SITE } from '../lib/public-pages.js';
       fill({ ...g, limited: m.member.level === 'limited', standard: m.member.level === 'standard' });
       document.querySelector('[data-vacation-band]').hidden = !m.member.vacation;
       document.documentElement.dataset.signedIn = 'true';
+      // Every member has a nickname: anyone without one (members who came over from the old site) chooses one first.
+      if (!m.member.nickname && !/\/(choose-nickname|sign-in)\//.test(location.pathname)) {
+        api('site').then(({ ok, data: s }) => {
+          if (ok && s.on) return; // read-only: nothing can be saved, so don't send them to a form
+          location.href = `${document.documentElement.dataset.root}choose-nickname/index.html`;
+        });
+      }
       if (drawn) return;
       drawn = true;
       const root = document.documentElement.dataset.root;
@@ -159,6 +167,24 @@ import { SITE } from '../lib/public-pages.js';
       acct.append(my, ' · ', msgs, ' · ', out);
       if (m.member.isStaff) { const st = document.createElement('a'); st.href = `${root}staff/index.html`; st.textContent = 'Staff Desk'; acct.append(' · ', st); }
     });
+    // A small seasonal note, one at a time by date; closing it hides it for the rest of that season.
+    import { seasonFor } from '../lib/feeling.js';
+    {
+      const season = seasonFor(new Date());
+      let closed = '';
+      try { closed = localStorage.getItem('pbs-season-closed') || ''; } catch {}
+      if (season && closed !== season.key) {
+        const band = document.querySelector('[data-season]');
+        band.querySelector('[data-season-text]').textContent = season.text;
+        const a = band.querySelector('[data-season-link]');
+        if (season.link) { a.hidden = false; a.textContent = season.link.label; a.href = `${document.documentElement.dataset.root}${season.link.path.replace(/^\//, '')}index.html`; }
+        band.hidden = false;
+        band.querySelector('[data-season-close]').addEventListener('click', () => {
+          band.hidden = true;
+          try { localStorage.setItem('pbs-season-closed', season.key); } catch {}
+        });
+      }
+    }
     // Text size, remembered in this browser.
     const sizeButtons = document.querySelectorAll('[data-size]');
     const applySize = (size) => {

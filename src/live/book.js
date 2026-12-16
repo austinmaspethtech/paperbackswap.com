@@ -2,12 +2,29 @@
 // Wish List, Reminder List / TBR Pile / Books I've Read, and member reviews.
 import { me, api, say, esc, when, onMe } from '../lib/api.js';
 import { smilies, reactionBar, wireReactions } from './fun.js';
+import { usMapSvg, statesSentence } from '../lib/feeling.js';
 
 const $ = (s) => document.querySelector(s);
 const root = () => document.documentElement.dataset.root;
 const FORMAT = { paperback: 'Paperback', hardcover: 'Hardcover', audio_cd: 'Audio book', other: 'Other edition' };
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const stars = (n) => `<span aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span><span class="skip">${n} of 5 stars</span>`;
+
+// Where a well-traveled copy has been: states only, with a small tile map (C: more feeling).
+async function travel(ids) {
+  if (!ids.length) return;
+  const r = await api(`copies/travel?ids=${ids.join(',')}`);
+  if (!r.ok) return;
+  for (const [id, t] of Object.entries(r.data)) {
+    const at = document.querySelector(`[data-travel="${id}"]`);
+    if (!at || !t.states.length) continue;
+    const many = t.states.length > 1;
+    at.innerHTML = many
+      ? `This copy has traveled through ${t.states.length} states: ${esc(statesSentence(t.states))}, ${t.homes} homes in all.`
+      : `This copy has been to ${t.homes} homes in the club, all in ${esc(statesSentence(t.states))}.`;
+    if (many) at.insertAdjacentHTML('afterend', `<details class="travel"><summary>See its journey on the map</summary>${usMapSvg(t.states)}<p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`);
+  }
+}
 
 /** liveBook({ isbn, title, audio }) — call once the page knows the book. */
 export async function liveBook({ isbn, title, audio = false }) {
@@ -30,9 +47,10 @@ export async function liveBook({ isbn, title, audio = false }) {
       const canOrder = m && !st.openRequest;
       holders.querySelector('ul').innerHTML = more.copies.map((h) => `<li><strong>${esc(h.name)}</strong>${h.since ? `, member since ${h.since}` : ''}${h.home?.length ? ` (${esc(h.home.join(', '))})` : ''}
         <br>${esc(FORMAT[h.format] || 'Copy')}${h.largePrint ? ', large print' : ''}${h.note ? `. Condition: “${esc(h.note)}”` : '. No condition note.'}
-        ${h.homes > 1 ? `<br><span class="muted">This copy has been to ${h.homes} homes in the club.</span>` : ''}
+        ${h.homes > 1 ? `<br><span class="muted" data-travel="${h.id}">This copy has been to ${h.homes} homes in the club.</span>` : ''}
         ${canOrder ? `<br><button type="button" class="btn btn-plain" data-copy="${h.id}">Order This Copy</button>` : ''}</li>`).join('');
     }
+    travel(more.copies.filter((c) => c.homes > 1).map((c) => c.id));
     const eds = $('[data-editions]');
     if (eds) {
       const others = more.editions.filter((e) => !e.isThis);

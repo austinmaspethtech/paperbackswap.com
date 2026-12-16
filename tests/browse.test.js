@@ -57,3 +57,14 @@ describe('saved searches', () => {
     expect(await savedSearchAlerts(h.db, new Date('2026-12-13T13:00:00Z'))).toEqual({ members: 0 }); // already told
   });
 });
+
+describe('Author A to Z (Liese, Dec 16)', () => {
+  it('sorts by the author’s last name', async () => {
+    await h.work('Sample Z Title', 'paperback', 'Ann Zimmer');
+    await h.work('Sample A Title', 'paperback', 'Bob Adams');
+    await h.work('Sample M Title', 'paperback', 'Cy Miller');
+    const r = await browseBooks(h.db, { sort: 'author' });
+    expect(r.books.map((b) => b.author)).toEqual(['Bob Adams', 'Cy Miller', 'Ann Zimmer']);
+    expect((await browseBooks(h.db, { sort: 'title' })).books.map((b) => b.title)).toEqual(['Sample A Title', 'Sample M Title', 'Sample Z Title']);
+  });
+});

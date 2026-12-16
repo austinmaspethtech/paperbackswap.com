@@ -14,7 +14,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
       <p style="display:flex;gap:16px;flex-wrap:wrap;margin-top:16px">
         <span><label for="genre">Genre</label><br /><select id="genre" name="genre"><option value="">Any genre</option>{genres.map((g) => <option>{g}</option>)}</select></span>
         <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option value={f}>{f === 'Audio CD' ? 'Audiobook on CD' : f}</option>)}</select></span>
-        <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="title">A to Z</option></select></span>
+        <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="title">Title A–Z</option><option value="author">Author A–Z</option></select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
@@ -22,7 +22,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
       <button class="btn btn-plain" type="button" data-save-search hidden>Save this search</button></p>
     <p data-save-msg aria-live="polite" role="status"></p>
   </form>
-  <p data-live-only><a href="?sort=new">Just Posted</a> · <a href="?sort=wished">Most wished for</a> · <a href="?sort=title&available=1">Available now, A to Z</a></p>
+  <p data-live-only><a href="?sort=new">Just Posted</a> · <a href="?sort=wished">Most wished for</a> · Available now: <a href="?sort=title&available=1">by title</a> or <a href="?sort=author&available=1">by author</a></p>
   <section class="panel" data-saved hidden aria-labelledby="saved-h">
     <h2 id="saved-h">Your saved searches</h2>
     <p class="muted">We’ll email you when a member posts a book that matches (once a day at most). You can turn that off on <a href="../email/index.html">Email Choices</a>.</p>

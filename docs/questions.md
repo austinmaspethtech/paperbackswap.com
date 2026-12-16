@@ -70,8 +70,9 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 41. **Market orders by card:** the PBS Market still pays from PBS Money only (top up first). Should it take a card directly?
 42. **Sales tax (Austin, accountant, Dina):** which Kiosk sales owe sales tax, and in which states? Likely candidates are physical PBS Market books, maybe memberships in some states; Book Credits and PBS Money top-ups are probably prepaid balances, not taxable sales. Stripe Tax can be switched on (`STRIPE_TAX`) once that's decided. Note that Market books are paid from PBS Money, so tax on them would be charged at the Market order, not in Stripe.
 43. **Welcome back thank-you (Austin):** 1 Book Credit for each imported member with a current paid membership, on first sign-in. Is 1 right, and should it end on a date (for example 90 days after launch)? *Decided Dec 16: 1 credit, ending 90 days after launch (staff can change the date).*
+44. **Our Story (Austin and Richard):** the Our Story page (`/our-story/`) has dashed placeholder boxes for how PaperBackSwap started (the year, where, why), the family behind it, and a timeline of milestones. Please send the words, and confirm the founding year before the site says "since 2004" anywhere.
+45. **Thank-you notes (Liese):** is a 60-day window after a book arrives right for leaving the sender a note? Should staff read every note before it shows, or only reported ones (as built)?
 P1. **Press contact (Austin):** who should reporters contact, and at which address? The old releases named Richard Pickering at press@paperbackswap.com. The new `/press/` page says "Coming later".
 P2. **Magazine covers and TV clips (Austin):** is PBS comfortable keeping the 4 cover scans and hosting the 11 TV clips on the new site (the old site has for years), or should we link out only? See `docs/features/press.md`.
 P3. **Photo caption (Austin):** who is in the photo on the Press page (holding a PBS mailer) and when was it taken?
 P4. **Stock photos (Austin):** the old site offered stock photos for the press. Are there files to bring over?
-

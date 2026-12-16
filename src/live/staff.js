@@ -248,6 +248,18 @@ me().then(async (m) => {
     tell(r.ok ? (on ? 'Read-only is on and logged.' : 'Read-only is off and logged.') : say(r));
     await roNow(); await ticketsAndLog();
   });
+  $('[data-sample-reset]').addEventListener('click', async (e) => {
+    if (!confirm('Clear all swaps between Sample members and make a fresh set? Anything testers did with Sample swaps starts over.')) return;
+    e.target.disabled = true;
+    tell('Resetting the Sample swaps…');
+    const r = await api('admin/sample-reset', { method: 'POST', body: {} });
+    e.target.disabled = false;
+    if (r.ok && r.data.reset) {
+      const m = r.data.made;
+      tell(`Fresh Sample swaps are ready: ${m.onTheWay} on the way (${m.wished} from Wish Lists), ${m.toMail} to mail, ${m.waiting} waiting for an answer, ${m.received} received.`);
+    } else tell(r.ok ? (r.data.reason === 'sample_removed' ? 'The Sample data has been removed for the real import, so there is nothing to reset.' : 'There are no Sample members to reset.') : say(r));
+    await ticketsAndLog();
+  });
   $('[data-spot-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const kind = $('#sp-kind').value;
