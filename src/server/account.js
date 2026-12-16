@@ -220,7 +220,7 @@ export async function give(db, memberId, body = {}, now = new Date()) {
     const c = one(await t.query(`SELECT id, name FROM causes WHERE id = $1 AND active`, [num(body.causeId)]));
     if (!c) throw new ClubError('not_found', 404);
     const b = await balances(t, memberId);
-    if ((kind === 'credit' ? b.credits : b.moneyCents) < amount) throw new ClubError(kind === 'credit' ? 'not_enough_credits' : 'not_enough_money_market');
+    if ((kind === 'credit' ? b.credits : b.moneyCents) < amount) throw new ClubError('not_enough_to_give');
     const d = one(await t.query(`INSERT INTO donations (member_id, cause_id, kind, amount, in_memory_of, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [memberId, c.id, kind, amount, memory, now]));
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref, created_at) VALUES ($1, $2, $3, 'donation', $4, $5)`,

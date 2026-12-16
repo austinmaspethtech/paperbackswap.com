@@ -28,7 +28,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   async function load() {
     const r = await api('causes');
     if (!r.ok) { $('[data-causes]').innerHTML = '<li>Giving works on the live test site.</li>'; return []; }
-    $('[data-causes]').innerHTML = r.data.map((c) => `<li><strong>${esc(c.name)}</strong><br>${esc(c.description)}<br><span class="muted">${c.givers} member${c.givers === 1 ? '' : 's'} have given ${c.credits} Book Credit${c.credits === 1 ? '' : 's'} and $${(c.moneyCents / 100).toFixed(2)}.</span></li>`).join('') || '<li>No causes are open just now.</li>';
+    $('[data-causes]').innerHTML = r.data.map((c) => `<li><strong>${esc(c.name)}</strong><br>${esc(c.description)}<br><span class="muted">${c.givers} member${c.givers === 1 ? ' has' : 's have'} given ${c.credits} Book Credit${c.credits === 1 ? '' : 's'} and $${(c.moneyCents / 100).toFixed(2)}.</span></li>`).join('') || '<li>No causes are open just now.</li>';
     return r.data;
   }
   const kind = () => $('#g-kind').value;

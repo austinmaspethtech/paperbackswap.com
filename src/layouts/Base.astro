@@ -82,6 +82,7 @@ const nav = [
       </div>
     </div>
   </header>
+  <div class="vacation-band" data-vacation-band hidden><div class="wrap">You’re on Vacation Hold: nobody can request your books until you’re back. <a href={L('/account/')}>End my Vacation Hold</a></div></div>
   <main id="main" class="wrap fade-in">
     <slot />
   </main>
@@ -135,6 +136,7 @@ const nav = [
       if (!m) { if (isLive()) glance.hidden = true; return; }
       const g = m.glance;
       fill({ ...g, limited: m.member.level === 'limited' });
+      document.querySelector('[data-vacation-band]').hidden = !m.member.vacation;
       document.documentElement.dataset.signedIn = 'true';
       if (drawn) return;
       drawn = true;

@@ -118,8 +118,8 @@ me().then(async (m) => {
       const note = $(`[data-tnote="${refund.dataset.refundTicket}"]`).value || `Problem report ${refund.dataset.refundTicket}: credit back`;
       if (!confirm('Add 1 Book Credit to the requester’s card? It goes in the staff log.')) return;
       const r = await api(`admin/members/${refund.dataset.refund}/adjust`, { method: 'POST', body: { kind: 'credit', amount: 1, note } });
-      tell(r.ok ? 'Added 1 Book Credit to the requester.' : say(r));
-      await ticketsAndLog();
+      tell(r.ok ? 'Added 1 Book Credit to the requester. Your reply is still here to send.' : say(r));
+      if (r.ok) { refund.disabled = true; refund.textContent = 'Book Credit given back'; }
     }
     const morder = e.target.closest('[data-morder]');
     if (morder) {
@@ -159,7 +159,7 @@ me().then(async (m) => {
   });
   $('[data-market-item]').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const r = await api('admin/market/items', { method: 'POST', body: { title: $('#mi-title').value, author: $('#mi-author').value, isbn: $('#mi-isbn').value || undefined, kind: $('#mi-kind').value, priceCents: Number($('#mi-price').value), stock: Number($('#mi-stock').value), blurb: $('#mi-blurb').value, note: $('#mi-note').value } });
+    const r = await api('admin/market/items', { method: 'POST', body: { title: $('#mi-title').value, author: $('#mi-author').value, isbn: $('#mi-isbn').value || undefined, kind: $('#mi-kind').value, priceCents: Math.round(Number($('#mi-price').value) * 100), stock: Number($('#mi-stock').value), blurb: $('#mi-blurb').value, note: $('#mi-note').value } });
     tell(r.ok ? 'Added to the Market and logged.' : say(r));
     if (r.ok) { e.target.reset(); await ticketsAndLog(); }
   });

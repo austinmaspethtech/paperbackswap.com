@@ -148,8 +148,11 @@ export async function addWish(db, memberId, workId, now = new Date()) {
   });
   if (id) {
     // A copy may already be waiting.
-    const free = await availableCopies(db, workId);
-    for (const c of free) await offerCopy(db, c, now);
+    // At most one offer per new wish: stop once a copy has gone to someone.
+    for (const c of await availableCopies(db, workId)) {
+      const o = await offerCopy(db, c, now);
+      if (o.done === 'offered' || o.done === 'auto_requested') break;
+    }
   }
   return { wishId: id };
 }
@@ -262,6 +265,16 @@ export async function sweep(db, now = new Date()) {
     await moveRequestTo(db, 'system', num(r.id), to, now);
     out[to === 'lost' ? 'lost' : 'expiredRequests']++;
   }
+  // Offers left open by mistake: the wish is gone, or the member already has this book on its way.
+  const orphans = await db.query(
+    `UPDATE wish_offers o SET status = 'withdrawn', responded_at = $1
+     WHERE o.status = 'open' AND (o.wish_id IS NULL OR EXISTS (
+       SELECT 1 FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
+       JOIN posted_copies oc ON oc.id = o.copy_id JOIN editions oe ON oe.isbn = oc.isbn
+       WHERE r.requester_id = o.member_id AND e.work_id = oe.work_id AND r.status IN ${OPEN_SQL}))
+     RETURNING copy_id`, [now]);
+  out.orphanOffers = orphans.length;
+  for (const s of orphans) await offerCopy(db, num(s.copy_id), now);
   const stale = await db.query(`UPDATE wish_offers SET status = 'expired', responded_at = $1 WHERE status = 'open' AND expires_at <= $1 RETURNING copy_id`, [now]);
   out.expiredOffers = stale.length;
   for (const s of stale) await offerCopy(db, num(s.copy_id), now);

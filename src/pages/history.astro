@@ -24,6 +24,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 </Base>
 <script>
   import { me, api, esc, when } from '../lib/api.js';
+  import { REASON } from '../lib/words.js';
   const $ = (s) => document.querySelector(s);
   const STATUS = {
     received: 'arrived', received_with_problem: 'arrived with a problem', declined: 'declined', expired: 'expired (no answer in time)',
@@ -42,9 +43,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const d = r.data;
     if (!before) {
       $('[data-totals]').textContent = `You’ve mailed ${d.totals.sent} book${d.totals.sent === 1 ? '' : 's'} and received ${d.totals.received}.`;
-      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? 'You sent it' : 'Sent to you'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}</li>`).join('') || '<li>No finished swaps yet.</li>';
+      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}</li>`).join('') || '<li>No finished swaps yet.</li>';
     }
-    $('[data-ledger]').insertAdjacentHTML('beforeend', d.entries.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${change(e)}</td></tr>`).join('') || (before ? '' : '<tr><td colspan="4">Nothing yet.</td></tr>'));
+    $('[data-ledger]').insertAdjacentHTML('beforeend', d.entries.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(REASON[e.what] || e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${change(e)}</td></tr>`).join('') || (before ? '' : '<tr><td colspan="4">Nothing yet.</td></tr>'));
     before = d.more;
     $('[data-more]').hidden = !before;
     return true;

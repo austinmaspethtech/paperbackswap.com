@@ -32,7 +32,8 @@ export async function liveBook({ isbn, title, audio = false }) {
     }
     orderBtn.hidden = !m || !(st.copiesFree > 0) || !!st.openRequest;
     wishBtn.hidden = !m || st.onWishList || !!st.openRequest;
-    if (m) $('[data-cost]').textContent = `Uses ${plural(cost, 'Book Credit')}${m.member.level === 'alacarte' ? ' and a 99¢ Swap Fee' : ''}. You have ${m.glance.credits}.`;
+    if (m && !(st.copiesFree > 0)) $('[data-cost]').textContent = '';
+    else if (m) $('[data-cost]').textContent = `Uses ${plural(cost, 'Book Credit')}${m.member.level === 'alacarte' ? ' and a 99¢ Swap Fee' : ''}. You have ${m.glance.credits}.`;
     else $('[data-cost]').innerHTML = `<a href="${root()}sign-in/index.html">Sign in</a> to order this book or add it to your Wish List.`;
     if (st.onWishList && !msg.dataset.keep) msg.textContent = `It’s on your Wish List. You’re #${st.place} in line.`;
     return true;

@@ -33,7 +33,7 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
     <h2 id="talk">What members are talking about <span class="sample">Sample</span></h2>
     <ul class="check">
       {SAMPLE_POSTS.map((p) => (
-        <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a>. {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
+        <li class="done" style="list-style:none"><a href={L(`/community/`)}>{p.topic}</a> {p.who}: “{p.text}” <span class="muted">{p.replies} replies</span></li>
       ))}
     </ul>
   </section>

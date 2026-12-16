@@ -7,6 +7,7 @@ import { one } from './db.js';
 
 const UA = 'NewPaperBackSwap/0.1 (book cover lookup)';
 const FOUND_DAYS = 30;
+const CACHE_SINCE = new Date('2026-12-16T18:00:00Z');
 const MISSING_DAYS = 7;
 
 /** Any valid ISBN-10 or ISBN-13 as ISBN-13, or null. */
@@ -27,7 +28,7 @@ export function cleanText(s, max = 2000) {
     .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
     .replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   // Open Library descriptions often end with a "----" line and "Also contained in:" links. Keep the story only.
-  t = t.split(/\n\s*-{3,}\s*\n|\n\s*-{3,}\s*$/)[0]
+  t = t.split(/-{3,}|\bAlso contained in\b/i)[0]
     .replace(/^\s*(Also contained in|See also|Contains):?.*$/gim, '')
     .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)]*\)/g, '$1')   // [text](link) -> text
     .replace(/\[\d+\]:\s*\S+/g, '').replace(/\[(\d+)\]/g, '')     // reference-style links
@@ -112,7 +113,9 @@ export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = ne
   const cached = one(await db.query(`SELECT * FROM book_metadata WHERE isbn = $1`, [isbn]));
   if (cached) {
     const age = (now - new Date(cached.fetched_at)) / 864e5;
-    if (age < (cached.found ? FOUND_DAYS : MISSING_DAYS)) return shape(cached);
+    // Rows saved before the edition-publisher fix (Dec 16, 2026) are looked up again once.
+    const fresh = new Date(cached.fetched_at) >= CACHE_SINCE || now < CACHE_SINCE;
+    if (fresh && age < (cached.found ? FOUND_DAYS : MISSING_DAYS)) return shape(cached);
   }
   const out = { isbn, found: false, title: null, authors: null, description: null, description_source: null, cover_url: null, cover_source: null, publisher: null, published: null, pages: null };
   let errors = 0;

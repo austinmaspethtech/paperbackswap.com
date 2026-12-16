@@ -40,8 +40,9 @@ function note(toSend, toMe) {
   const ask = toSend.filter((x) => x.status === 'requested');
   const mail = toSend.filter((x) => x.status === 'accepted');
   const coming = toMe.filter((x) => x.status === 'mailed');
-  if (ask.length) return `${ask[0].to} would like ${ask[0].title}. Please answer by ${when(ask[0].answerBy)}.`;
-  if (mail.length) return `${mail[0].to} is waiting for ${mail[0].title}. Mail it by ${when(mail[0].mailBy)} and click Mailed so they know it’s coming.`;
+  const more = (n, what) => (n > 1 ? ` You have ${n} ${what} in all; they’re listed below.` : '');
+  if (ask.length) return `${ask[0].to} would like ${ask[0].title}. Please answer by ${when(ask[0].answerBy)}.${more(ask.length, 'requests to answer')}${mail.length ? ` And ${mail.length === 1 ? 'a book is' : `${mail.length} books are`} waiting to be mailed.` : ''}`;
+  if (mail.length) return `${mail[0].to} is waiting for ${mail[0].title}. Mail it by ${when(mail[0].mailBy)} and click Mailed so they know it’s coming.${more(mail.length, 'books to mail')}`;
   if (coming.length) return `Nothing to mail today. ${coming[0].title} is on its way to you from ${coming[0].from}.`;
   if (toMe.length) return `Nothing to mail today. ${toMe[0].from} has your request for ${toMe[0].title}.`;
   return 'Nothing to mail today. Happy reading.';
@@ -72,7 +73,7 @@ function requesterItem(x) {
       ${msgLink(x, x.from)}<br>${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
       <div class="problem-form" data-problem-form="${x.id}" hidden>
         <fieldset><legend>What went wrong?</legend>
-          ${PROBLEMS.map(([k, label], i) => `<label><input type="radio" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> ${label}</label><br>`).join('')}
+          ${PROBLEMS.map(([k, label], i) => `<input type="radio" id="pr-${x.id}-${k}" name="pr-${x.id}" value="${k}"${i === 0 ? ' checked' : ''}> <label for="pr-${x.id}-${k}">${label}</label><br>`).join('')}
         </fieldset>
         <p><label for="pd-${x.id}">Tell us a little more (optional)</label><br><textarea id="pd-${x.id}" rows="3" maxlength="2000" style="width:100%"></textarea></p>
         <p class="muted">This marks the book received and sends your note to the PaperBackSwap team, who will write back on your Help page.</p>

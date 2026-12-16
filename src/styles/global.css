@@ -153,3 +153,5 @@ h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
 /* Readable for older members: form fields at 16px or more (phones don't zoom in), small text at 15px or more. */
 input, select, textarea { font-size: max(16px, var(--fs-body)) !important; }
 #code { font-size: 1.5rem !important; }
+
+.vacation-band { background: var(--brand-yellow-soft); border-bottom: 2px solid var(--brand-yellow); padding: var(--s2) 0; font-weight: bold; }

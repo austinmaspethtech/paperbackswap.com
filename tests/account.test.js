@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as acct from '../src/server/account.js';
-import { addWish, requestCopy, moveRequestTo, bookStatus } from '../src/server/club.js';
+import { addWish, requestCopy, moveRequestTo, bookStatus, sweep } from '../src/server/club.js';
 import { postBook } from '../src/server/member.js';
 import { searchBooks } from '../src/server/search.js';
 
@@ -87,7 +87,7 @@ describe('Giving', () => {
     const a = await h.member('a', { credits: 3, moneyCents: 500 });
     const [c] = await h.db.query(`INSERT INTO causes (slug, name) VALUES ('sample-school', 'Sample School Library') RETURNING id`);
     await acct.give(h.db, a, { causeId: c.id, kind: 'credit', amount: 2, inMemoryOf: 'Sample Grandma' }, T0);
-    await expect(acct.give(h.db, a, { causeId: c.id, kind: 'credit', amount: 2 }, T0)).rejects.toEqual(err('not_enough_credits'));
+    await expect(acct.give(h.db, a, { causeId: c.id, kind: 'credit', amount: 2 }, T0)).rejects.toEqual(err('not_enough_to_give'));
     await acct.give(h.db, a, { causeId: c.id, kind: 'money_cents', amount: 250 }, T0);
     expect(await h.credits(a)).toMatchObject({ credits: 1, moneyCents: 250 });
     expect((await acct.causes(h.db))[0]).toMatchObject({ credits: 2, moneyCents: 250, givers: 1 });
@@ -159,5 +159,29 @@ describe('QA round 1 fixes', () => {
     const st = await bookStatus(h.db, null, isbn);
     expect(st).toMatchObject({ copiesFree: 1, onWishList: false, openRequest: null });
     expect(st.holders[0].name).toBe('Sample s.');
+  });
+});
+
+describe('QA round 2 fixes', () => {
+  it('makes one offer for a new wish even when several copies are free', async () => {
+    const a = await h.member('a', { credits: 0 });
+    const s1 = await h.member('s1');
+    const s2 = await h.member('s2');
+    const { workId, isbn } = await h.work('Sample Two Copies');
+    await h.post(s1, isbn); await h.post(s2, isbn);
+    await addWish(h.db, a, workId, T0);
+    expect((await h.db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE member_id = $1 AND status = 'open'`, [a]))[0].n).toBe(1);
+  });
+
+  it('the sweep closes offers left open after the wish is gone', async () => {
+    const a = await h.member('a');
+    const s1 = await h.member('s1');
+    const { workId, isbn } = await h.work('Sample Orphan');
+    await h.post(s1, isbn);
+    await addWish(h.db, a, workId, T0);
+    await h.db.query(`DELETE FROM wishes WHERE member_id = $1`, [a]); // leaves wish_id NULL on the open offer
+    const out = await sweep(h.db, T0);
+    expect(out.orphanOffers).toBe(1);
+    expect((await h.db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE status = 'open'`))[0].n).toBe(0);
   });
 });
