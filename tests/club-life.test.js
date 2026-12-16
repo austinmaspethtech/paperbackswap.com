@@ -293,3 +293,19 @@ describe('swap photos, Happy Swaps and the Live Swap Map (Austin, Dec 16)', () =
     expect((await life.liveSwapMap(h.db, T0)).flows).toEqual([]);
   });
 });
+
+describe('Unique Wish Stamp (Liese, Dec 16)', () => {
+  it('counts a mailed book that only one or two members were wishing for', async () => {
+    const sender = await member('uw-s'), reader = await member('uw-r'), other = await member('uw-o');
+    const rare = await h.work('Sample Rare Wish'), common = await h.work('Sample Common Wish');
+    await addWish(h.db, reader, rare.workId);
+    for (const m of [reader, other, await member('uw-3')]) await addWish(h.db, m, common.workId);
+    for (const w of [rare, common]) {
+      const c = await h.post(sender, w.isbn);
+      await h.db.query(`INSERT INTO requests (copy_id, requester_id, sender_id, status, credits_held, closed_at) VALUES ($1, $2, $3, 'received', 1, $4)`, [c, reader, sender, T0]);
+    }
+    const mine = await myStamps(h.db, sender, T0);
+    expect(mine.stats.uniqueWishes).toBe(1);
+    expect(mine.stamps.map((s) => s.id)).toContain('unique_wish_1');
+  });
+});

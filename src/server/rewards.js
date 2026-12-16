@@ -53,6 +53,7 @@ async function counts(db, who, params, since = EPOCH) {
        (SELECT count(*) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.top_wished AND r.closed_at >= $1)::int AS top_wished,
        (SELECT count(*) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.wished_since IS NOT NULL
           AND r.requested_at - r.wished_since >= interval '365 days' AND r.closed_at >= $1)::int AS long_wishes,
+       (SELECT count(*) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.unique_wish AND r.closed_at >= $1)::int AS unique_wishes,
        (SELECT count(*) FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
           WHERE pc.member_id = m.id AND pc.came_from IS NULL AND pc.posted_at >= $1
             AND NOT EXISTS (SELECT 1 FROM posted_copies o JOIN editions oe ON oe.isbn = o.isbn WHERE oe.work_id = e.work_id AND (o.posted_at, o.id) < (pc.posted_at, pc.id))
@@ -79,7 +80,7 @@ const statsOf = (r, now) => ({
   thanks: r.thanks, posts: num(r.posts), saidHello: r.said_hello ? 1 : 0, gifts: r.gifts, memberOfWeek: r.member_of_week, welcomedBack: r.welcomed_back ? 1 : 0,
   years: yearsBetween(r.joined_on, now),
   topWished: r.top_wished, longWishes: r.long_wishes, firstPosts: r.first_posts, greatJob: r.great_job, kudos: r.kudos, hauls: r.hauls,
-  statesSent: r.states_sent, statesReceived: r.states_received, statesBeyond: r.states_beyond,
+  uniqueWishes: r.unique_wishes, statesSent: r.states_sent, statesReceived: r.states_received, statesBeyond: r.states_beyond,
 });
 
 const stampOut = (s, on = null) => ({ id: s.id, name: s.name, group: s.group, says: s.says, place: PLACES[s.group]?.place, shape: PLACES[s.group]?.shape, ink: PLACES[s.group]?.ink, ...(on ? { on } : {}) });
@@ -108,6 +109,7 @@ async function stampDates(db, memberId, joinedOn, earned) {
     firstPosts: `SELECT r.closed_at AS at FROM requests r WHERE r.sender_id = $1 AND r.status IN ${DONE} ORDER BY r.closed_at`,
     greatJob: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND great_job AND status IN ${DONE} ORDER BY closed_at`,
     kudos: `SELECT created_at AS at FROM kudos WHERE to_id = $1 ORDER BY created_at`,
+    uniqueWishes: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND unique_wish ORDER BY closed_at`,
     statesSent: `SELECT min(closed_at) AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND ship_state IN ${IN_FIFTY} GROUP BY ship_state ORDER BY 1`,
     statesReceived: `SELECT min(r.closed_at) AS at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = $1 AND r.status IN ${DONE} AND pc.home_state IN ${IN_FIFTY} GROUP BY pc.home_state ORDER BY 1`,
     statesBeyond: `SELECT min(at) AS at FROM (SELECT closed_at AS at, ship_state AS st FROM requests WHERE sender_id = $1 AND status IN ${DONE}

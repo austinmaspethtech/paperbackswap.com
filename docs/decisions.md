@@ -123,3 +123,4 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - **Books for Kids**: members pledge physical children's books, staff match each pledge with an approved school or a PBS hub, and members pay their own postage. It is pure giving with thank-you emails, and school addresses are never public. [Austin; details: Builder, questions.md #46]
 - **Lost wished-for books** go back on the Wish List with their original date, following old Help page 313. [Builder]
 
+- **No yellow anywhere** on the site or in emails. Banners, tips, panels, the Member Card edge, map highlights and the Wish Granted confetti use the current site's blues instead. This supersedes "yellow as an accent" above and design.md v1.1's yellow frames. [Austin, Dec 16]

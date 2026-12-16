@@ -48,7 +48,7 @@ const EXTRA_TILES = { GU: [8, 0], MP: [8, 1], AS: [8, 2], APO: [8, 5], PR: [8, 8
 const MILITARY = ['AA', 'AE', 'AP'];
 
 /**
- * The tile map as SVG. Visited states are filled yellow with their stop number; the rest are pale.
+ * The tile map as SVG. Visited states are filled light blue; the rest are pale.
  * Decorative (aria-hidden): always show the states as text next to it too.
  */
 export function usMapSvg(states = [], { size = 26, label = 'Map', beyond = false } = {}) {

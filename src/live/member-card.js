@@ -132,7 +132,7 @@ async function render(m) {
   $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';
   $('[data-live-requests]').hidden = false;
   $('[data-sample-requests]').hidden = true;
-  document.querySelectorAll('[data-col]').forEach((th) => (th.style.background = th.dataset.col === m.member.level ? 'var(--brand-yellow-soft)' : ''));
+  document.querySelectorAll('[data-col]').forEach((th) => (th.style.background = th.dataset.col === m.member.level ? 'var(--accent-soft)' : ''));
   return true;
 }
 

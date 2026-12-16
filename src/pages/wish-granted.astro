@@ -48,7 +48,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
   // Little bits of paper flying out from the stamp (skipped when the member prefers less motion).
   function confetti() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const colors = ['#FFCC33', '#0066CC', '#FFE38A', '#7FB2E5'];
+    const colors = ['#336699', '#0066CC', '#99CCFF', '#7FB2E5'];
     for (const ink of document.querySelectorAll('[data-ink]')) {
       ink.innerHTML = Array.from({ length: 22 }, (_, i) => {
         const a = (i / 22) * Math.PI * 2, d = 120 + Math.random() * 160;
