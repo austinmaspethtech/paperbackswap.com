@@ -184,7 +184,8 @@ const tip = TIPS[tipPath];
     });
     // A small seasonal note, one at a time by date; closing it hides it for the rest of that season.
     import { seasonFor } from '../lib/feeling.js';
-    {
+    me().then((signedIn) => {
+      if (isLive() && !signedIn) return; // the notes speak to members (QA round 7)
       const season = seasonFor(new Date());
       let closed = '';
       try { closed = localStorage.getItem('pbs-season-closed') || ''; } catch {}
@@ -199,7 +200,7 @@ const tip = TIPS[tipPath];
           try { localStorage.setItem('pbs-season-closed', season.key); } catch {}
         });
       }
-    }
+    });
     // Page tips: one sticky note per key page, until it's closed. Members switch them off here or on My Account.
     {
       const box = document.querySelector('[data-tip]');
@@ -211,7 +212,7 @@ const tip = TIPS[tipPath];
         const showIf = (on) => { box.hidden = !(on && !seen.includes(key)); };
         if (!isLive()) showIf(!localOff());
         else me().then(async (m) => {
-          if (!m) return showIf(!localOff());
+          if (!m) return; // guests get no tips: they speak to members (QA round 7)
           const r = await api('page-tips');
           showIf(r.ok && r.data.on);
         });

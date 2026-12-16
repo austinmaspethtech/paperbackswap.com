@@ -20,7 +20,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
       <p>Ruth K. is sending it to you from Montana. <span class="sample">Sample</span></p>
       <div class="granted-facts">
         <div>You’ll be home<strong>No. 4</strong>for this copy</div>
-        <div>It has seen<strong>3 states</strong>Montana, Kansas and Ohio</div>
+        <div>It has traveled through<strong>3 states</strong>Montana, Kansas and Ohio</div>
       </div>
       <details class="travel" style="text-align:left"><summary>See where this copy has been</summary><div class="map-frame" set:html={journeySvg(sampleStates)}></div><p class="muted">States only, in the order it traveled.</p></details>
       <p><a class="btn btn-primary" href={L(`/member-card/`)}>See your request</a></p>
@@ -97,7 +97,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
         : g.status === 'mailed' ? `${g.from} mailed it to you${place} on ${when(g.mailedOn)}.`
         : `${g.from} has it${place}. They have 4 days to say yes, and we’ll tell you when it’s on its way.`;
       const facts = [`You${g.arrived ? '’re' : '’ll be'} home<strong>No. ${g.yourHome}</strong>for this copy`];
-      if (g.states.length) facts.push(`It has seen<strong>${g.states.length} ${g.states.length === 1 ? 'state' : 'states'}</strong>${esc(statesSentence(g.states))}`);
+      if (g.states.length) facts.push(`It has traveled ${g.states.length === 1 ? 'from' : 'through'}<strong>${g.states.length} ${g.states.length === 1 ? 'state' : 'states'}</strong>${esc(statesSentence(g.states))}`);
       if (g.wished) facts.push(`On your Wish List since<strong>${esc(when(g.wishedSince))}</strong>`);
       $('[data-g-facts]').innerHTML = facts.map((f) => `<div>${f}</div>`).join('');
       if (g.states.length > 1) $('[data-g-map]').innerHTML = `<details class="travel" open><summary>Where this copy has been</summary><div class="map-frame">${journeySvg(g.states)}</div><p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`;

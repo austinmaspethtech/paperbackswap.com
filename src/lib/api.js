@@ -164,7 +164,7 @@ export const SAY = {
   not_eligible: 'This member isn’t at that standing yet.',
   monthly_cap: 'That’s as many thank-you credits as the club gives this month.',
   already_given: 'Already done for this member.',
-  guestbook_once: 'Thank you for signing! You can sign again tomorrow.',
+  guestbook_once: 'You’ve signed today. Come back tomorrow.',
   consent_needed: 'Please tick the box to confirm everyone in the photo agreed to share it.',
   not_arrived_yet: 'You can add an “it arrived” photo once the book is marked received.',
   swap_not_mailed: 'You can add a drop-off photo once the book is marked mailed.',

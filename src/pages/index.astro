@@ -130,6 +130,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
   <aside class="home-side" aria-label="Around the club">
     <section aria-labelledby="power-h" class="panel">
       <h2 id="power-h">The power of our community</h2>
+    <p class="muted" style="text-align:center">The whole club over the years, from PaperBackSwap’s own records. The counter below is the new site only.</p>
       <div class="power" data-power>
         {HOME_STATS.map((x) => <div><span class="big">{x.value}</span><span class="lbl">{x.label}</span><span class="muted">{x.says}</span></div>)}
       </div>
@@ -191,6 +192,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
   import { getState } from '../lib/store.js';
   import { me, api, esc, isLive, say } from '../lib/api.js';
   import { coverSrc } from '../lib/covers.js';
+  import { smilies } from '../live/fun.js';
   import { greeting, anniversaryYears } from '../lib/club-life.js';
     const g = document.querySelector('[data-greeting]');
   const w = document.querySelector('[data-waiting]');
@@ -250,7 +252,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       if (!r.ok) return;
       const d = r.data;
       document.querySelector('[data-talk]').innerHTML = d.talk.length
-        ? d.talk.map((t) => `<li class="done" style="list-style:none"><a href="${root}community/index.html?topic=${t.topicId}">${esc(t.title)}</a> ${esc(t.by)}: “${esc(t.excerpt)}” <span class="muted">${plural(t.replies, 'reply', 'replies')}</span></li>`).join('')
+        ? d.talk.map((t) => `<li class="done" style="list-style:none"><a href="${root}community/index.html?topic=${t.topicId}">${esc(t.title)}</a> ${esc(t.by)}: “${smilies(esc(t.excerpt))}” <span class="muted">${plural(t.replies, 'reply', 'replies')}</span></li>`).join('')
         : `<li style="list-style:none">The forums are quiet so far. <a href="${root}community/index.html">Start a conversation</a>.</li>`;
       document.querySelector('[data-just-posted]').innerHTML = d.justPosted.length
         ? d.justPosted.map((b) => `<li><a href="${root}book/index.html?isbn=${esc(b.isbn)}">${cover(b)}<span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}</span></li>`).join('')
