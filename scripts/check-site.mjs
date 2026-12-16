@@ -54,16 +54,16 @@ const lum = (hex) => {
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 const pairs = [
-  // Day (grown-up classic, Dec 16): cream page, paper panels.
-  ['ink-soft on page', '2B2A28', 'FBF7EF'], ['ink-soft on panel', '2B2A28', 'FFFDF8'], ['ink on yellow', '1A1A1A', 'FFCC33'],
-  ['link on page', '004A94', 'FBF7EF'], ['link on panel', '004A94', 'FFFDF8'], ['link on yellow', '004A94', 'FFCC33'],
-  ['white on blue', 'FFFFFF', '0066CC'], ['white on blue (gloss end)', 'FFFFFF', '005EBC'], ['ink on blue-light', '1A1A1A', '87ABFC'],
-  ['muted on page', '5C5548', 'FBF7EF'], ['muted on surface', '5C5548', 'F2ECE0'], ['stamp text on yellow-soft', '004A94', 'FCE9A8'],
-  ['visited on panel', '551A8B', 'FFFDF8'], ['error on panel', 'CC0000', 'FFFDF8'],
-  ['stamp blue on panel', '1F4E8C', 'FFFDF8'], ['stamp red on panel', '8A2F2F', 'FFFDF8'], ['stamp green on panel', '2E5E3E', 'FFFDF8'],
-  ['muted on yellow-soft', '5C5548', 'FCE9A8'],
+  // Day (Dec 16): the current paperbackswap.com palette. Near-white page, light-blue panels, steel-blue headings.
+  ['ink on page', '1F2937', 'F9FAFB'], ['ink on panel-blue', '1F2937', 'E6F2FF'], ['ink-soft on panel-blue', '27313E', 'E6F2FF'], ['ink on yellow', '1F2937', 'FFCC33'],
+  ['heading on page', '336699', 'F9FAFB'], ['heading on panel-blue', '336699', 'E6F2FF'], ['heading on white', '336699', 'FFFFFF'],
+  ['link on page', '1A5B8F', 'F9FAFB'], ['link on panel-blue', '1A5B8F', 'E6F2FF'], ['link on card', '1A5B8F', 'FFFDF8'], ['link on yellow-soft', '1A5B8F', 'FCE9A8'],
+  ['white on blue', 'FFFFFF', '0066CC'], ['white on blue (gloss end)', 'FFFFFF', '005EBC'], ['ink on blue-light', '1F2937', '87ABFC'],
+  ['muted on page', '555C67', 'F9FAFB'], ['muted on panel-blue', '555C67', 'E6F2FF'], ['muted on surface', '555C67', 'EEF0F1'], ['muted on yellow-soft', '555C67', 'FCE9A8'],
+  ['visited on panel-blue', '551A8B', 'E6F2FF'], ['error on panel-blue', 'CC0000', 'E6F2FF'],
+  ['stamp blue on card', '1F4E8C', 'FFFDF8'], ['stamp red on card', '8A2F2F', 'FFFDF8'], ['stamp green on card', '2E5E3E', 'FFFDF8'],
   // Reading Lamp.
-  ['lamp ink-soft on page', 'E8DFCF', '1C1A16'], ['lamp ink-soft on panel', 'E8DFCF', '25221C'], ['lamp link on panel', 'A9C8FF', '25221C'],
+  ['lamp ink-soft on page', 'E8DFCF', '1C1A16'], ['lamp ink-soft on panel', 'E8DFCF', '25221C'], ['lamp ink on panel-blue', 'F4EDE0', '232B36'], ['lamp heading on panel-blue', '9DBDF5', '232B36'], ['lamp link on panel-blue', 'A9C8FF', '232B36'], ['lamp link on panel', 'A9C8FF', '25221C'],
   ['lamp muted on surface', 'C2B7A3', '2E2A22'], ['lamp visited on panel', 'D2B4F5', '25221C'], ['lamp error on panel', 'FF9A8F', '25221C'],
   ['lamp link on yellow-soft', 'A9C8FF', '4A3F1C'], ['lamp stamp red on panel', 'F0A29A', '25221C'], ['lamp ink on blue-light', '1A1A1A', '9DBDF5'],
   ['lamp muted on yellow-soft', 'C2B7A3', '4A3F1C'], ['lamp map ink on map-on', '1A1A1A', 'C9A227'],

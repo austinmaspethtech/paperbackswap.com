@@ -356,6 +356,29 @@ try {
   await signOut();
   await signIn('sample-reader@example.test');
 
+  // Club life (Dec 16): the club map, page tips, the Guestbook, Book Clubs and the Home figures.
+  await go('member-card/');
+  await page.waitForFunction(() => document.querySelector('[data-card-map] .club-map h3'));
+  check('Member Card shows the club map', (await text('[data-card-map]')).includes('of 50 states'));
+  await go('find/');
+  const tip = await page.$('[data-tip]:not([hidden])');
+  if (tip) { await page.click('[data-tip-close]'); await go('find/'); }
+  check('a page tip closes and stays closed', !(await page.$('[data-tip]:not([hidden])')));
+  await go('community/');
+  await page.waitForSelector('[data-gb-form]:not([hidden])');
+  await page.fill('#gb-body', 'Sample: hello from the porch.');
+  await page.click('[data-gb-form] button');
+  await page.waitForFunction(() => document.querySelector('[data-guestbook]').textContent.includes('Sample: hello from the porch.'));
+  check('a member signs the Guestbook', true);
+  await go('book-clubs/');
+  await page.waitForSelector('[data-join="club-mysteries"]');
+  await page.click('[data-join="club-mysteries"]');
+  await page.waitForSelector('[data-join="club-mysteries"][data-on="false"]');
+  check('a member joins a Book Club', true);
+  await go('');
+  await page.waitForSelector('[data-odo-line]:not([hidden])');
+  check('Home shows the community figures and the counter', (await text('[data-power]')).includes('$82M'));
+
   await go('nope/deeper/');
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
@@ -363,7 +386,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'member-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam', 'our-story/', 'year-in-books/', `wish-granted/?request=${rq.id}`]) {
+  for (const path of ['', 'find/', 'member-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam', 'our-story/', 'year-in-books/', 'album/', 'videos/', 'creators/', 'book-clubs/', 'gatherings/', `wish-granted/?request=${rq.id}`]) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

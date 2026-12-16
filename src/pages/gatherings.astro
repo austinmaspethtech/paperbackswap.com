@@ -1,0 +1,97 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { STATE_NAMES } from '../lib/feeling.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const states = Object.entries(STATE_NAMES).filter(([k]) => !['AA', 'AE', 'AP'].includes(k)).sort((a, b) => a[1].localeCompare(b[1]));
+---
+<Base title="Gatherings" current="/community/">
+  <section class="panel">
+    <h1>Gatherings</h1>
+    <p class="lead">Members meeting up in person: a book club at the library, coffee and a swap table, a used-book sale outing.</p>
+    <p><strong>Public places only.</strong> Gatherings are always at a library, café, bookstore or park, never someone’s home. Only signed-in members see them, and the team looks at each one before it shows.</p>
+  </section>
+
+  <ul class="gatherings" data-sample-only>
+    <li class="panel"><h2>Your town’s first gathering <span class="sample">Sample</span></h2><p class="muted">A date, a public place and a city show here. Members say “I’ll be there,” and photos go up afterward.</p></li>
+  </ul>
+  <p data-live-only data-g-signin class="notice" hidden><a href={L('/sign-in/')}>Sign in</a> to see gatherings near you.</p>
+  <div data-live-only data-g-body hidden>
+    <p><label for="g-filter">Show gatherings in</label> <select id="g-filter" data-g-filter><option value="">Every state</option>{states.map(([k, v]) => <option value={k}>{v}</option>)}</select></p>
+    <ul class="gatherings" data-gatherings><li>Loading…</li></ul>
+    <p role="status" aria-live="polite" data-g-msg></p>
+    <details class="panel">
+      <summary><strong>Plan a gathering</strong></summary>
+      <form data-g-form>
+        <p><label for="g-title">What is it?</label><br /><input id="g-title" maxlength="100" required placeholder="Mystery lovers’ coffee and swap" style="width:100%" /></p>
+        <p><label for="g-venue">The place’s name</label><br /><input id="g-venue" maxlength="120" required placeholder="Main Street Library, Community Room" style="width:100%" /><br /><span class="muted">The name of the library, café or bookstore, not a street address.</span></p>
+        <p><label for="g-city">City</label><br /><input id="g-city" maxlength="60" required /></p>
+        <p><label for="g-state">State</label><br /><select id="g-state" required><option value="">Choose a state</option>{states.map(([k, v]) => <option value={k}>{v}</option>)}</select></p>
+        <p><label for="g-when">Date and time</label><br /><input id="g-when" type="datetime-local" required /></p>
+        <p><label for="g-details">Details (optional)</label><br /><textarea id="g-details" rows="3" maxlength="1000" style="width:100%"></textarea></p>
+        <p><input type="checkbox" id="g-public" required /> <label for="g-public">This is a public place, not anyone’s home</label></p>
+        <p><button class="btn btn-primary" type="submit">Send it to the team</button> <span role="status" aria-live="polite" data-g-form-msg></span></p>
+      </form>
+    </details>
+  </div>
+</Base>
+<script>
+  import { isLive, me, say, esc, plural } from '../lib/api.js';
+  import { api, photoBox, wirePhotoBox, readPhotoBox } from '../live/life.js';
+  import { stateName } from '../lib/feeling.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const root = document.documentElement.dataset.root;
+    const when = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    let all = [];
+    const card = (g) => `<li class="panel" data-g="${g.id}"><h2>${esc(g.title)}</h2>
+      <p><strong>${when(g.startsAt)}</strong><br>${esc(g.venue)}, ${esc(g.city)}, ${esc(stateName(g.state))}</p>
+      ${g.details ? `<p>${esc(g.details)}</p>` : ''}
+      <p class="muted">Planned by ${esc(g.host)} · ${g.going} ${g.going === 1 ? 'member' : 'members'} going${g.photos ? ` · <a href="${root}album/index.html">${plural(g.photos, 'photo')} in the Album</a>` : ''}</p>
+      ${g.past
+        ? (g.rsvp || g.isHost ? `<details><summary>Add photos from the gathering</summary><form data-g-photo="${g.id}">${photoBox(`gp-${g.id}`)}<p><button class="btn btn-primary" type="submit">Send my photo</button></p></form></details>` : '<p class="muted">This gathering has happened.</p>')
+        : `<p><button type="button" class="btn ${g.rsvp ? 'btn-plain' : 'btn-primary'}" data-rsvp="${g.id}" data-on="${!g.rsvp}">${g.rsvp ? 'I can’t make it after all' : 'I’ll be there'}</button></p>`}</li>`;
+    const draw = () => {
+      const st = $('[data-g-filter]').value;
+      const list = all.filter((g) => !st || g.state === st);
+      $('[data-gatherings]').innerHTML = list.length ? list.map(card).join('') : '<li>No gatherings planned here yet. Why not plan the first?</li>';
+      list.filter((g) => g.past && (g.rsvp || g.isHost)).forEach((g) => wirePhotoBox(`gp-${g.id}`));
+    };
+    const load = async () => { const r = await api('gatherings'); all = r.ok ? r.data : []; draw(); };
+    me().then((m) => {
+      if (!m) { $('[data-g-signin]').hidden = false; return; }
+      $('[data-g-body]').hidden = false;
+      load();
+      $('[data-g-filter]').addEventListener('change', draw);
+      const msg = $('[data-g-msg]');
+      $('[data-gatherings]').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-rsvp]');
+        if (!b) return;
+        const on = b.dataset.on === 'true';
+        const r = await api(`gatherings/${b.dataset.rsvp}/rsvp`, { method: 'POST', body: { on } });
+        msg.textContent = r.ok ? (on ? 'Wonderful. See you there.' : 'Thanks for letting them know.') : say(r);
+        load();
+      });
+      $('[data-gatherings]').addEventListener('submit', async (e) => {
+        const f = e.target.closest('[data-g-photo]');
+        if (!f) return;
+        e.preventDefault();
+        const id = f.dataset.gPhoto;
+        const [p] = await readPhotoBox(`gp-${id}`, 1);
+        if (!p) { msg.textContent = 'That photo couldn’t be read. Try a JPEG or PNG.'; return; }
+        const r = await api(`gatherings/${id}/photos`, { method: 'POST', body: p });
+        msg.textContent = r.ok ? 'Thank you. Your photo will show in the Album once the team has had a look.' : say(r);
+        if (r.ok) f.reset();
+      });
+      $('[data-g-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const local = $('#g-when').value;
+        const r = await api('gatherings', { method: 'POST', body: {
+          title: $('#g-title').value, venue: $('#g-venue').value, city: $('#g-city').value, state: $('#g-state').value,
+          startsAt: local ? new Date(local).toISOString() : '', details: $('#g-details').value, publicPlace: $('#g-public').checked } });
+        $('[data-g-form-msg]').textContent = r.ok ? 'Thank you. The team will look at it soon, and it will show here once they have.' : say(r);
+        if (r.ok) e.target.reset();
+      });
+    });
+  }
+</script>

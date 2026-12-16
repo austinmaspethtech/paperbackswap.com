@@ -66,6 +66,13 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><button class="btn btn-primary" type="submit">Save my choices</button></p>
     </form>
 
+    <form class="panel" data-tips-form>
+      <h2>Page tips</h2>
+      <p><input type="checkbox" id="t-on" name="on" /> <label for="t-on">Show a short tip from the Tour Guides the first few times I visit a page</label></p>
+      <p class="muted">Each tip shows until you close it. Members who joined before the new site start with tips off.</p>
+      <p><button class="btn btn-primary" type="submit">Save</button></p>
+    </form>
+
     <section class="panel">
       <h2>Your membership</h2>
       <p data-my-membership></p>
@@ -122,6 +129,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       $('#c-note').value = d.note || ''; $('#c-sig').value = d.signature || '';
     }
     form('[data-conditions]', 'account/conditions', (f) => ({ homeSmokeFree: tri(f.homeSmokeFree.value), homePetFree: tri(f.homePetFree.value), wantSmokeFree: f.wantSmokeFree.checked, wantPetFree: f.wantPetFree.checked, note: f.note.value, signature: f.signature.value }), () => 'Saved. Senders will see your conditions when you request.');
+    const tp = await api('page-tips');
+    if (tp.ok) $('#t-on').checked = tp.data.on;
+    form('[data-tips-form]', 'page-tips', (f) => ({ on: f.on.checked }), (d) => {
+      try { localStorage.setItem('pbs-tips', d.on ? 'on' : 'off'); if (d.on) localStorage.removeItem('pbs-tips-seen'); } catch {}
+      return d.on ? 'Page tips are on. You’ll see each one again.' : 'Page tips are off.';
+    });
     form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked, profilePublic: f.profilePublic.checked }), () => 'Your choices are saved.');
     $('[data-vacation]').addEventListener('click', async () => {
       const on = !a.vacation;

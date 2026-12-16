@@ -13,6 +13,9 @@ const nav = [
   ['Help', '/help/'],
 ];
 import { SITE } from '../lib/public-pages.js';
+import { TIPS } from '../lib/club-life.js';
+const tipPath = ('/' + Astro.url.pathname.replace(/index\.html$/, '').replace(/^\/+/, '')).replace(/([^/])$/, '$1/');
+const tip = TIPS[tipPath];
 ---
 <!doctype html>
 <html lang="en" data-root={root}>
@@ -88,6 +91,14 @@ import { SITE } from '../lib/public-pages.js';
   <div class="vacation-band" data-read-only-band role="status" hidden><div class="wrap" data-read-only-text></div></div>
   <div class="vacation-band" data-vacation-band hidden><div class="wrap">You’re on Vacation Hold: nobody can request your books until you’re back. <a href={L('/account/')}>End my Vacation Hold</a></div></div>
   <div class="season-band" data-season role="note" aria-label="A note for the season" hidden><div class="wrap"><span data-season-text></span> <a data-season-link hidden></a><button type="button" data-season-close>Close<span class="skip"> this note</span></button></div></div>
+  {tip && (
+    <aside class="wrap tip-note-wrap" data-tip={tipPath} hidden>
+      <div class="tip-note" role="note" aria-label="A tip from the Tour Guides">
+        <p><strong>A tip from the Tour Guides:</strong> {tip}</p>
+        <p class="tip-actions"><button type="button" class="linkish" data-tip-close>Got it</button> · <button type="button" class="linkish" data-tip-off>Don’t show page tips</button></p>
+      </div>
+    </aside>
+  )}
   <main id="main" class="wrap fade-in">
     <slot />
   </main>
@@ -97,6 +108,7 @@ import { SITE } from '../lib/public-pages.js';
       <p><a href={L(`/kiosk/`)}>Kiosk</a> · <a href={L(`/gift/`)}>Gift Certificates</a> · <a href={L(`/email/`)}>Email Choices</a> · <a href={L(`/bookshelf/`)}>My Bookshelf</a> · <a href={L(`/first-week/`)}>Your First Week</a> · <a href={L(`/import/`)}>Import your to-read list</a> · <a href={L(`/help/`)}>Help</a></p>
       <p><a href={L(`/account/`)}>My Account</a> · <a href={L(`/messages/`)}>My Messages</a> · <a href={L(`/history/`)}>My History</a> · <a href={L(`/my-lists/`)}>My Book Lists</a> · <a href={L(`/top-100/`)}>Top 100s</a> · <a href={L(`/honor-roll/`)}>Honor Roll</a> · <a href={L(`/stamps/`)}>Stamps</a> · <a href={L(`/giving/`)}>Giving</a> · <a href={L(`/our-story/`)}>Our Story</a></p>
       <p><a href={L(`/club-wish-list/`)}>Club Wish List</a> · <a href={L(`/market/`)}>PBS Market</a> · <a href={L(`/box-o-books/`)}>Box-O-Books</a> · <a href={L(`/book-journal/`)}>My Book Journal</a></p>
+      <p><a href={L(`/book-clubs/`)}>Book Clubs</a> · <a href={L(`/album/`)}>Photo Album</a> · <a href={L(`/videos/`)}>Member Videos</a> · <a href={L(`/creators/`)}>PBS Creators</a> · <a href={L(`/gatherings/`)}>Gatherings</a></p>
       <p>PaperBackSwap preview. Every member, post and number marked “Sample” is invented.</p>
     </div>
   </footer>
@@ -176,6 +188,32 @@ import { SITE } from '../lib/public-pages.js';
         band.querySelector('[data-season-close]').addEventListener('click', () => {
           band.hidden = true;
           try { localStorage.setItem('pbs-season-closed', season.key); } catch {}
+        });
+      }
+    }
+    // Page tips: one sticky note per key page, until it's closed. Members switch them off here or on My Account.
+    {
+      const box = document.querySelector('[data-tip]');
+      if (box) {
+        const key = box.dataset.tip;
+        let seen = [];
+        try { seen = JSON.parse(localStorage.getItem('pbs-tips-seen') || '[]'); } catch {}
+        const localOff = () => { try { return localStorage.getItem('pbs-tips') === 'off'; } catch { return false; } };
+        const showIf = (on) => { box.hidden = !(on && !seen.includes(key)); };
+        if (!isLive()) showIf(!localOff());
+        else me().then(async (m) => {
+          if (!m) return showIf(!localOff());
+          const r = await api('page-tips');
+          showIf(r.ok && r.data.on);
+        });
+        box.querySelector('[data-tip-close]').addEventListener('click', () => {
+          box.hidden = true; seen.push(key);
+          try { localStorage.setItem('pbs-tips-seen', JSON.stringify(seen.slice(-40))); } catch {}
+        });
+        box.querySelector('[data-tip-off]').addEventListener('click', async () => {
+          box.hidden = true;
+          try { localStorage.setItem('pbs-tips', 'off'); } catch {}
+          if (isLive() && (await me())) api('page-tips', { method: 'POST', body: { on: false } });
         });
       }
     }

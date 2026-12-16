@@ -225,3 +225,35 @@ describe('Haul of the Week', () => {
     expect((await life.haulOfWeek(h.db, T0))).toMatchObject({ id: haulId, chosen: true, note: 'Such a stack!' });
   });
 });
+
+describe('the club map (Liese, Dec 16)', () => {
+  const setState = (id, st) => h.db.query(`UPDATE member_addresses SET state = $2 WHERE member_id = $1`, [id, st]);
+  it('lights up states sent to and received from, kept as they were on the day', async () => {
+    const { clubMap } = await import('../src/server/feeling.js');
+    const me = await member('mapper');
+    const readers = [];
+    for (const st of ['NY', 'CA', 'TX', 'AE']) { const r = await member(`r${st}`); await setState(r, st); readers.push(r); await swap(me, r); }
+    const far = await member('far'); await setState(far, 'MT');
+    await swap(far, me);
+    await setState(readers[0], 'FL'); // moving later doesn't redraw the map
+    const m = await clubMap(h.db, me);
+    expect(m.sent.map((x) => x.state).sort()).toEqual(['AE', 'CA', 'NY', 'TX']);
+    expect(m.sentStates).toBe(3);
+    expect(m.received).toEqual([{ state: 'MT', books: 1 }]);
+    const mine = await myStamps(h.db, me, T0);
+    expect(mine.stats.statesSent).toBe(3);
+    expect(mine.stats.statesReceived).toBe(1);
+    expect(mine.stamps.map((s) => s.id)).toContain('states_beyond_1');
+  });
+  it('gives Ten States Reached at 10 states, with a date', async () => {
+    const me = await member('ten');
+    const states = ['NY', 'CA', 'TX', 'FL', 'WA', 'IL', 'GA', 'AZ', 'MN', 'ME'];
+    for (const st of states) { const r = await member(`t${st}`); await setState(r, st); await swap(me, r); }
+    const mine = await myStamps(h.db, me, T0);
+    const s = mine.stamps.find((x) => x.id === 'states_sent_10');
+    expect(s).toBeTruthy();
+    expect(s.place).toBe('Map Room');
+    expect(s.on).toBe('2026-12-10');
+    expect(mine.stamps.find((x) => x.id === 'states_sent_25')).toBeFalsy();
+  });
+});

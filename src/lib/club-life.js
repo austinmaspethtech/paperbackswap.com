@@ -65,3 +65,13 @@ export const TIPS = {
   '/community/': 'Say hello in the forums, join a Book Club, sign the Guestbook, or see what members are planning nearby.',
   '/stamps/': 'Stamps are thanks, not points. They have no cash value, and nothing here is a race.',
 };
+
+/** The Book Clubs as first opened (migration 204). The preview shows these; the real site reads the forums table. */
+export const BOOK_CLUBS = [
+  { slug: 'club-mysteries', name: 'Mystery Book Club', blurb: 'Cozies, police procedurals and whodunits. A monthly pick and plenty of guessing.' },
+  { slug: 'club-romance', name: 'Romance Book Club', blurb: 'Historical, contemporary and everything sweet or steamy in between.' },
+  { slug: 'club-series', name: 'Classic Series Club', blurb: 'Hardy Boys, Nancy Drew, Bobbsey Twins and the series we grew up with.' },
+  { slug: 'club-historical', name: 'Historical Fiction Club', blurb: 'Stories set in the past, from ancient Rome to the home front.' },
+  { slug: 'club-scifi', name: 'Science Fiction and Fantasy Club', blurb: 'Other worlds, far futures and long series.' },
+  { slug: 'club-classics', name: 'Classics Book Club', blurb: 'The books we meant to read in school, read for pleasure this time.' },
+];

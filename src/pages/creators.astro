@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="PBS Creators" current="/community/">
+  <section class="panel">
+    <h1>PBS Creators</h1>
+    <p class="lead">Members who make book videos and chose to be listed here. Their shared videos are on <a href={L('/videos/')}>Member Videos</a>.</p>
+    <p class="muted">Being listed is your choice, and you can stop any time.</p>
+  </section>
+  <ul class="creators" data-sample-only><li class="panel">Creators who choose to be listed show here. <span class="sample">Sample</span></li></ul>
+  <ul class="creators" data-live-only data-creators><li>Loading…</li></ul>
+  <form class="panel" data-live-only data-creator-form hidden>
+    <h2>List me as a PBS Creator</h2>
+    <p><input type="checkbox" id="cr-on" /> <label for="cr-on">Show my nickname here (needs a nickname and at least one video the team has shown)</label></p>
+    <p><button class="btn btn-primary" type="submit">Save</button> <span role="status" aria-live="polite" data-creator-msg></span></p>
+  </form>
+</Base>
+<script>
+  import { isLive, me, say, esc, api, plural } from '../lib/api.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const draw = async () => {
+      const r = await api('creators');
+      const list = r.ok ? r.data : [];
+      $('[data-creators]').innerHTML = list.length
+        ? list.map((c) => `<li class="panel"><strong>${esc(c.nickname)}</strong> <span class="muted">${c.since ? `Member since ${c.since} · ` : ''}${plural(c.videos, 'video')}</span></li>`).join('')
+        : '<li>Nobody is listed yet.</li>';
+      return list;
+    };
+    draw();
+    me().then(async (m) => {
+      if (!m) return;
+      $('[data-creator-form]').hidden = false;
+      const mine = await api('creators/me');
+      $('#cr-on').checked = mine.ok && mine.data.on;
+      $('[data-creator-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('creators/me', { method: 'POST', body: { on: $('#cr-on').checked } });
+        $('[data-creator-msg]').textContent = r.ok ? (r.data.on ? 'You’re listed. Thank you for making videos.' : 'You’re no longer listed.') : say(r);
+        draw();
+      });
+    });
+  }
+</script>

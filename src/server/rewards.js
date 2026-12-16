@@ -4,6 +4,7 @@
 // or settling a fake swap removes what it earned. See docs/features/stamps-and-honor-roll.md.
 import { ClubError, one, num } from './db.js';
 import { toIsbn13 } from './metadata.js';
+import { FIFTY, BEYOND } from '../lib/feeling.js';
 import {
   ESTABLISHED, MEANINGFUL_REVIEW_CHARS, COUNTED_POST_CHARS, COUNTED_POSTS_PER_DAY, MEMBER_OF_WEEK_CREDITS,
   STAMPS, stampsFor, passportFor, standingFor, PLACES, weekActivity, yearsBetween, SPOTLIGHTS, dailyPick, weekStart, monthStart, dayStart,
@@ -11,6 +12,10 @@ import {
 } from '../lib/rewards.js';
 
 const DONE = `('received', 'received_with_problem')`; // fixed list, never member input
+// The club map: state codes are a fixed list from the code, never member input.
+const SQL_LIST = (xs) => `(${xs.map((x) => `'${x.replace(/[^A-Z]/g, '')}'`).join(', ')})`;
+const IN_FIFTY = SQL_LIST(FIFTY);
+const IN_BEYOND = SQL_LIST(BEYOND);
 const EPOCH = '1970-01-01T00:00:00Z';
 const nick = `coalesce(m.nickname, m.first_name)`;
 
@@ -57,7 +62,14 @@ async function counts(db, who, params, since = EPOCH) {
        (SELECT count(*) FROM kudos k JOIN members g ON g.id = k.from_id WHERE k.to_id = m.id AND k.created_at >= $1 AND ${established('g', 'k.created_at')})::int AS kudos,
        ((SELECT count(*) FROM hauls hl WHERE hl.member_id = m.id AND hl.created_at >= $1
            AND EXISTS (SELECT 1 FROM photos ph WHERE ph.haul_id = hl.id AND ph.status = 'approved'))
-        + (SELECT count(*) FROM member_videos v WHERE v.member_id = m.id AND v.status = 'shown' AND v.created_at >= $1))::int AS hauls
+        + (SELECT count(*) FROM member_videos v WHERE v.member_id = m.id AND v.status = 'shown' AND v.created_at >= $1))::int AS hauls,
+       (SELECT count(DISTINCT r.ship_state) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1 AND r.ship_state IN ${IN_FIFTY})::int AS states_sent,
+       (SELECT count(DISTINCT pc.home_state) FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+          WHERE r.requester_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1 AND pc.home_state IN ${IN_FIFTY})::int AS states_received,
+       (SELECT count(DISTINCT x.st) FROM (
+          SELECT r.ship_state AS st FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1
+          UNION SELECT pc.home_state FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1) x
+        WHERE x.st IN ${IN_BEYOND})::int AS states_beyond
      FROM members m WHERE ${who}`, [since, ...params]);
   return rows;
 }
@@ -67,6 +79,7 @@ const statsOf = (r, now) => ({
   thanks: r.thanks, posts: num(r.posts), saidHello: r.said_hello ? 1 : 0, gifts: r.gifts, memberOfWeek: r.member_of_week, welcomedBack: r.welcomed_back ? 1 : 0,
   years: yearsBetween(r.joined_on, now),
   topWished: r.top_wished, longWishes: r.long_wishes, firstPosts: r.first_posts, greatJob: r.great_job, kudos: r.kudos, hauls: r.hauls,
+  statesSent: r.states_sent, statesReceived: r.states_received, statesBeyond: r.states_beyond,
 });
 
 const stampOut = (s, on = null) => ({ id: s.id, name: s.name, group: s.group, says: s.says, place: PLACES[s.group]?.place, shape: PLACES[s.group]?.shape, ink: PLACES[s.group]?.ink, ...(on ? { on } : {}) });
@@ -95,6 +108,11 @@ async function stampDates(db, memberId, joinedOn, earned) {
     firstPosts: `SELECT r.closed_at AS at FROM requests r WHERE r.sender_id = $1 AND r.status IN ${DONE} ORDER BY r.closed_at`,
     greatJob: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND great_job AND status IN ${DONE} ORDER BY closed_at`,
     kudos: `SELECT created_at AS at FROM kudos WHERE to_id = $1 ORDER BY created_at`,
+    statesSent: `SELECT min(closed_at) AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND ship_state IN ${IN_FIFTY} GROUP BY ship_state ORDER BY 1`,
+    statesReceived: `SELECT min(r.closed_at) AS at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = $1 AND r.status IN ${DONE} AND pc.home_state IN ${IN_FIFTY} GROUP BY pc.home_state ORDER BY 1`,
+    statesBeyond: `SELECT min(at) AS at FROM (SELECT closed_at AS at, ship_state AS st FROM requests WHERE sender_id = $1 AND status IN ${DONE}
+                     UNION ALL SELECT r.closed_at, pc.home_state FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = $1 AND r.status IN ${DONE}) x
+                   WHERE st IN ${IN_BEYOND} GROUP BY st ORDER BY 1`,
     hauls: `SELECT created_at AS at FROM hauls WHERE member_id = $1 UNION ALL SELECT created_at FROM member_videos WHERE member_id = $1 AND status = 'shown' ORDER BY 1`,
   };
   const dates = {};

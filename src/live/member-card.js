@@ -2,6 +2,7 @@
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
 import { stampHtml } from '../lib/passport.js';
+import { clubMapHtml } from '../lib/feeling.js';
 import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
@@ -120,6 +121,7 @@ async function render(m) {
       wl.textContent = `Your ${w.credits} Welcome Credits are set aside. ${w.steps.filter((x) => !x.done).map((x) => x.text + (x.of ? ` (${x.have} of ${x.of} so far)` : '')).join(', and ')}, and they’re added to your balance.`;
     }
   });
+  api('my-map').then((mp) => { $('[data-card-map]').innerHTML = mp.ok ? clubMapHtml(mp.data) : ''; });
   $('[data-note]').textContent = note(toSend, toMe);
   $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
   $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';

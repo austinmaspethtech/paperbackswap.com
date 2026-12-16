@@ -257,10 +257,11 @@ export async function photosForPosts(db, postIds, viewer = null) {
 /** Staff: photos waiting for a look. */
 export async function photoQueue(db) {
   const rows = await db.query(
-    `SELECT ph.id, ph.post_id, ph.alt, ph.created_at, coalesce(m.nickname, m.first_name) AS by, p.topic_id
+    `SELECT ph.id, ph.post_id, ph.alt, ph.created_at, ph.purpose, ph.caption, ph.people_ok, coalesce(m.nickname, m.first_name) AS by, p.topic_id
      FROM photos ph JOIN members m ON m.id = ph.member_id LEFT JOIN forum_posts p ON p.id = ph.post_id
      WHERE ph.status = 'pending' ORDER BY ph.created_at LIMIT 50`);
-  return rows.map((r) => ({ id: num(r.id), postId: num(r.post_id), topicId: num(r.topic_id), alt: r.alt, by: r.by, at: new Date(r.created_at).toISOString() }));
+  return rows.map((r) => ({ id: num(r.id), postId: num(r.post_id), topicId: num(r.topic_id), alt: r.alt, by: r.by, at: new Date(r.created_at).toISOString(),
+    purpose: r.purpose, caption: r.caption, peopleOk: !!r.people_ok }));
 }
 
 /** Staff approve or remove a photo, logged with a reason. */

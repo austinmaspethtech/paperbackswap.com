@@ -2,7 +2,7 @@
 // Club Stories, Meet the Staff, and Your Year in Books. See docs/features/more-feeling.md.
 import { ClubError, one, num } from './db.js';
 import { sendEmail } from './email.js';
-import { THANKS, STORIES, STAFF_PROFILE, cleanText, uniqueInOrder } from '../lib/feeling.js';
+import { THANKS, STORIES, STAFF_PROFILE, cleanText, uniqueInOrder, FIFTY } from '../lib/feeling.js';
 
 const RECEIVED = `('received', 'received_with_problem')`;
 const name = (alias = 'm') => `coalesce(${alias}.nickname, ${alias}.first_name)`;
@@ -261,4 +261,21 @@ export async function yearInBooks(db, memberId, year, now = new Date()) {
     longestWish: longest,
     posted: c.posted, reviews: c.reviews, posts: c.posts, thanks: c.thanks,
   };
+}
+
+/**
+ * The club map (Liese, Dec 16): every state a member's books have gone to, and every state books
+ * came to them from, with how many books. States only, never an address. All time.
+ */
+export async function clubMap(db, memberId) {
+  const sent = await db.query(
+    `SELECT trim(ship_state) AS st, count(*)::int AS n FROM requests
+     WHERE sender_id = $1 AND status IN ${RECEIVED} AND ship_state IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1`, [memberId]);
+  const got = await db.query(
+    `SELECT trim(pc.home_state) AS st, count(*)::int AS n FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+     WHERE r.requester_id = $1 AND r.status IN ${RECEIVED} AND pc.home_state IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1`, [memberId]);
+  const out = (rows) => rows.map((r) => ({ state: String(r.st).toUpperCase(), books: r.n }));
+  const fifty = (list) => list.filter((x) => FIFTY.includes(x.state)).length;
+  const s = out(sent), g = out(got);
+  return { sent: s, received: g, sentStates: fifty(s), receivedStates: fifty(g), of: FIFTY.length };
 }

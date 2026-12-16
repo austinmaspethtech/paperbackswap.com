@@ -1,0 +1,94 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const frames = ['A reading nook', 'A full shelf', 'Books ready to mail', 'A Book Club gathering'];
+---
+<Base title="Photo Album" current="/community/">
+  <section class="panel">
+    <h1>The club’s Photo Album</h1>
+    <p class="lead">Reading nooks, packed shelves, books on their way and friends meeting up. Real photos from real members, each one looked at by the team before it shows here.</p>
+    <p><a href="#mailbox-day">Mailbox Day hauls</a> · <a href={L('/gatherings/')}>Gatherings</a> · <a href={L('/videos/')}>Member Videos</a></p>
+  </section>
+
+  <section aria-labelledby="photos-h">
+    <h2 id="photos-h">Members’ photos</h2>
+    <ul class="album" data-sample-only>
+      {frames.map((f) => <li class="album-photo album-empty"><figure><div class="frame" aria-hidden="true"></div><figcaption>{f} <span class="sample">Sample</span><br /><span class="muted">An empty frame. Members’ own photos go here.</span></figcaption></figure></li>)}
+    </ul>
+    <ul class="album" data-live-only data-album><li>Loading…</li></ul>
+    <details class="panel" data-live-only data-album-add hidden>
+      <summary><strong>Add a photo to the Album</strong></summary>
+      <form data-album-form><div data-album-box></div>
+        <p><button class="btn btn-primary" type="submit">Send my photo</button> <span role="status" aria-live="polite" data-album-msg></span></p>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="mailbox-day">
+    <h2 id="mailbox-day">Mailbox Day</h2>
+    <p>When a stack of club books arrives, show us your haul. Tag the books that came, and other members can find them too. Your first haul earns the Mailbox Day Stamp.</p>
+    <ul class="hauls" data-sample-only><li class="panel album-empty"><div class="frame" aria-hidden="true"></div><p><strong>Your Mailbox Day haul</strong> <span class="sample">Sample</span></p><p class="muted">Hauls show here once members start sharing them.</p></li></ul>
+    <ul class="hauls" data-live-only data-hauls><li>Loading…</li></ul>
+    <details class="panel" data-live-only data-haul-add hidden>
+      <summary><strong>Share a Mailbox Day haul</strong></summary>
+      <form data-haul-form><div data-haul-box></div>
+        <fieldset><legend>Which books came? (books you received in the last 60 days)</legend><div data-haul-books><p class="muted">Loading your books…</p></div></fieldset>
+        <p><label for="haul-cap">Say a little about it (optional)</label><br /><textarea id="haul-cap" rows="3" maxlength="500" style="width:100%"></textarea></p>
+        <p><button class="btn btn-primary" type="submit">Share my haul</button> <span role="status" aria-live="polite" data-haul-msg></span></p>
+      </form>
+    </details>
+  </section>
+  <p data-live-only data-album-signin hidden><a href={L('/sign-in/')}>Sign in</a> to add your own photos.</p>
+</Base>
+<script>
+  import { isLive, me, say, esc } from '../lib/api.js';
+  import { api, photoBox, wirePhotoBox, readPhotoBox, photoCard, haulCard } from '../live/life.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const drawAlbum = async () => {
+      const r = await api('album');
+      const list = r.ok ? r.data : [];
+      $('[data-album]').innerHTML = list.length ? list.map(photoCard).join('') : '<li class="album-empty"><figure><div class="frame" aria-hidden="true"></div><figcaption>The Album is waiting for its first photo. It could be yours.</figcaption></figure></li>';
+    };
+    const drawHauls = async () => {
+      const r = await api('hauls');
+      const list = r.ok ? r.data : [];
+      $('[data-hauls]').innerHTML = list.length ? list.map(haulCard).join('') : '<li>No hauls yet. Had a good Mailbox Day lately?</li>';
+    };
+    drawAlbum(); drawHauls();
+    me().then(async (m) => {
+      if (!m) { $('[data-album-signin]').hidden = false; return; }
+      $('[data-album-box]').innerHTML = photoBox('al-photo');
+      wirePhotoBox('al-photo');
+      $('[data-haul-box]').innerHTML = photoBox('hl-photo', { multiple: true, caption: false });
+      wirePhotoBox('hl-photo');
+      $('[data-album-add]').hidden = false;
+      $('[data-haul-add]').hidden = false;
+      const b = await api('hauls/books');
+      const books = b.ok ? b.data : [];
+      $('[data-haul-books]').innerHTML = books.length
+        ? books.map((x, i) => `<p><input type="checkbox" id="hb-${i}" value="${x.workId}"> <label for="hb-${i}"><em>${esc(x.title)}</em></label></p>`).join('')
+        : '<p class="muted">No books received in the last 60 days. You can still share the photos.</p>';
+      $('[data-album-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = $('[data-album-msg]');
+        const [p] = await readPhotoBox('al-photo', 1);
+        if (!p) { msg.textContent = 'That photo couldn’t be read. Try a JPEG or PNG.'; return; }
+        const r = await api('album', { method: 'POST', body: p });
+        msg.textContent = r.ok ? 'Thank you. Your photo will show once the team has had a look.' : say(r);
+        if (r.ok) e.target.reset();
+      });
+      $('[data-haul-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = $('[data-haul-msg]');
+        const photos = (await readPhotoBox('hl-photo', 3)).map(({ caption, ...p }) => p);
+        if (!photos.length) { msg.textContent = 'That photo couldn’t be read. Try a JPEG or PNG.'; return; }
+        const workIds = [...document.querySelectorAll('[data-haul-books] input:checked')].map((x) => Number(x.value));
+        const r = await api('hauls', { method: 'POST', body: { photos, workIds, caption: $('#haul-cap').value } });
+        msg.textContent = r.ok ? 'Thank you. Your haul will show once the team has had a look at the photos.' : say(r);
+        if (r.ok) e.target.reset();
+      });
+    });
+  }
+</script>

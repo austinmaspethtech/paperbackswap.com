@@ -1,4 +1,6 @@
-# Stamps, the Bookworm, the Honor Roll, spotlights and Welcome Credits
+# Stamps, the Book Passport, the Honor Roll, spotlights and Welcome Credits
+
+> Dec 16: the Bookworm is retired. Stamps now fill a **Book Passport** (see [club-life.md](club-life.md)). Older mentions below are kept for history.
 
 **Status:** Built (Dec 16, 2026, branch `claude/project-thread-1vy2o3`, migration 200). Approved direction from Austin (Dec 16): more swaps, more time on the site, more forum and review activity, without gamifying in a way that leaks credits or money.
 
@@ -41,7 +43,7 @@ Staff can choose any of them on the Staff Desk (with a line shown on the home pa
 - The Welcome Credits are shown on day one, which is the hook Austin asked for, but they're only added once the new member has actually mailed. That's the moment a new member becomes a real swapper.
 
 ## Where it lives
-- Rules: `src/lib/rewards.js` (Stamps, Bookworm stages, thresholds, Welcome steps, spotlight periods). Drawing: `src/lib/bookworm.js`.
+- Rules: `src/lib/rewards.js` (Stamps, Bookworm stages, thresholds, Welcome steps, spotlight periods). Passport drawing: `src/lib/passport.js`.
 - Server: `src/server/rewards.js`. Hooks: a book marked received (`club.js` moveRequestTo) and a book posted (`member.js` postBook) both check Welcome Credits.
 - API: `GET /api/stamps`, `GET /api/members/{nickname}/stamps`, `GET /api/honor-rolls?period=week|month|year|all`, `GET /api/spotlights`, `POST /api/reviews/{id}/helpful`, `GET /api/works/{id}/my-helpful`, `POST /api/posts/{id}/thanks`, staff `GET/POST /api/admin/spotlights`.
 - Pages: `/stamps/`, `/honor-roll/`, home "This week at the club", Member Card Bookworm, Your First Week Welcome Credits, Staff Desk Spotlights.

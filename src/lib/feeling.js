@@ -24,7 +24,7 @@ export const STATE_NAMES = {
   NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon',
   PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah',
   VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
-  PR: 'Puerto Rico', GU: 'Guam', VI: 'U.S. Virgin Islands', AA: 'Armed Forces (Americas)', AE: 'Armed Forces (Europe)', AP: 'Armed Forces (Pacific)',
+  PR: 'Puerto Rico', GU: 'Guam', VI: 'U.S. Virgin Islands', AS: 'American Samoa', MP: 'Northern Mariana Islands', AA: 'Armed Forces (Americas)', AE: 'Armed Forces (Europe)', AP: 'Armed Forces (Pacific)',
 };
 export const stateName = (s) => STATE_NAMES[s] || s;
 
@@ -40,20 +40,29 @@ export const TILES = {
   HI: [7, 0], TX: [7, 3], FL: [7, 8],
 };
 
+/** The 50 states (DC, territories and military mail count as "beyond the fifty"). */
+export const FIFTY = Object.keys(TILES).filter((s) => s !== 'DC');
+export const BEYOND = ['DC', 'PR', 'VI', 'GU', 'AS', 'MP', 'AA', 'AE', 'AP'];
+/** Extra tiles under the map for territories and military mail (APO/FPO). */
+const EXTRA_TILES = { GU: [8, 0], MP: [8, 1], AS: [8, 2], APO: [8, 5], PR: [8, 8], VI: [8, 9] };
+const MILITARY = ['AA', 'AE', 'AP'];
+
 /**
  * The tile map as SVG. Visited states are filled yellow with their stop number; the rest are pale.
  * Decorative (aria-hidden): always show the states as text next to it too.
  */
-export function usMapSvg(states = [], { size = 26, label = 'Map' } = {}) {
-  const order = new Map(states.map((s, i) => [s, i + 1]));
+export function usMapSvg(states = [], { size = 26, label = 'Map', beyond = false } = {}) {
+  const on = new Set(states.map((x) => (MILITARY.includes(x) ? 'APO' : x)));
   const gap = 3, step = size + gap;
-  const tiles = Object.entries(TILES).map(([s, [r, c]]) => {
-    const n = order.get(s);
+  const all = beyond ? { ...TILES, ...EXTRA_TILES } : TILES;
+  const tiles = Object.entries(all).map(([s, [r, c]]) => {
+    const hit = on.has(s);
     const x = c * step, y = r * step;
-    return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="4"${n ? ' class="on"' : ''}/>`
-      + `<text x="${x + size / 2}" y="${y + size / 2 + 4}" text-anchor="middle"${n ? ' class="on"' : ''}>${s}</text></g>`;
+    return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="4"${hit ? ' class="on"' : ''}/>`
+      + `<text x="${x + size / 2}" y="${y + size / 2 + 4}" text-anchor="middle"${hit ? ' class="on"' : ''}>${s}</text></g>`;
   }).join('');
-  return `<svg class="us-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${11 * step} ${8 * step}" width="${11 * step}" height="${8 * step}" aria-hidden="true" focusable="false" data-map="${label}">${tiles}</svg>`;
+  const rows = beyond ? 9 : 8;
+  return `<svg class="us-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${11 * step} ${rows * step}" width="${11 * step}" height="${rows * step}" aria-hidden="true" focusable="false" data-map="${label}">${tiles}</svg>`;
 }
 
 /** "Montana, then Kansas, then Ohio" */
@@ -91,4 +100,18 @@ export function waitPhrase(days) {
   if (months < 24) return p(months, 'month');
   const y = Math.floor(months / 12), m = months % 12;
   return m ? `${p(y, 'year')} and ${p(m, 'month')}` : p(y, 'year');
+}
+
+// ---------- The club map (Liese, Dec 16) ----------
+const escMap = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const listStates = (list) => list.map((x) => `${escMap(stateName(x.state))} (${x.books})`).join(', ');
+
+/** Both maps, with the states written out (the maps themselves are decorative). */
+export function clubMapHtml({ sent = [], received = [], sentStates = 0, receivedStates = 0, of = 50 } = {}) {
+  const half = (title, list, count, verb, none) => `<div class="club-map-half"><h3>${title}</h3>
+    <p class="map-count"><strong>${count}</strong> of ${of} states</p>
+    ${usMapSvg(list.map((x) => x.state), { beyond: true, label: title })}
+    <p>${list.length ? `${verb}: ${listStates(list)}.` : none}</p></div>`;
+  return `<div class="club-map">${half('Where your books went', sent, sentStates, 'Books you mailed arrived in', 'Mail a book and its state lights up here.')}
+    ${half('Where your books came from', received, receivedStates, 'Books came to you from', 'When a book arrives from another member, their state lights up here.')}</div>`;
 }

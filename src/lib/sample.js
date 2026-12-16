@@ -80,3 +80,10 @@ export const SAMPLE_STAFF = [
   { name: 'Walt', role: 'Book Catalog', kind: 'staff', blurb: 'Fixes covers, merges editions and keeps the catalog tidy.', favorite: 'Lonesome Dove', since: 2012 },
   { name: 'BookLady52', role: 'Tour Guide', kind: 'tour_guide', blurb: 'Welcomes new members in the forums and loves a good cozy mystery.', favorite: 'The No. 1 Ladies’ Detective Agency', since: 2014 },
 ];
+
+// Sample club map for Margaret (preview only): invented states and counts.
+export const SAMPLE_MAP = {
+  sent: [['NY', 14], ['CA', 11], ['FL', 9], ['TX', 8], ['OH', 6], ['WA', 5], ['IL', 5], ['GA', 4], ['AZ', 3], ['MN', 3], ['ME', 2], ['MT', 2], ['AE', 1]].map(([state, books]) => ({ state, books })),
+  received: [['NC', 12], ['TN', 9], ['VA', 7], ['PA', 6], ['KS', 4], ['OR', 3], ['MI', 3], ['CO', 2], ['NM', 1]].map(([state, books]) => ({ state, books })),
+  sentStates: 12, receivedStates: 9, of: 50,
+};

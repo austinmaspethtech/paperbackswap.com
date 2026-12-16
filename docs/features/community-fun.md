@@ -16,7 +16,7 @@
 Six, on every forum post and review: 👍 Like, ❤️ Love it, 😂 Made me laugh, 😮 Wow, 😢 Sad, 📚 Adding it to my Wish List. Any signed-in member (A la Carte too, since reacting isn't posting), on anyone else's post or review (not your own). Toggle on and off; one of each per member. Screen readers hear the words. Reactions don't count toward Stamps (Helpful and Thank you do), so there's nothing to farm.
 
 ## Smilies (instead of an outside GIF service)
-12 animated smilies drawn for PaperBackSwap in the club colors (`public/smilies/`): Bookworm waving, hugging a book, happy dance, laughing, amazed, crying, thank you, applause, coffee and a book, up too late reading, book in the mail, heart. Pick them from "Add a smilie" under any reply box, or type `:wave:` and so on. They hold still for members who've asked their computer for less motion.
+12 animated smilies drawn for PaperBackSwap in the club colors (`public/smilies/`): waving hello, hugging a book, happy dance, laughing, amazed, crying, thank you, applause, coffee and a book, up too late reading, book in the mail, heart. Pick them from "Add a smilie" under any reply box, or type `:wave:` and so on. They hold still for members who've asked their computer for less motion.
 
 Why not GIPHY or Tenor: they need an account and key, send what members search for to an outside company, show their ads and branding, and even their "G" rating can't promise every GIF suits the club. Our own set is always family-friendly, private and fits the 2004 look. GIPHY could be added later as an option if Austin wants it.
 
@@ -27,7 +27,7 @@ Why not GIPHY or Tenor: they need an account and key, send what members search f
 - Stored in the database for now (up to 600 KB each). Moving them to Cloudflare R2 is on the list with the book covers.
 
 ## Pictures on the spotlights
-Book of the Day, Week and Month show the book's cover. Member of the Week shows their Bookworm drawing. Staff can add a picture to any chosen spotlight on the Staff Desk (with a description); for Member of the Week, only a photo the member sent in for it.
+Book of the Day, Week and Month show the book's cover. Member of the Week shows their standing and Stamp count. Staff can add a picture to any chosen spotlight on the Staff Desk (with a description); for Member of the Week, only a photo the member sent in for it.
 
 ## Member Blogs
 A new forum at the top of the list: each topic is a member's blog post (reading diaries, lists, favorites), replies are comments, and it gets reactions, smilies and photos like every forum. The Hot Topic spotlight already features the busiest one each week.

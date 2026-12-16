@@ -70,6 +70,14 @@ export const STAMPS = [
   { id: 'first_post', group: 'Special deliveries', name: 'First Post', stat: 'firstPosts', at: 1, says: 'Be the first member ever to post a book on the new site, then mail it.' },
   { id: 'great_job_10', group: 'Special deliveries', name: 'Beautifully Wrapped', stat: 'greatJob', at: 10, says: '10 members said you did an extra great job with their book.' },
   { id: 'kudos_10', group: 'The club', name: 'Tip of the Hat', stat: 'kudos', at: 10, says: '10 established members tipped their hat to you.' },
+  // Across the map (Liese, Dec 16): members loved sending a book to every state, and getting one from each.
+  { id: 'states_sent_10', group: 'Across the map', name: 'Ten States Reached', stat: 'statesSent', at: 10, says: 'Books you mailed have arrived in 10 different states.' },
+  { id: 'states_sent_25', group: 'Across the map', name: 'Halfway Across the Map', stat: 'statesSent', at: 25, says: 'Books you mailed have arrived in 25 states.' },
+  { id: 'states_sent_50', group: 'Across the map', name: 'Coast to Coast', stat: 'statesSent', at: 50, says: 'Books you mailed have arrived in all 50 states.' },
+  { id: 'states_got_10', group: 'Across the map', name: 'Mail from Ten States', stat: 'statesReceived', at: 10, says: 'Books have come to you from 10 different states.' },
+  { id: 'states_got_25', group: 'Across the map', name: 'Twenty-Five States Sent Your Way', stat: 'statesReceived', at: 25, says: 'Books have come to you from 25 states.' },
+  { id: 'states_got_50', group: 'Across the map', name: 'From Every State', stat: 'statesReceived', at: 50, says: 'Books have come to you from all 50 states.' },
+  { id: 'states_beyond_1', group: 'Across the map', name: 'Beyond the Fifty', stat: 'statesBeyond', at: 1, says: 'Send a book to, or get one from, Washington, D.C., a U.S. territory or a military APO/FPO address.' },
   { id: 'haul_1', group: 'The club', name: 'Mailbox Day', stat: 'hauls', at: 1, says: 'Share a Mailbox Day haul or a book video the team shows.' },
 ];
 
@@ -81,6 +89,7 @@ export const PLACES = {
   'Forums': { place: 'Front Porch', shape: 'rect', ink: 'blue' },
   'The club': { place: 'Club House', shape: 'round', ink: 'red' },
   'Special deliveries': { place: 'Rare Books Room', shape: 'oval', ink: 'green' },
+  'Across the map': { place: 'Map Room', shape: 'rect', ink: 'red' },
 };
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);

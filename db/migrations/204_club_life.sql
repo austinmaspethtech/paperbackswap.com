@@ -152,3 +152,17 @@ ALTER TABLE spotlights ADD CONSTRAINT spotlights_kind_check CHECK (kind IN ('mem
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS great_job boolean NOT NULL DEFAULT false;  -- also added by 018 on the main branch
 ALTER TABLE members ADD COLUMN IF NOT EXISTS profile_public boolean NOT NULL DEFAULT false;  -- also added by 017 on the main branch
 ALTER TABLE spotlights ADD COLUMN IF NOT EXISTS haul_id bigint REFERENCES hauls(id) ON DELETE SET NULL;
+
+-- The club map (Liese, Dec 16): the state each book was mailed to, kept as it was on the day it was
+-- requested so a later move doesn't redraw a member's map. States only, never an address.
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS ship_state char(2);
+CREATE OR REPLACE FUNCTION requests_ship_state() RETURNS trigger AS $$
+BEGIN
+  IF NEW.ship_state IS NULL THEN
+    SELECT state INTO NEW.ship_state FROM member_addresses WHERE member_id = NEW.requester_id;
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS requests_ship_state ON requests;
+CREATE TRIGGER requests_ship_state BEFORE INSERT ON requests FOR EACH ROW EXECUTE FUNCTION requests_ship_state();
+UPDATE requests r SET ship_state = a.state FROM member_addresses a WHERE a.member_id = r.requester_id AND r.ship_state IS NULL;

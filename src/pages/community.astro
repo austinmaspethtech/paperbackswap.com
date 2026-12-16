@@ -44,6 +44,28 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p><a class="btn btn-primary" href={L('/honor-roll/')}>See the Honor Roll</a> <a class="btn btn-plain" href={L('/stamps/')}>Stamps and your Book Passport</a></p>
     <p class="muted">Want your nickname on the Honor Roll? It’s up to you, on My Account, and you can change your mind anytime.</p>
   </section>
+  <section class="panel" aria-labelledby="around-h">
+    <h2 id="around-h">Around the club</h2>
+    <ul class="around">
+      <li><a href={L('/book-clubs/')}><strong>Book Clubs</strong></a>: small groups by interest, each with its own discussion.</li>
+      <li><a href={L('/album/')}><strong>Photo Album</strong></a>: reading nooks, shelves and swaps, plus Mailbox Day hauls.</li>
+      <li><a href={L('/videos/')}><strong>Member Videos</strong></a>: book hauls and reviews members made, and the <a href={L('/creators/')}>PBS Creators</a>.</li>
+      <li><a href={L('/gatherings/')}><strong>Gatherings</strong></a>: members meeting up at libraries, cafés and bookstores.</li>
+    </ul>
+  </section>
+  <section class="panel" aria-labelledby="gb-h">
+    <h2 id="gb-h">The Guestbook</h2>
+    <p>Sign your name and say hello, like the guestbook by the door. One line a day.</p>
+    <ul class="guestbook" data-sample-only>
+      <li>“Swapping since my kids were small. Still the best thing in my mailbox.” <span class="muted">JuneBug, Kentucky</span> <span class="sample">Sample</span></li>
+      <li>“Hello from the porch with a cup of coffee and a Maisie Dobbs.” <span class="muted">RuthInMontana, Montana</span> <span class="sample">Sample</span></li>
+    </ul>
+    <ul class="guestbook" data-live-only data-guestbook><li>Loading…</li></ul>
+    <form data-live-only data-gb-form hidden>
+      <p><label for="gb-body">Your line for the Guestbook</label><br /><input id="gb-body" maxlength="200" required style="width:100%" /></p>
+      <p><button class="btn btn-primary" type="submit">Sign the Guestbook</button> <span role="status" aria-live="polite" data-gb-msg></span></p>
+    </form>
+  </section>
   <section class="panel" data-sample-only>
     <h2>Hidden Gems <span class="sample">Sample</span></h2>
     <p>Books members love that most people haven’t found yet. Chosen by members, not by a computer.</p>
@@ -59,6 +81,35 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   import { getState, update } from '../lib/store.js';
   import { MEMBERSHIPS } from '../lib/rules.js';
   import '../live/community.js';
+  import { isLive, me, api, esc, say } from '../lib/api.js';
+  if (isLive()) {
+    const box = document.querySelector('[data-guestbook]');
+    const draw = async (signedIn) => {
+      const r = await api('guestbook');
+      const list = r.ok ? r.data : [];
+      box.innerHTML = list.length ? list.map((g) => `<li>“${esc(g.body)}” <span class="muted">${esc(g.by)}${g.state ? `, ${esc(g.state)}` : ''}</span>${signedIn ? ` <button type="button" class="linkish" data-gb-report="${g.id}">Report<span class="skip"> this line</span></button>` : ''}</li>`).join('')
+        : '<li>Be the first to sign the Guestbook.</li>';
+    };
+    me().then((m) => {
+      draw(!!m);
+      if (!m) return;
+      const f = document.querySelector('[data-gb-form]');
+      const msg = document.querySelector('[data-gb-msg]');
+      f.hidden = false;
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('guestbook', { method: 'POST', body: { body: document.getElementById('gb-body').value } });
+        msg.textContent = r.ok ? 'Thank you for signing.' : say(r);
+        if (r.ok) { f.reset(); draw(true); }
+      });
+      box.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-gb-report]');
+        if (!b) return;
+        const r = await api(`guestbook/${b.dataset.gbReport}/report`, { method: 'POST' });
+        msg.textContent = r.ok ? 'Thanks. The team will take a look.' : say(r);
+      });
+    });
+  }
   const s = getState();
   const form = document.querySelector('[data-reply]');
   const msg = document.querySelector('[data-msg]');

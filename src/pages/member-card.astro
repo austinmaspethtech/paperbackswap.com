@@ -4,7 +4,8 @@ import { books } from '../data/catalog.js';
 import { MEMBERSHIPS, DEADLINES } from '../lib/rules.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 import { stampsFor } from '../lib/rewards.js';
-import { SAMPLE_STAMP_STATS } from '../lib/sample.js';
+import { SAMPLE_STAMP_STATS, SAMPLE_MAP } from '../lib/sample.js';
+import { clubMapHtml } from '../lib/feeling.js';
 import { stampHtml } from '../lib/passport.js';
 const sampleStamps = stampsFor(SAMPLE_STAMP_STATS).earned.map((s, i) => ({ ...s, on: `2025-${String((i % 12) + 1).padStart(2, '0')}-${String(3 + (i % 20)).padStart(2, '0')}` }));
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
@@ -30,6 +31,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <ul class="passport-stamps" data-card-pp set:html={sampleStamps.slice(-4).map(stampHtml).join('')}></ul>
     <p data-card-welcome hidden></p>
     <p><a href={L('/stamps/')}>Open your Book Passport</a> · <a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/year-in-books/')}>Your Year in Books</a></p>
+  </section>
+
+  <section class="panel" aria-labelledby="map-h">
+    <h2 id="map-h">Your map of the club <span class="sample" data-sample-only>Sample</span></h2>
+    <p class="muted">Every state your books have gone to, and every state books have come to you from. States only, never an address.</p>
+    <div data-card-map set:html={clubMapHtml(SAMPLE_MAP)}></div>
   </section>
 
   <section class="panel">
