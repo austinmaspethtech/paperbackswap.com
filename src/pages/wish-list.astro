@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import { books } from '../data/catalog.js';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Base title="My Wish List" current="/wish-list/">
+  <h1>My Wish List</h1>
+  <p class="lead" data-count></p>
+  <p class="notice" data-granted hidden></p>
+  <table data-table>
+    <thead><tr><th scope="col">Book</th><th scope="col">Wished for</th><th scope="col">Place in line</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="panel" data-empty hidden>
+    <h2>Your shelf of wishes is empty.</h2>
+    <p>What’s the book you’ve never found at a thrift store? Start there.</p>
+    <p><a class="btn btn-primary" href={`${base}/find/`}>Find a book</a></p>
+  </div>
+  <p class="muted">The line is first come, first served by the date you wished. If someone ahead of you was on hold or on vacation, they step back in at their old place when they return.</p>
+  <p><button class="btn btn-plain" data-grant>Test only: grant a wish</button></p>
+  <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
+</Base>
+<script>
+  import { getState, update } from '../lib/store.js';
+  import { MEMBERSHIPS } from '../lib/rules.js';
+  const books = JSON.parse(document.getElementById('catalog').textContent);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const by = Object.fromEntries(books.map((b) => [b.slug, b]));
+  function render() {
+    const s = getState();
+    const limit = MEMBERSHIPS[s.membership].wishLimit;
+    const n = s.wishes.length;
+    document.querySelector('[data-count]').textContent = `${n} of ${limit} wishes` + (n >= limit ? '. Your Wish List is full. Remove a wish you’ve lost interest in to make room.' : n >= limit * 0.9 ? `. You have room for ${limit - n} more.` : '.');
+    document.querySelector('[data-empty]').hidden = n > 0;
+    document.querySelector('[data-table]').hidden = n === 0;
+    const rows = [...s.wishes].sort((a, b) => a.addedAt.localeCompare(b.addedAt)).map((w) => {
+      const b = by[w.slug]; if (!b) return '';
+      const ahead = (s.ahead && s.ahead[w.slug]) ?? b.wishers;
+      const place = b.copies > 0 && ahead === 0 ? `<strong>Available now.</strong> <a href="${base}/book/${b.slug}/">Order it</a>` : `You’re #${ahead + 1} in line.`;
+      return `<tr><td><a href="${base}/book/${b.slug}/"><em>${b.title}</em></a><br><span class="muted">${b.author}</span></td><td>${w.addedAt}</td><td>${place}</td><td><button class="btn btn-plain" data-remove="${w.id}">Remove</button></td></tr>`;
+    });
+    document.querySelector('[data-table] tbody').innerHTML = rows.join('');
+  }
+  render();
+  document.addEventListener('click', (e) => {
+    const id = e.target.dataset?.remove;
+    if (id) { update((s) => ({ ...s, wishes: s.wishes.filter((w) => w.id !== id) })); render(); }
+  });
+  document.querySelector('[data-grant]').addEventListener('click', () => {
+    const s = getState();
+    const w = [...s.wishes].sort((a, b) => a.addedAt.localeCompare(b.addedAt))[0];
+    if (!w) return;
+    location.href = `${base}/wish-granted/?book=${w.slug}&since=${w.addedAt}`;
+  });
+</script>

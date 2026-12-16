@@ -43,3 +43,19 @@ A vocabulary pass (no tech jargon; "Library Card," not "account"). A privacy pas
 
 ## Step 13: The morning report (done)
 The full site was rebuilt and every check rerun (57 unit tests, 93 browser checks, accessibility on all pages, 2,848 links). The preview was published to the same private chat page as Foundations, the zip was made, and MORNING-REPORT.md was written. **Where things stand:** all steps in the work order are finished. Next steps are in MORNING-REPORT.md, section 6.
+
+# Rebuild (Dec 16, 2026)
+
+The overnight build's code was lost, so the test site was rebuilt in this repo, with Austin's approval.
+
+## R1: Foundations (done)
+Astro project, one theme file with the design.md tokens, the Classic header (yellow strip with the horizontal logo, glossy blue nav that folds into one Menu button on phones), cream panels with yellow borders, Trebuchet type, 18px body text, noindex on every page and a robots.txt that blocks everything. A "Viewing as" switcher (Standard, Limited, A la Carte, Guest) sits in a thin band at the top.
+
+## R2: Rules engine and tests (done)
+`src/lib/rules.js` holds prices ($25/$15, 99¢ Swap Fee, 55¢ Printable Postage fee, $5 or $4.85 credits, 30 a month), wish-list limits, the confirmed deadlines (4 days to respond, mail-by 5 days after accepting, 2 more to mark mailed, 48-hour offers, lost after 26 or 35 days), wish-list order, Free Swaps and ISBN checks. 22 unit tests.
+
+## R3: Pages (done)
+Home, Find Books (search plus genre, format and "available now"), 20 book pages, My Wish List with place in line, the Wish Granted moment (the blue stamp on the yellow Library Card), My Library Card (balances, Stamps, Mailed and Mark as received, membership comparison), My Bookshelf (Golden Book Rule, posting by ISBN with kind messages), Kiosk (credit calculator), Community, Help, Your First Week, Import (design only) and a not-found page. Copy follows the Librarian voice guide.
+
+## R4: Checks (done)
+`npm run check` builds and checks 32 pages: noindex, robots.txt, 490 internal links, alt text, labels, one h1 per page, and 14 theme color pairs for AA contrast. Not yet done: an automated axe scan and click-through browser checks (no browser available in this build environment), and testing with real older members.

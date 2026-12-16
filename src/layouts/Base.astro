@@ -1,0 +1,83 @@
+---
+import '../styles/global.css';
+const { title, current = '', bodyClass = '' } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const nav = [
+  ['Home', '/'],
+  ['Find Books', '/find/'],
+  ['My Wish List', '/wish-list/'],
+  ['My Library Card', '/library-card/'],
+  ['Community', '/community/'],
+  ['Help', '/help/'],
+];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{title} · PaperBackSwap (test site)</title>
+  <link rel="icon" href={`${base}/brand/pbs-logo-stacked.svg`} type="image/svg+xml" />
+</head>
+<body class={bodyClass}>
+  <a class="skip" href="#main">Skip to the main content</a>
+  <div class="test-band" role="note">
+    <div class="wrap">
+      <strong>Private test site.</strong> Nothing here is real or saved to PaperBackSwap.
+      <label for="viewas">Viewing as</label>
+      <select id="viewas" data-viewas>
+        <option value="standard">Standard</option>
+        <option value="limited">Limited</option>
+        <option value="alacarte">A la Carte</option>
+        <option value="guest">Guest (not a member)</option>
+      </select>
+    </div>
+  </div>
+  <header>
+    <div class="site-top">
+      <div class="wrap">
+        <a class="logo" href={`${base}/`}><img src={`${base}/brand/pbs-logo-horizontal.svg`} alt="PaperBackSwap home" width="1212" height="330" /></a>
+        <form class="top-search" action={`${base}/find/`} role="search">
+          <label for="q-top" class="skip">Search books</label>
+          <input id="q-top" type="search" name="q" placeholder="Title, author or ISBN" />
+          <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <div class="wrap">
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-menu">☰ Menu</button>
+        <ul id="main-menu">
+          {nav.map(([label, href]) => (
+            <li><a href={`${base}${href}`} aria-current={current === href ? 'page' : undefined}>{label}</a></li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="wrap fade-in">
+    <slot />
+  </main>
+  <footer class="site-foot">
+    <div class="wrap">
+      <p>Every book here was somebody’s favorite once. Pass it along.</p>
+      <p><a href={`${base}/kiosk/`}>Kiosk</a> · <a href={`${base}/bookshelf/`}>My Bookshelf</a> · <a href={`${base}/first-week/`}>Your First Week</a> · <a href={`${base}/import/`}>Import your to-read list</a> · <a href={`${base}/help/`}>Help</a></p>
+      <p>PaperBackSwap test site. Every member, post and number marked “Sample” is invented.</p>
+    </div>
+  </footer>
+  <script>
+    import { getState, setMembership } from '../lib/store.js';
+    const sel = document.querySelector('[data-viewas]');
+    sel.value = getState().membership;
+    sel.addEventListener('change', () => { setMembership(sel.value); location.reload(); });
+    const btn = document.querySelector('.menu-btn');
+    const navEl = document.querySelector('.nav');
+    btn?.addEventListener('click', () => {
+      const open = navEl.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    document.documentElement.dataset.membership = getState().membership;
+  </script>
+</body>
+</html>

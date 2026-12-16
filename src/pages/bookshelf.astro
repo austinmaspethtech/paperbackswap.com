@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { books } from '../data/catalog.js';
+import { NEW_MEMBER_BONUS } from '../lib/rules.js';
+---
+<Base title="My Bookshelf" current="/library-card/">
+  <h1>My Bookshelf</h1>
+  <p class="lead">Posting a book is a promise to mail it if someone asks.</p>
+  <form class="panel" data-post>
+    <fieldset style="border:0;padding:0">
+      <legend><strong>The Golden Book Rule</strong>: would you be happy to get this book in the mail?</legend>
+      <p><input type="checkbox" id="g1" required /> <label for="g1">No missing pages, water damage, smoke smell or heavy marking</label></p>
+      <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within a week of saying yes</label></p>
+    </fieldset>
+    <p><label for="isbns">ISBNs, up to 20 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
+    <p><button class="btn btn-primary" type="submit">Post to my shelf</button></p>
+    <div data-msg aria-live="polite"></div>
+  </form>
+  <p class="muted">New members: post {NEW_MEMBER_BONUS.postAtLeast} books and we’ll give you {NEW_MEMBER_BONUS.credits} credits to begin.</p>
+  <section class="panel"><h2>On your shelf</h2><ul data-shelf></ul></section>
+  <p class="later">Scanning a barcode with your phone camera, and entering books without an ISBN. <span class="tag">Coming later</span></p>
+  <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
+</Base>
+<script>
+  import { getState, update } from '../lib/store.js';
+  import { isbnMessage } from '../lib/rules.js';
+  const books = JSON.parse(document.getElementById('catalog').textContent);
+  const by = Object.fromEntries(books.map((b) => [b.slug, b]));
+  const render = () => { document.querySelector('[data-shelf]').innerHTML = getState().bookshelf.map((s) => `<li>${by[s].title} <span class="muted">${by[s].author}</span></li>`).join(''); };
+  render();
+  document.querySelector('[data-post]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const list = document.getElementById('isbns').value.split(/[\s,]+/).filter(Boolean);
+    const out = [];
+    if (list.length > 20) { out.push('That’s more than 20. Post the first 20, then the rest.'); }
+    for (const raw of list.slice(0, 20)) {
+      const d = raw.replace(/-/g, '');
+      const m = isbnMessage(d);
+      if (m) { out.push(`${raw}: ${m}`); continue; }
+      const b = books.find((x) => x.isbns.includes(d));
+      if (!b) { out.push(`${raw}: a real ISBN, but it isn’t in the sample catalog yet.`); continue; }
+      update((s) => ({ ...s, bookshelf: s.bookshelf.includes(b.slug) ? s.bookshelf : [...s.bookshelf, b.slug] }));
+      out.push(`${b.title}: posted. ${b.wishers} members already have this on their Wish List, so it may not stay on your shelf long.`);
+    }
+    document.querySelector('[data-msg]').innerHTML = out.map((x) => `<p>${x.replace(/</g, '&lt;')}</p>`).join('') || '<p>Type at least one ISBN.</p>';
+    render();
+  });
+</script>

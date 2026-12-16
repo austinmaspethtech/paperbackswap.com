@@ -1,0 +1,32 @@
+/* The ONE theme file (design.md §4). No colors anywhere else. */
+:root {
+  --brand-yellow: #FFCC33;
+  --brand-yellow-soft: #FEDC71;
+  --panel-cream: #FFFFCC;
+  --page-bg: #FFFFFF;
+  --surface-grey: #F4F4F4;
+  --brand-blue: #0066CC;
+  --brand-blue-dark: #005EBC; /* ~8% darker, gloss gradient end (nav + primary buttons only) */
+  --brand-blue-edge: #3385D6; /* 1px lighter top edge on gloss */
+  --brand-blue-light: #87ABFC; /* ink text only, never white */
+  --link: #004A94;
+  --link-visited: #551A8B; /* To be confirmed: Classic's visited color not sampled */
+  --ink: #000000;
+  --ink-soft: #333333;
+  --ink-muted: #595959;
+  --border: #CCCCCC;
+  --error: #CC0000;
+  --on-blue: #FFFFFF;
+
+  --font: "Trebuchet MS", "Lucida Grande", Tahoma, Verdana, sans-serif;
+  --fs-fine: 14px;
+  --fs-body: 18px; /* design.md minimum is 17; 18 chosen for older members */
+  --fs-lead: 20px;
+  --fs-h2: 24px;
+  --fs-h1: 32px;
+  --fs-hero: 48px;
+
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px;
+  --radius: 8px;
+  --fade: 200ms ease-out;
+}

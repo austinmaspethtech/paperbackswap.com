@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
+---
+<Base title="Kiosk" current="/library-card/">
+  <h1>Kiosk</h1>
+  <p class="lead">Memberships, Book Credits and PBS Money. Prices are stated once, plainly. <span class="tag">Sample: nothing can be bought on the test site</span></p>
+  <div class="grid grid-2">
+    <section class="panel">
+      <h2>Memberships</h2>
+      <p><strong>Standard, ${MEMBERSHIPS.standard.price} a year.</strong> No Swap Fees, and room for 500 wishes.</p>
+      <p><strong>Limited, ${MEMBERSHIPS.limited.price} a year.</strong> 30 requests with no Swap Fee, then 99¢ each, and room for 200 wishes.</p>
+      <p><strong>A la Carte, free.</strong> A 99¢ Swap Fee with each request, and room for 100 wishes.</p>
+      <p>Moving from Limited to Standard partway through the year: ${PRICES.limitedToStandardUpgrade.toFixed(2)}.</p>
+      <p><button class="btn btn-primary" disabled>Renew (coming later)</button></p>
+    </section>
+    <section class="panel">
+      <h2>Book Credits</h2>
+      <p>${PRICES.credit.toFixed(2)} each, or ${PRICES.creditBulk.toFixed(2)} each when you buy 3 or more. Up to {PRICES.creditMonthlyMax} a month.</p>
+      <p><label for="n">How many?</label><br /><input id="n" type="text" inputmode="numeric" value="3" style="width:120px" /></p>
+      <p class="lead" data-price aria-live="polite"></p>
+      <p><button class="btn btn-primary" disabled>Buy credits (coming later)</button></p>
+    </section>
+    <section class="panel">
+      <h2>PBS Money</h2>
+      <p>A balance on your Library Card for Swap Fees and Printable Postage (a {Math.round(PRICES.postagePrintingFee * 100)}¢ fee per label, plus the postage).</p>
+      <p class="later">Adding PBS Money <span class="tag">Coming later</span></p>
+    </section>
+    <section class="panel">
+      <h2>More from the club</h2>
+      <p><strong>Box-O-Books</strong>, ${PRICES.boxOBooksYear.toFixed(2)} a year: trade a box of books for a box of books with another member. No credits change hands.</p>
+      <p><strong>Book Journal</strong>, ${PRICES.bookJournalYear.toFixed(2)} a year. <span class="tag">To be confirmed: what it includes</span></p>
+      <p><strong>Gift certificates</strong> for memberships and Book Credits.</p>
+    </section>
+  </div>
+</Base>
+<script>
+  import { creditPrice } from '../lib/rules.js';
+  const input = document.getElementById('n');
+  const out = document.querySelector('[data-price]');
+  const show = () => {
+    const n = Number(input.value);
+    const p = creditPrice(n);
+    out.textContent = p === null ? 'You can buy between 1 and 30 credits a month.' : `${n} credit${n > 1 ? 's' : ''}: $${p.toFixed(2)}`;
+  };
+  input.addEventListener('input', show); show();
+</script>

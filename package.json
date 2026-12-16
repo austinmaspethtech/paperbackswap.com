@@ -1,0 +1,24 @@
+{
+  "name": "new-pbs-test-site",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run",
+    "check": "astro build && node scripts/check-site.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "astro": "^7.5.2"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

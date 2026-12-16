@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+import { SAMPLE_POSTS, SAMPLE_MEMBERS } from '../lib/sample.js';
+---
+<Base title="Community" current="/community/">
+  <h1>Community</h1>
+  <p class="lead">This is where members talk books, play Games, and help each other out. Be kind, and you’ll fit right in.</p>
+  <section class="panel">
+    <h2>Discussion Forums <span class="sample">Sample</span></h2>
+    <table>
+      <thead><tr><th scope="col">Topic</th><th scope="col">Started by</th><th scope="col">Replies</th></tr></thead>
+      <tbody>{SAMPLE_POSTS.map((p) => <tr><td>{p.topic}</td><td>{p.who}</td><td>{p.replies}</td></tr>)}</tbody>
+    </table>
+    <form data-reply style="margin-top:16px">
+      <p><label for="reply">Say hello in “What are you reading this week?”</label><br /><textarea id="reply" rows="3" style="width:100%"></textarea></p>
+      <p><button class="btn btn-primary" type="submit">Post reply</button></p>
+      <p data-msg aria-live="polite"></p>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>December Honor Roll <span class="sample">Sample</span></h2>
+    <p>Want your name on the monthly Honor Roll? It’s up to you, and you can change your mind anytime.</p>
+    <ul>{SAMPLE_MEMBERS.map((m) => <li><strong>{m.name}</strong> of {m.town}, member since {m.since}. Stamps: {m.stamps.join(', ')}</li>)}</ul>
+  </section>
+  <section class="panel">
+    <h2>Hidden Gems <span class="sample">Sample</span></h2>
+    <p>Books members love that most people haven’t found yet. Chosen by members, not by a computer.</p>
+    <p class="later">Member picks <span class="tag">Coming later</span></p>
+  </section>
+  <section class="panel">
+    <h2>Giving</h2>
+    <p>Members have given more than 311,000 Book Credits to schools, military families and Friends of PBS since the club began.</p>
+  </section>
+</Base>
+<script>
+  import { getState, update } from '../lib/store.js';
+  import { MEMBERSHIPS } from '../lib/rules.js';
+  const s = getState();
+  const form = document.querySelector('[data-reply]');
+  const msg = document.querySelector('[data-msg]');
+  if (!MEMBERSHIPS[s.membership].canPostInForums) {
+    form.innerHTML = '<p>Posting is part of a Standard or Limited membership. You’re very welcome to read along.</p>';
+  } else {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!document.getElementById('reply').value.trim()) { msg.textContent = 'Write a line or two first.'; return; }
+      update((x) => ({ ...x, saidHello: true }));
+      msg.textContent = 'Your first post is up (test only, not saved). Members here are friendly, so expect a reply.';
+    });
+  }
+</script>

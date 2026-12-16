@@ -122,3 +122,15 @@ What we chose for the New PBS test site, and why. Newest at the bottom.
 - **Links:** an automatic check confirms all 2,848 links and images on the built site point to real pages.
 - **Private:** every page has the noindex tag; robots.txt disallows everything; a `_headers` file adds the same instruction for Cloudflare. Nothing was deployed or published to the internet.
 - **Repeatable checks:** `npm test` (57 unit tests), `scripts/check-flows.py` (93 browser checks), `scripts/check-pages.py` (accessibility, layout, noindex) and `scripts/check-links.py`.
+
+## 2026-12-16: Rebuild (Austin approved)
+- **Rebuilt from the reference docs** in `austinmaspethtech/paperbackswap.com`, because the overnight build's code was lost.
+- **Look follows design.md v1.1**, not the overnight build's green and serif. Body text is 18px (design.md's minimum is 17) for older members.
+- **Small Stamps use the `link` blue for text** (6.9:1 on yellow-soft) because `brand-blue` small text on yellow-soft is only 4.16:1. The border stays `brand-blue`. The big Wish Granted stamp is large text, so `brand-blue` is fine there.
+- **Sample catalog of 20 books.** 14 are real "most wished for" titles from the admin's Wish List report (book facts only), with their editions grouped (Theo of Golden has 3 ISBNs). Waiting counts and copy counts are invented samples.
+- **Sender credit on receipt** (club default). "Mailed" no longer gives a credit right away, unlike the overnight build.
+- **"To be confirmed" uses muted ink, not red.** Red is only for real errors.
+- **Badges became Stamps**, per the voice guide.
+- **Sample reviews were not recreated.** Book pages say "Member reviews will appear here."
+- **Payments and postage placeholders:** Stripe and EasyPost in test mode, behind `src/lib/providers.js`. Not connected; no accounts or keys.
+- **Footer line** is an original line, not a quotation.

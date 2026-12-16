@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Import your to-read list">
+  <p class="notice"><strong>Design only.</strong> Nothing can be uploaded on the test site.</p>
+  <h1>Bring your to-read list with you</h1>
+  <p class="lead">Keep a list on Goodreads or StoryGraph? Bring it here and we’ll add those books to your Wish List.</p>
+  <ol>
+    <li>Download your list from Goodreads or StoryGraph (they call it an “export”).</li>
+    <li>Choose the file below.</li>
+    <li>Check what we found, then add them.</li>
+  </ol>
+  <div class="later">Choose your file <span class="tag">Coming later</span></div>
+  <section class="panel" style="margin-top:24px">
+    <h2>What we found <span class="sample">Sample</span></h2>
+    <p>14 books matched. 3 to-read books will go to your Wish List and 11 read books to Books I’ve Read.</p>
+    <h3>We couldn’t match these 3</h3>
+    <ul>
+      <li>A self-published memoir with no ISBN. You can add it to the Club Wish List by hand.</li>
+      <li>An ebook-only edition. The club only swaps printed books and audiobooks on CD.</li>
+      <li>A title whose ISBN didn’t check out. Could one digit be off?</li>
+    </ul>
+  </section>
+</Base>

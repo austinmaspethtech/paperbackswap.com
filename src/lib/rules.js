@@ -1,0 +1,143 @@
+// Club rules engine. Sources: club-rules.md, QUESTIONS.md answers (Nov 25), and the admin
+// Help Center (FAQ 257 Swapping Deadlines, FAQ 242 Wish List line), read Dec 16, 2026.
+// Anything still unsettled is marked TBC and shown on the site as "To be confirmed".
+
+export const MEMBERSHIPS = {
+  standard: { label: 'Standard', price: 25, wishLimit: 500, freeRequests: Infinity, seesCopyCounts: true, canPostInForums: true },
+  limited: { label: 'Limited', price: 15, wishLimit: 200, freeRequests: 30, seesCopyCounts: false, canPostInForums: true },
+  alacarte: { label: 'A la Carte', price: 0, wishLimit: 100, freeRequests: 0, seesCopyCounts: false, canPostInForums: false },
+  guest: { label: 'Guest', price: 0, wishLimit: 100, freeRequests: 0, seesCopyCounts: false, canPostInForums: false },
+};
+
+export const PRICES = {
+  swapFee: 0.99,
+  postagePrintingFee: 0.55,
+  credit: 5.0,
+  creditBulk: 4.85, // each, when buying 3 or more
+  creditBulkMin: 3,
+  creditMonthlyMax: 30,
+  boxOBooksYear: 8.0,
+  bookJournalYear: 8.0,
+  limitedToStandardUpgrade: 10.0,
+};
+
+export const DEADLINES = {
+  respondDays: 4, // sender has 4 full days to accept (FAQ 257)
+  mailByDaysAfterAccept: 5,
+  markMailedGraceDays: 2,
+  wishOfferHours: 48,
+  lostAfterDaysContiguous: 26,
+  lostAfterDaysOutside: 35, // QUESTIONS.md #7 (sourced)
+};
+
+export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2 };
+
+/** Credits a request costs: 1 per book, 2 for audiobooks on CD. */
+export function creditsFor(book) {
+  return book.format === 'Audio CD' ? 2 : 1;
+}
+
+/**
+ * What it costs a member to order one book.
+ * @returns {{allowed:boolean, reason?:string, credits:number, fee:number, usesFreeSwap:boolean}}
+ */
+export function requestCost(book, member) {
+  const m = MEMBERSHIPS[member.membership];
+  const credits = creditsFor(book);
+  if (!m || member.membership === 'guest') return { allowed: false, reason: 'join', credits, fee: 0, usesFreeSwap: false };
+  if (member.credits < credits) return { allowed: false, reason: 'credits', credits, fee: 0, usesFreeSwap: false };
+  if (member.membership === 'standard') return { allowed: true, credits, fee: 0, usesFreeSwap: false };
+  // Free Swaps are used automatically before PBS Money (QUESTIONS.md #3, sourced).
+  if ((member.freeSwaps || 0) > 0) return { allowed: true, credits, fee: 0, usesFreeSwap: true };
+  const fee = PRICES.swapFee;
+  if ((member.pbsMoney || 0) < fee) return { allowed: false, reason: 'money', credits, fee, usesFreeSwap: false };
+  return { allowed: true, credits, fee, usesFreeSwap: false };
+}
+
+/** Apply an order to a member, returning a new member object. */
+export function applyRequest(book, member) {
+  const c = requestCost(book, member);
+  if (!c.allowed) throw new Error(`Request not allowed: ${c.reason}`);
+  return {
+    ...member,
+    credits: member.credits - c.credits,
+    freeSwaps: (member.freeSwaps || 0) - (c.usesFreeSwap ? 1 : 0),
+    pbsMoney: Math.round(((member.pbsMoney || 0) - c.fee) * 100) / 100,
+  };
+}
+
+/**
+ * Wish List line: first come, first served by the date the wish was added (FAQ 242).
+ * Wishes on hold (or hidden by Vacation Hold without auto-request) keep their date but
+ * don't count toward anyone's place until they return. Ties break by wish id.
+ */
+export function wishQueue(wishes) {
+  return wishes
+    .filter((w) => !w.onHold && !(w.vacation && !w.autoRequest))
+    .slice()
+    .sort((a, b) => (a.addedAt < b.addedAt ? -1 : a.addedAt > b.addedAt ? 1 : a.id < b.id ? -1 : 1));
+}
+
+/** 1-based place in line for a member's wish, or null if not active. */
+export function placeInLine(wishes, wishId) {
+  const i = wishQueue(wishes).findIndex((w) => w.id === wishId);
+  return i === -1 ? null : i + 1;
+}
+
+/** Can the member add one more wish? */
+export function canAddWish(count, membership) {
+  return count < MEMBERSHIPS[membership].wishLimit;
+}
+
+/** Kiosk: price for buying n Book Credits. Returns null when not allowed. */
+export function creditPrice(n, boughtThisMonth = 0) {
+  if (!Number.isInteger(n) || n < 1) return null;
+  if (n + boughtThisMonth > PRICES.creditMonthlyMax) return null;
+  const each = n >= PRICES.creditBulkMin ? PRICES.creditBulk : PRICES.credit;
+  return Math.round(n * each * 100) / 100;
+}
+
+/** Mailing timeline for an accepted request (dates as YYYY-MM-DD). */
+export function mailingTimeline(requestedOn) {
+  const add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const acceptBy = add(requestedOn, DEADLINES.respondDays);
+  return { acceptBy, mailByIfAcceptedToday: add(requestedOn, DEADLINES.mailByDaysAfterAccept), markMailedBy: add(requestedOn, DEADLINES.mailByDaysAfterAccept + DEADLINES.markMailedGraceDays) };
+}
+
+/** ISBN-10 / ISBN-13 check digit validation. */
+export function isValidIsbn(raw) {
+  const s = String(raw).replace(/[-\s]/g, '').toUpperCase();
+  if (/^\d{13}$/.test(s)) {
+    const sum = [...s].reduce((t, d, i) => t + Number(d) * (i % 2 ? 3 : 1), 0);
+    return sum % 10 === 0;
+  }
+  if (/^\d{9}[\dX]$/.test(s)) {
+    const sum = [...s].reduce((t, d, i) => t + (d === 'X' ? 10 : Number(d)) * (10 - i), 0);
+    return sum % 11 === 0;
+  }
+  return false;
+}
+
+/** Friendly message for a typed ISBN, in the Librarian's voice. */
+export function isbnMessage(raw) {
+  const s = String(raw).replace(/[-\s]/g, '');
+  if (!s) return 'Type the ISBN from the back cover or the copyright page.';
+  if (!/^[\dXx]+$/.test(s)) return 'An ISBN is only numbers (and sometimes an X at the end).';
+  if (s.length !== 10 && s.length !== 13) return `That one has ${s.length} digits; an ISBN has 10 or 13.`;
+  if (!isValidIsbn(s)) return "That doesn't look quite right. Could one digit be off?";
+  return null;
+}
+
+/** Simple search across title, author, genre and ISBN. */
+export function searchBooks(list, q, filters = {}) {
+  const needle = String(q || '').trim().toLowerCase();
+  const digits = needle.replace(/[-\s]/g, '');
+  return list.filter((b) => {
+    if (filters.genre && b.genre !== filters.genre) return false;
+    if (filters.format && b.format !== filters.format) return false;
+    if (filters.available && !(b.copies > 0)) return false;
+    if (!needle) return true;
+    if (/^\d{9,13}x?$/.test(digits) && b.isbns.some((i) => i === digits)) return true;
+    return [b.title, b.author, b.genre].some((f) => f.toLowerCase().includes(needle));
+  });
+}

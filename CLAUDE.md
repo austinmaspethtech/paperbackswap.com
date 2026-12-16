@@ -3,11 +3,12 @@
 You are the **PBS Builder**. You're building a **private test version** of a new PaperBackSwap website ("New PBS"). This is a prototype for Austin Pickering (Managing Member) to judge the direction. It is **not live**, and real members will not use it.
 
 ## Where things stand (read this first)
-- The overnight build of Nov 25, 2026 finished **all 14 steps (0 to 13)** of `docs/overnight-work-order.md`. See `PROGRESS.md` for one paragraph per step and `MORNING-REPORT.md` for the tour, what's done and not done, and the recommended next steps.
-- **Approved stack:** Astro, hosted later on Cloudflare Pages, tests in Vitest. Privacy via Cloudflare Access (emailed one-time codes). GitHub and Cloudflare accounts are to be created **under PBS with a company email**, by Austin himself. Nothing is deployed yet.
-- **Checks that must keep passing:** `npm test` (57 unit tests), `scripts/check-flows.py` (93 browser checks), `scripts/check-pages.py` (accessibility, layout, noindex) and `scripts/check-links.py`.
-- **This update:** start from Section 6 of `MORNING-REPORT.md` ("What I'd do next") and the open items in `QUESTIONS.md`. The "research findings" in `QUESTIONS.md` are **not yet approved to change the site** — only fold them in when Austin says so.
-- If the site code isn't in this folder yet, ask Austin for the `new-pbs-test-site.zip` from the overnight build and unzip it here. Don't rebuild from scratch.
+- **Dec 16, 2026: rebuilt from scratch.** The Nov 25 overnight build's code was lost, so the site was rebuilt in this repo from the reference docs. See `PROGRESS.md` (Rebuild section) and `DECISIONS.md` (Dec 16 entries). The Nov 25 `MORNING-REPORT.md` describes the old build and is kept for reference only.
+- **Design:** `docs/design.md` v1.1 (yellow frames, blue actions, Trebuchet, 8px radius, Wish Granted stamp) replaces the paper-and-ink look in `docs/brand-notes.md` and the work order's "The feel" item 4. **Voice:** `docs/librarian-voice.md`. Logos in `public/brand/` are used as-is.
+- **Approved stack:** Astro (static), hosted later on Cloudflare Pages, tests in Vitest. Privacy via Cloudflare Access. Nothing is deployed.
+- **Checks that must keep passing:** `npm test` (unit tests for credits, fees, wish-list order, prices, deadlines, ISBNs, search) and `npm run check` (build, then noindex, robots.txt, links, alt text, labels, one h1, token contrast).
+- **Placeholders:** payments and postage go through `src/lib/providers.js` (Stripe test mode and EasyPost test mode, not connected). No keys in the repo.
+- **Club rules** live in one place: `src/lib/rules.js`. Deadlines and wish-list order were confirmed from the admin Help Center on Dec 16.
 
 ## What this test needs to prove
 PBS can feel modern and mobile-friendly while putting its community at the front door, and browsing and wishing for books can be easier than on the current site.

@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import { DEADLINES, MEMBERSHIPS, PRICES } from '../lib/rules.js';
+const answers = [
+  ['How do I request a book?', 'Find it, then choose Order This Book. It uses 1 Book Credit (2 for an audiobook on CD). The member who has it mails it to you, and they pay the postage.'],
+  ['How do I earn Book Credits?', 'Mail a book someone has requested from your Bookshelf. Your credit goes on your Library Card once they mark it received.'],
+  ['How long does the sender have?', `${DEADLINES.respondDays} full days to say yes. After saying “I can mail,” ${DEADLINES.mailByDaysAfterAccept} days to mail it, and ${DEADLINES.markMailedGraceDays} more to mark it mailed. About a week in all.`],
+  ['How does my place in line work?', 'First come, first served, by the date you added the wish. Your membership changes how many wishes you can have, not your place.'],
+  ['When a book I wished for is posted, what happens?', `You get the first chance at it for ${DEADLINES.wishOfferHours} hours. Or turn on auto-request and it’s requested for you when you have the credits.`],
+  ['What if a book is lost in the mail?', `If it hasn’t arrived ${DEADLINES.lostAfterDaysContiguous} days after it was mailed (${DEADLINES.lostAfterDaysOutside} if either of you is outside the lower 48), it’s marked lost and your Book Credit comes back.`],
+  ['What does membership cost?', `Standard is $${MEMBERSHIPS.standard.price} a year, Limited is $${MEMBERSHIPS.limited.price}, and A la Carte is free with a ${Math.round(PRICES.swapFee * 100)}¢ Swap Fee per request.`],
+  ['What’s the Golden Book Rule?', 'Only post a book you’d be happy to get in your own mailbox.'],
+];
+---
+<Base title="Help" current="/help/">
+  <h1>Help</h1>
+  <p><label for="hq">What can we help with?</label><br /><input id="hq" type="search" style="width:100%" /></p>
+  <div data-answers>
+    {answers.map(([q, a]) => <details class="panel" data-text={(q + ' ' + a).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
+  </div>
+  <p data-none hidden>We don’t have an answer for that yet. Ask the Librarian is coming later.</p>
+  <p class="muted">These answers follow the club rules as confirmed on Dec 16, 2026. A few rules (Directed Delivery and when Limited’s 30 requests reset) are still to be confirmed.</p>
+</Base>
+<script>
+  const input = document.getElementById('hq');
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll('[data-text]').forEach((d) => { const hit = !q || d.dataset.text.includes(q); d.hidden = !hit; if (hit) shown++; });
+    document.querySelector('[data-none]').hidden = shown > 0;
+  });
+</script>

@@ -40,3 +40,9 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 17. **Book catalog export.** Still to come. Save it as `data/catalog.csv` (format in `data/CATALOG-FORMAT.md`) and the site switches over without code changes.
 18. **ISBNs in the sample catalog** were entered from memory. All 81 have valid check digits, but please run `node scripts/fetch-covers.mjs` on a computer with internet access. It stores the covers and lists any ISBN whose Open Library title doesn't match.
 19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Library Card or Honor Roll later.
+
+## Added Dec 16, 2026 (rebuild)
+20. **Book Journal** ($8/year in the Kiosk): what does it include? The Kiosk shows it as "to be confirmed."
+21. **Swap Fee still 49¢ in practice?** The admin Revenue report shows Swap Fees averaging 49¢ in the last 30 days, though the confirmed price is 99¢.
+22. **Founding year:** the site says "since 2004." The voice guide asks to confirm with Richard.
+23. **Mailing deadline conflict resolved:** the admin Help Center (FAQ 257) says 4 days to respond; the "5 days" pages date from the Covid-era relaxed deadlines that ended May 17, 2023.

@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Your First Week">
+  <h1>Your First Week</h1>
+  <p class="lead">A few small steps to settle in. There’s no rush.</p>
+  <div class="panel">
+    <ul class="check" data-list></ul>
+    <p data-progress></p>
+  </div>
+  <div class="panel">
+    <h2>A note from your Tour Guide <span class="sample">Sample</span></h2>
+    <p>Hello and welcome. I’m Dale, and I’ve been swapping since 2014. If anything is confusing, I’m happy to help.</p>
+    <p class="later">Send Dale a message <span class="tag">Coming later</span></p>
+  </div>
+</Base>
+<script>
+  import { getState } from '../lib/store.js';
+  const s = getState();
+  const items = [
+    ['Post 5 books to your Bookshelf', s.bookshelf.length >= 5, '/bookshelf/'],
+    ['Add 10 books to your Wish List', s.wishes.length >= 10, '/find/'],
+    ['Say hello in the forums', !!s.saidHello, '/community/'],
+    ['Mail your first book', s.booksMailed > 0, '/library-card/'],
+    ['Get your first Stamp', s.stamps.length > 0, '/library-card/'],
+  ];
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  document.querySelector('[data-list]').innerHTML = items.map(([t, done, href]) => `<li class="${done ? 'done' : ''}"><a href="${base}${href}">${t}</a></li>`).join('');
+  const n = items.filter((i) => i[1]).length;
+  document.querySelector('[data-progress]').textContent = `${n} of ${items.length} done. There’s no rush.`;
+</script>
