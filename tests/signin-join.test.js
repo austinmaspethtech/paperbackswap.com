@@ -96,7 +96,7 @@ describe('password sign-in', () => {
     for (let i = 0; i < 20; i++) await expect(passwordSignIn(h.db, 'sample-a@example.test', 'wrong one', {}, mins(i))).rejects.toEqual(err('bad_password'));
     await expect(passwordSignIn(h.db, 'sample-a@example.test', PW, {}, mins(21))).rejects.toEqual(err('use_code'));
     await expect(passwordSignIn(h.db, 'sample-a@example.test', PW, {}, mins(90))).resolves.toBeTruthy();
-  });
+  }, 30000); // 22 deliberate password hashes: slow when the whole suite runs at once
 
   it('re-hashes weaker hashes on a good sign-in', async () => {
     const a = await h.member('a');
