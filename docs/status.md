@@ -9,6 +9,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Postgres schema: `db/migrations/001_core.sql` (not yet run against a real database).
 - Member-feedback fixes: at-a-glance strip, text-size control, titles never cut off.
 - Database tooling: `npm run migrate` (`scripts/migrate.mjs`), a database test (`tests/db.test.js`, skipped without `DATABASE_URL`), and GitHub Actions CI (`.github/workflows/ci.yml`) that runs tests and checks on every push and migrates Neon once the secret exists.
+- Cloudflare: `wrangler.jsonc` serves `dist/` as static assets (Workers), with a noindex header in `public/_headers`. Austin is connecting the repo in the Cloudflare dashboard.
 - Checks: 37 unit tests (`npm test`); `npm run check` builds 32 pages and checks noindex, robots.txt, links, alt text, labels, one h1 per page color contrast, and no cut-off titles.
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 

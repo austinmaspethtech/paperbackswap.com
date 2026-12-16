@@ -1,0 +1,10 @@
+// Cloudflare Workers static-assets config. The site is fully static (dist/).
+// No secrets here: keys go in Cloudflare or GitHub settings, added by Austin.
+{
+  "name": "paperbackswap",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
