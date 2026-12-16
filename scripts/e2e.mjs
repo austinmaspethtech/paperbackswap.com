@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { freshDb } from '../tests/helpers/pgdb.js';
 import { handle } from '../src/server/api.js';
 import { outboxMailer } from '../src/server/mail.js';
+import { PAGE_HEADERS } from '../src/server/headers.js';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -48,8 +49,10 @@ const server = http.createServer(async (req, res) => {
   }
   let p = join(dist, decodeURIComponent(url.pathname));
   if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html');
-  if (!existsSync(p)) { res.writeHead(404, { 'content-type': 'text/html' }); res.end(readFileSync(join(dist, '404.html'))); return; }
-  res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' });
+  // Same security headers as the real site (minus HSTS on plain http), so a blocked script shows up here.
+  const sec = Object.fromEntries(Object.entries(PAGE_HEADERS).filter(([k]) => k.toLowerCase() !== 'strict-transport-security'));
+  if (!existsSync(p)) { res.writeHead(404, { ...sec, 'content-type': 'text/html' }); res.end(readFileSync(join(dist, '404.html'))); return; }
+  res.writeHead(200, { ...sec, 'content-type': types[extname(p)] || 'application/octet-stream' });
   res.end(readFileSync(p));
 });
 await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
@@ -64,6 +67,7 @@ const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
 await page.route(/covers\.openlibrary\.org/, (r) => r.abort());
 const errors = [];
 page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
 page.on('dialog', (d) => d.accept());
 const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, ' ');
 const settle = () => page.waitForLoadState('networkidle');
@@ -71,6 +75,7 @@ const go = async (path) => { await page.goto(B + path); await settle(); };
 
 async function signIn(email) {
   await go('sign-in/');
+  await page.click('[data-use-code]');
   await page.fill('#email', email);
   await page.click('[data-step=email] button');
   await page.waitForSelector('text=/code: \\d{6}/');
