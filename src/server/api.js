@@ -43,6 +43,9 @@ async function readBody(req) {
   try { return (await req.json()) || {}; } catch { throw new ClubError('bad_request'); }
 }
 
+// Welcome back writes a Stamp date and maybe a credit, so it waits while the site is read-only.
+const welcomeIfOpen = async (c, memberId) => ((await readOnlyState(c.db, c.env)).on ? null : fun.welcomeBack(c.db, memberId, c.now));
+
 const isbnOr400 = (raw) => { const i = toIsbn13(raw); if (!i) throw new ClubError('bad_isbn'); return i; };
 const ISBN = '([0-9Xx-]{10,17})';
 const ID = '(\\d{1,15})';
@@ -57,7 +60,7 @@ const ROUTES = [
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {
     const s = await passwordSignIn(c.db, c.body.email, c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);
-    return json({ signedIn: true, ...(await fun.welcomeBack(c.db, s.memberId, c.now)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/password/forgot', 'public', async (c) => {
     await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
@@ -65,7 +68,7 @@ const ROUTES = [
   }],
   ['POST', '/api/password/reset', 'public', async (c) => {
     const s = await finishReset(c.db, c.mailer, c.body.email, c.body.code, c.body.password, c.now);
-    return json({ signedIn: true, ...(await fun.welcomeBack(c.db, s.memberId, c.now)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['GET', '/api/account/password', 'member', async (c) => json(await passwordState(c.db, c.me.id))],
   ['POST', '/api/account/password', 'member', async (c) => json(await changePassword(c.db, c.mailer, c.me.id, c.body.current, c.body.password, cookieToken(c.req), c.now))],
@@ -83,7 +86,7 @@ const ROUTES = [
   }],
   ['POST', '/api/sign-in/finish', 'public', async (c) => {
     const s = await finishSignIn(c.db, c.body.email, c.body.code, c.now);
-    return json({ signedIn: true, ...(await fun.welcomeBack(c.db, s.memberId, c.now)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/sign-out', 'public', async (c) => { await signOut(c.db, cookieToken(c.req)); return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) }); }],
 
