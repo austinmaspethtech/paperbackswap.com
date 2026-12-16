@@ -13,7 +13,7 @@
 - Why it's safe: only accounts that already existed on the old site can get it, they can't be created on the new site, and the credit depends on paying status in the import. Cost: at most one credit per paying member, once.
 
 ## Emoji reactions
-Six, on every forum post and review: 👍 Like, ❤️ Love it, 😂 Made me laugh, 😮 Wow, 😢 Sad, 📚 Adding it to my Wish List. Any signed-in member (A la Carte too, since reacting isn't posting). Toggle on and off; one of each per member. Screen readers hear the words. Reactions don't count toward Stamps (Helpful and Thank you do), so there's nothing to farm.
+Six, on every forum post and review: 👍 Like, ❤️ Love it, 😂 Made me laugh, 😮 Wow, 😢 Sad, 📚 Adding it to my Wish List. Any signed-in member (A la Carte too, since reacting isn't posting), on anyone else's post or review (not your own). Toggle on and off; one of each per member. Screen readers hear the words. Reactions don't count toward Stamps (Helpful and Thank you do), so there's nothing to farm.
 
 ## Smilies (instead of an outside GIF service)
 12 animated smilies drawn for PaperBackSwap in the club colors (`public/smilies/`): Bookworm waving, hugging a book, happy dance, laughing, amazed, crying, thank you, applause, coffee and a book, up too late reading, book in the mail, heart. Pick them from "Add a smilie" under any reply box, or type `:wave:` and so on. They hold still for members who've asked their computer for less motion.
@@ -23,6 +23,7 @@ Why not GIPHY or Tenor: they need an account and key, send what members search f
 ## Photos in posts
 - Up to 3 photos on any forum post (new topic or reply), 10 a day per member, with a short description for members who can't see them. The browser shrinks each to 1,200 pixels before upload.
 - **Every member photo waits for the team.** Until approved, only the poster and staff see it (with a note saying so). The Staff Desk has "Photos waiting for a look" with Approve and Remove (a reason is needed to remove; both go in the staff log). Hiding a post hides its photos.
+- The server takes out location, camera, date and comment details (EXIF, XMP, PNG text) from every photo before saving it, whatever sent it.
 - Stored in the database for now (up to 600 KB each). Moving them to Cloudflare R2 is on the list with the book covers.
 
 ## Pictures on the spotlights

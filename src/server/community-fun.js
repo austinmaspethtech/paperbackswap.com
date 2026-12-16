@@ -79,10 +79,12 @@ const TARGET = {
   review: `SELECT member_id FROM reviews WHERE id = $1 AND NOT hidden`,
 };
 
-/** Add or take back one emoji reaction. Any signed-in member, on anyone's post or review (yours too). */
+/** Add or take back one emoji reaction. Any signed-in member, on anyone else's post or review. */
 export async function react(db, memberId, kind, targetId, emoji, on = true, now = new Date()) {
   if (!TARGET[kind] || !REACTION_IDS.has(emoji)) throw new ClubError('bad_request');
-  if (!one(await db.query(TARGET[kind], [targetId]))) throw new ClubError('not_found', 404);
+  const target = one(await db.query(TARGET[kind], [targetId]));
+  if (!target) throw new ClubError('not_found', 404);
+  if (num(target.member_id) === memberId) throw new ClubError(kind === 'post' ? 'own_post' : 'own_review');
   if (on) {
     await db.query(`INSERT INTO reactions (kind, target_id, member_id, emoji, created_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
       [kind, targetId, memberId, emoji, now]);
@@ -126,7 +128,89 @@ export function readPhoto(data) {
   if (bytes.length > PHOTOS.maxBytes || bytes.length < 12) throw new ClubError('bad_photo');
   const type = MAGIC.find(([, ok]) => ok(bytes));
   if (!type) throw new ClubError('bad_photo');
-  return { mime: type[0], bytes };
+  const clean = stripMetadata(type[0], bytes);
+  if (!clean) throw new ClubError('bad_photo');
+  return { mime: type[0], bytes: clean };
+}
+
+/**
+ * Take out everything but the picture: location, camera, dates and comments (EXIF, XMP, IPTC, text).
+ * Works on the file's own structure, so nothing is re-encoded. Returns null for a damaged file.
+ */
+export function stripMetadata(mime, b) {
+  try {
+    if (mime === 'image/jpeg') return stripJpeg(b);
+    if (mime === 'image/png') return stripPng(b);
+    if (mime === 'image/webp') return stripWebp(b);
+  } catch { /* fall through */ }
+  return null;
+}
+
+const join = (parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
+
+// JPEG: keep APP0 (JFIF) and APP14 (Adobe colour), drop APP1-APP13, APP15 and comments; copy the rest.
+function stripJpeg(b) {
+  const parts = [b.subarray(0, 2)];
+  let i = 2;
+  while (i < b.length) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    if (marker === 0xff) { i++; continue; }                     // fill byte
+    if (marker === 0xda) { parts.push(b.subarray(i)); return join(parts); } // start of scan: the image data
+    if (marker === 0xd9) { parts.push(b.subarray(i, i + 2)); return join(parts); }
+    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) { parts.push(b.subarray(i, i + 2)); i += 2; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return null;
+    const drop = (marker >= 0xe1 && marker <= 0xef && marker !== 0xee) || marker === 0xfe;
+    if (!drop) parts.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  return null;
+}
+
+// PNG: keep only the chunks that draw the picture.
+const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'sBIT', 'bKGD', 'pHYs']);
+function stripPng(b) {
+  const parts = [b.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= b.length) {
+    const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    const end = i + 12 + len;
+    if (end > b.length) return null;
+    if (PNG_KEEP.has(type)) parts.push(b.subarray(i, end));
+    i = end;
+    if (type === 'IEND') return join(parts);
+  }
+  return null;
+}
+
+// WebP: drop the EXIF and XMP chunks, clear their flags in VP8X, and fix the RIFF size.
+function stripWebp(b) {
+  const parts = [];
+  let i = 12;
+  while (i + 8 <= b.length) {
+    const type = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+    const len = (b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24)) >>> 0;
+    const end = i + 8 + len + (len & 1);
+    if (i + 8 + len > b.length) return null;
+    if (type !== 'EXIF' && type !== 'XMP ') {
+      const chunk = b.slice(i, Math.min(end, b.length));
+      if (type === 'VP8X') chunk[8] &= ~(0x08 | 0x04);   // no EXIF, no XMP
+      parts.push(chunk);
+    }
+    i = end;
+  }
+  const body = join(parts);
+  const head = b.slice(0, 12);
+  const size = body.length + 4;
+  head[4] = size & 255; head[5] = (size >> 8) & 255; head[6] = (size >> 16) & 255; head[7] = (size >> 24) & 255;
+  return join([head, body]);
 }
 
 /** Add a photo to your own forum post. It waits for the team before others see it. */

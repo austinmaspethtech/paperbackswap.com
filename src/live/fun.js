@@ -6,7 +6,8 @@ const root = () => document.documentElement.dataset.root || '/';
 export const smilies = (escaped) => withSmilies(escaped, root());
 
 /** A row of reaction buttons (signed in) or just the counts (guests). */
-export function reactionBar(kind, id, data = { counts: {}, mine: [] }, signedIn = false) {
+export function reactionBar(kind, id, data = { counts: {}, mine: [] }, signedIn = false, own = false) {
+  if (own) signedIn = false; // your own post or review: counts only
   const items = REACTIONS.map((r) => {
     const n = data.counts?.[r.id] || 0;
     const on = (data.mine || []).includes(r.id);
