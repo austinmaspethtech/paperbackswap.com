@@ -39,7 +39,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Optional: a `GOOGLE_BOOKS_KEY` Cloudflare secret (free) so Google's shared daily limit doesn't block lookups.
 
 ## Blocked
-- **Sign-in before launch (Austin):** a free Turnstile widget in the PBS Cloudflare account, with `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` added as Cloudflare secrets (the human check is off until then); and the Workers Paid plan ($5/month), which password sign-in needs. Old-site password format from Daniel (D2). Consider Cloudflare Access on the test address: anyone can sign in as a Sample member there, including Sample staff.
+- **Sign-in before launch (Austin):** the Workers Paid plan ($5/month), which password sign-in needs; the old-site password format from Daniel (D2). Consider Cloudflare Access on the test address: anyone can sign in as a Sample member there, including Sample staff. (Done Dec 16: Turnstile is on, Managed mode, keys saved as Worker secrets; checked live that joining and a 4th wrong password require it and fake tokens are refused.)
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Neon is on Austin's personal account for now. Stripe, EasyPost and Postmark later, under the PBS email.
 - **Database export** of members, books, balances, reviews and history. Daniel is pulling it (Len has left).
 - **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
