@@ -37,6 +37,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   // One address per book for search engines: the canonical link carries the ISBN.
   { const i = new URLSearchParams(location.search).get('isbn'); const c = document.querySelector('link[rel=canonical]'); if (i && c && /^[0-9Xx-]{10,17}$/.test(i)) c.href = `https://www.paperbackswap.com/book/?isbn=${i.replace(/-/g, '')}`; }
   import { me, api, say, esc } from '../../lib/api.js';
+  import { coverSrc } from '../../lib/covers.js';
   import { liveBook } from '../../live/book.js';
   const $ = (s) => document.querySelector(s);
   const isbn = (new URLSearchParams(location.search).get('isbn') || '').replace(/[^0-9Xx]/g, '');
@@ -46,7 +47,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-isbn]').textContent = `ISBN ${isbn}`;
     const cover = document.querySelector('.cover');
     const img = document.createElement('img');
-    Object.assign(img, { src: `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    Object.assign(img, { src: coverSrc(isbn, 'L'), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
     img.onerror = () => img.remove();
     cover.append(img);
     const [info, found] = await Promise.all([api(`books/${isbn}`), api(`search?q=${isbn}`)]);

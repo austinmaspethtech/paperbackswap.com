@@ -20,7 +20,7 @@ Config lives in `wrangler.jsonc` (`env.staging`, `env.production`). The ids for 
 1. Workers Paid plan ($5/month): needed for password sign-in, longer cron jobs and Hyperdrive.
 2. Two Neon databases (or Neon branches) under the PBS account: `pbs-staging` and `pbs-production`. Run `npm run migrate` against each.
 3. Hyperdrive: Workers → Hyperdrive → create one config per database (paste the Neon connection string there, not in chat). Put each id into `wrangler.jsonc`. With Hyperdrive set, the Worker connects through it; without it, it uses `DATABASE_URL`.
-4. R2 buckets: `pbs-labels`, `pbs-labels-staging`, `pbs-backups`, `pbs-backups-staging`. On the backups buckets add a lifecycle rule: delete objects after 35 days.
+4. R2 buckets: `pbs-labels`, `pbs-labels-staging`, `pbs-covers` (shared by all three sites), `pbs-backups`, `pbs-backups-staging`. Lifecycle rules: on the backups buckets delete objects after 35 days; on `pbs-covers` delete the `covers-none/` prefix after 30 days (so books that had no cover get checked again).
 5. Staging: Zero Trust → Access → protect `staging.paperbackswap.com` so only staff emails get in.
 6. Add the secrets below to each Worker (Settings → Variables and Secrets).
 
@@ -54,7 +54,9 @@ Variables (not secret):
 | `R2_BACKUP_BUCKET` | GitHub variable | `pbs-backups` |
 | `UPTIME_URL` | GitHub variable | the test site. Set to `https://www.paperbackswap.com` at cutover |
 
-Bindings (in `wrangler.jsonc`, not the dashboard): `ASSETS`, `HYPERDRIVE`, `LABELS`, `BACKUPS`.
+Bindings (in `wrangler.jsonc`, not the dashboard): `ASSETS`, `HYPERDRIVE`, `LABELS`, `COVERS`. Backups go to R2 from GitHub, not through a binding.
+
+Optional variable `BACKFILL_PER_RUN` (default 60): how many books the 15-minute job looks up covers and descriptions for (C20). `0` pauses it.
 
 ## Backups (C32)
 - Neon keeps its own restore points (point-in-time restore on the paid plan). That's the first line.

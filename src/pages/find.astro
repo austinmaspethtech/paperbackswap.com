@@ -30,6 +30,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
 <script>
   import { searchBooks } from '../lib/rules.js';
   import { api, esc } from '../lib/api.js';
+  import { coverSrc } from '../lib/covers.js';
   import { linkFrom } from '../lib/link.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const L = (p) => linkFrom(document.documentElement.dataset.root, p);
@@ -44,7 +45,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
   for (const [k, v] of new URLSearchParams(location.search)) { const el = form.elements[k]; if (el) el.type === 'checkbox' ? (el.checked = true) : (el.value = v); }
 
   const href = (isbn, slug) => (slug ? L(`/book/${slug}/`) : L(`/book/?isbn=${isbn}`));
-  const card = (b) => `<li><a href="${href(b.isbn, slugFor.get(b.isbn))}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span>${b.isbn ? `<img src="https://covers.openlibrary.org/b/isbn/${b.isbn}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}${b.format ? ` · ${esc(FORMAT[b.format] || b.format)}` : ''}${b.copies > 0 ? ' · Available now' : ''}</span></li>`;
+  const card = (b) => `<li><a href="${href(b.isbn, slugFor.get(b.isbn))}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span>${b.isbn ? `<img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}${b.format ? ` · ${esc(FORMAT[b.format] || b.format)}` : ''}${b.copies > 0 ? ' · Available now' : ''}</span></li>`;
 
   let serverWorks = true;
   let seq = 0;

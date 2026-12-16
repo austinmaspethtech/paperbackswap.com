@@ -107,6 +107,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
 <script>
   import { getState } from '../lib/store.js';
   import { me, api, esc, isLive } from '../lib/api.js';
+  import { coverSrc } from '../lib/covers.js';
   import { bookwormSvg } from '../lib/bookworm.js';
   const g = document.querySelector('[data-greeting]');
   const w = document.querySelector('[data-waiting]');
@@ -131,7 +132,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       const d = r.ok ? r.data : {};
       const card = (kind, inner) => `<div class="panel spot"><p class="kind">${kind}</p>${inner}</div>`;
       const pic = (x) => (x?.photoId ? `<img class="spot-photo" src="${root}api/photos/${x.photoId}" alt="" loading="lazy">` : '');
-      const cover = (b) => (b.isbn ? `<img class="spot-cover" src="https://covers.openlibrary.org/b/isbn/${esc(b.isbn)}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
+      const cover = (b) => (b.isbn ? `<img class="spot-cover" src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
       const book = (kind, b) => b && card(kind, `${pic(b)}${cover(b)}<h3><a href="${root}book/index.html?isbn=${esc(b.isbn)}"><em>${esc(b.title)}</em></a></h3><p class="muted">by ${esc(b.author)}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}`);
       const cards = [
         d.memberOfWeek && card('Member of the Week', `${pic(d.memberOfWeek) || (d.memberOfWeek.bookworm ? `<div class="bookworm-pic">${bookwormSvg(d.memberOfWeek.bookworm.stage, 80)}</div>` : '')}<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.bookworm ? `<p class="muted">${esc(d.memberOfWeek.bookworm.name)}</p>` : ''}${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
@@ -141,7 +142,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       ].filter(Boolean);
       box.innerHTML = cards.join('') || '<p>The club’s picks show here once members start swapping.</p>';
     });
-    const cover = (b) => `<div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="https://covers.openlibrary.org/b/isbn/${esc(b.isbn)}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>`;
+    const cover = (b) => `<div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>`;
     api('home').then((r) => {
       if (!r.ok) return;
       const d = r.data;
@@ -162,7 +163,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
     api('top-100').then((r) => {
       const box = document.querySelector('[data-most-wished]');
       const list = r.ok ? r.data.wished.slice(0, 6) : [];
-      box.innerHTML = list.length ? list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="https://covers.openlibrary.org/b/isbn/${b.isbn}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><span class="t">${esc(b.title)}</span></a><span class="muted">${plural(b.count, 'member')} waiting</span></li>`).join('')
+      box.innerHTML = list.length ? list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><span class="t">${esc(b.title)}</span></a><span class="muted">${plural(b.count, 'member')} waiting</span></li>`).join('')
         : '<li>Nothing on members’ Wish Lists yet.</li>';
     });
   }

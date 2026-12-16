@@ -6,6 +6,7 @@ import { fromPool } from '../src/server/db.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
 import { readOnlyState } from '../src/server/read-only.js';
+import { backfillBatch, serveCover } from '../src/server/backfill.js';
 import { searchEnginesOn, robotsTxt, sitemap, indexable } from '../src/server/search-engines.js';
 import { membershipDaily } from '../src/server/kiosk.js';
 import { isHookPath, handleHook } from '../src/server/hooks.js';
@@ -30,6 +31,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) {
       const old = legacyRedirect(request.url);
       if (old) return Response.redirect(new URL(old.to, url.origin).toString(), old.status);
+      if (url.pathname.startsWith('/covers/')) return serveCover(url.pathname, { env, ctx });
       // Search engines (launch list C33): closed everywhere until SEARCH_ENGINES = "on" on paperbackswap.com.
       const open = searchEnginesOn(env, url.hostname);
       if (url.pathname === '/robots.txt') return new Response(robotsTxt(open), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
@@ -66,6 +68,7 @@ export default {
       // While the club is read-only (moving house), deadlines stand still: no expiries or reminders.
       if ((await readOnlyState(db, env)).on) { await deliverOutbox(db, { env, limit: 200 }); return; }
       try { await sweep(db, now); await sweepRateEvents(db); } catch (e) { console.error('sweep', e); }
+      try { await backfillBatch(db, { env, now }); } catch (e) { console.error('catalog back-fill', e); } // C20
       // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.
       if (now.getUTCHours() >= 11) {
         // Each job on its own: one failing must not stop the others or the email below.
