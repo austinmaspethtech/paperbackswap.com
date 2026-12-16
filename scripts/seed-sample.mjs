@@ -98,12 +98,12 @@ try {
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
   // Sample swaps in every state, made once (staff can replay them from the Staff Desk). Not on every
   // deploy, so a tester's afternoon isn't undone by a push.
-  const done = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_swaps_v1'`).then((r) => r.rows.length > 0);
+  const done = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_swaps_v2'`).then((r) => r.rows.length > 0);
   if (!done) {
     const pool = new pg.Pool({ connectionString: url, max: 1 });
     try {
       const out = await resetSampleSwaps(fromPool(pool));
-      if (out.reset) await c.query(`INSERT INTO site_flags (name, note) VALUES ('sample_swaps_v1', 'scripts/seed-sample.mjs') ON CONFLICT DO NOTHING`);
+      if (out.reset) await c.query(`INSERT INTO site_flags (name, note) VALUES ('sample_swaps_v2', 'scripts/seed-sample.mjs') ON CONFLICT DO NOTHING`);
       console.log('Sample swaps:', JSON.stringify(out.made || out));
     } finally { await pool.end(); }
   }

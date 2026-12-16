@@ -105,18 +105,26 @@ export async function resetSampleSwaps(db, now = new Date()) {
   const editions = (await db.query(
     `SELECT e.isbn, e.work_id FROM editions e JOIN works w ON w.id = e.work_id
       WHERE e.isbn ~ '^97[89]' ORDER BY w.title, e.isbn LIMIT 400`)).map((e) => ({ isbn: e.isbn, workId: num(e.work_id) }));
-  const usedWorks = new Set();
-  const nextBook = () => {
-    const e = editions.find((x) => !usedWorks.has(x.workId));
-    if (!e) return null;
-    usedWorks.add(e.workId);
-    return e;
+  // The catalog may be small, so books repeat across members, but never twice for the same member.
+  let cursor = 0;
+  const had = new Map(); // member id -> work ids they already have a Sample swap for
+  const nextBook = (requester, sender) => {
+    const mine = had.get(requester) || new Set();
+    const theirs = had.get(sender) || new Set();
+    for (let tries = 0; tries < editions.length; tries++) {
+      const e = editions[cursor++ % editions.length];
+      if (mine.has(e.workId) || theirs.has(e.workId)) continue;
+      mine.add(e.workId); theirs.add(e.workId);
+      had.set(requester, mine); had.set(sender, theirs);
+      return e;
+    }
+    return null;
   };
   const made = { onTheWay: 0, toMail: 0, waiting: 0, received: 0, wished: 0 };
 
   // One swap: a fresh Sample copy on the sender's shelf, requested, then moved along to `stage`.
   async function swap(requester, sender, stage, { wished = false, greatJob = false } = {}) {
-    const book = nextBook();
+    const book = nextBook(requester, sender);
     if (!book) return null;
     const ago = { requested: [1], toMail: [3, 2], onTheWay: [9, 8, 5], received: [45, 44, 41, 34] }[stage];
     const [pc] = await db.query(

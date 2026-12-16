@@ -16,7 +16,7 @@ beforeEach(async () => {
     await h.db.query(`INSERT INTO member_addresses (member_id, line1, city, state, zip) VALUES ($1, '1 Sample Lane', $2, $3, '00000')`, [id, m.city, m.state]);
     ids[m.email] = id;
   }
-  for (let i = 0; i < 60; i++) await h.work(`Sample Book ${String(i).padStart(2, '0')}`);
+  for (let i = 0; i < 14; i++) await h.work(`Sample Book ${String(i).padStart(2, '0')}`);
 });
 
 const rosa = () => ids['sample-reader@example.test'];
