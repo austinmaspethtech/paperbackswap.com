@@ -6,7 +6,7 @@ Approved by Austin, Dec 16, 2026: **new stack, fully replace** the PHP 7.4 / MyS
 
 | Layer | Choice | Why |
 |---|---|---|
-| Web | Astro, server-rendered on Cloudflare Workers (static pages where possible) | Fast everywhere, one codebase for pages and API routes, cheap at PBS's scale (about 25K active members, about 500 requests a day) |
+| Web | Astro on Cloudflare Pages (static pages where possible; server routes run as Pages Functions on Workers) | Fast everywhere, one codebase for pages and API routes, cheap at PBS's scale (about 25K active members, about 500 requests a day) |
 | Database | Managed Postgres (Neon or Supabase), reached from Workers through Cloudflare Hyperdrive | Relational data, real transactions for the credit and money ledger, full-text search replaces Sphinx |
 | Sign-in | Email + password (migrated hashes, re-hashed with Argon2id on first sign-in) plus emailed one-time codes; Cloudflare Turnstile on forms | Long-time members keep their passwords; no social logins needed at launch |
 | Payments | Stripe (behind `src/lib/providers.js`) | Cards, Apple Pay, Google Pay; replaces PayPal-only Kiosk |

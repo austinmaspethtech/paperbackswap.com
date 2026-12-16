@@ -1,0 +1,30 @@
+# Decisions
+
+Approved choices only, newest at the bottom. Who approved is in brackets. Proposals that aren't approved live in `docs/features/` marked **Proposed**. Detailed history: `docs/archive/decisions-2026-11-25-to-12-16.md`.
+
+## 2026-11-25
+- Prices: Standard $25/yr, Limited $15/yr (30 requests with no Swap Fee, then 99¢), A la Carte free with a 99¢ Swap Fee, Printable Postage fee 55¢. [Austin]
+- Wish List limits 500 / 200 / 100 (Standard / Limited / A la Carte). [Austin]
+- New-member bonus: post 10 or more books, get 2 credits. [Austin]
+- Kiosk credits: $5.00 each, $4.85 each for 3 or more, up to 30 a month. [club-rules.md]
+- GitHub, Cloudflare and every other account under PBS, with a company email, created by Austin. [Austin]
+- Invented sample members, posts, Hidden Gems and Honor Roll are allowed if labeled "Sample". [Austin]
+
+## 2026-12-09
+- Design language: `docs/design.md` v1.1. Early-2000s PaperBackSwap look (yellow frames, blue actions, Trebuchet, 8px radius, the logo files as-is) on a modern, accessible build. Wish Granted is the one celebratory moment. Replaces the earlier paper-and-ink, green and serif look. [Austin]
+- Voice: `docs/librarian-voice.md`. [Austin, draft for review]
+
+## 2026-12-16
+- The Nov 25 build's code was lost; rebuild from the reference docs in `austinmaspethtech/paperbackswap.com`. [Austin]
+- This is the **production replacement** for paperbackswap.com, not a throwaway test. [Austin]
+- **New stack, fully replace** the PHP 7.4 / MySQL system: Astro on Cloudflare Pages, managed Postgres, Stripe, EasyPost, Postmark, then migrate and switch over. [Austin, decision card]
+- Member and catalog data come only from a database export that Len makes and hands to Austin directly. No scraping the admin. [Austin]
+- Every credit, Free Swap and cent is a ledger entry; balances are sums. [Builder, under the approved stack]
+- Body text 18px (design.md minimum is 17) for older members. [Builder]
+- Small Stamp text uses the `link` blue for contrast; the big Wish Granted stamp keeps `brand-blue`. [Builder]
+- Repo context: short CLAUDE.md, `docs/status.md`, `docs/decisions.md`, `docs/features/`, `docs/legacy/`, updated at the end of every session. [Austin]
+
+## Placeholders in use, not confirmed by Austin
+- Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
+- Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)
+- Swap Fees are not refunded when a request is canceled. (unconfirmed, see docs/questions.md #24)

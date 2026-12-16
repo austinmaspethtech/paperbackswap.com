@@ -1,6 +1,6 @@
 # PaperBackSwap Club Rules (test-site reference)
 
-Status: updated Nov 25, 2026 from the live site (Kiosk, membership comparison, Help Center, account pages). Items marked **TO CONFIRM** must be checked with Liese Schwarz and Richard Pickering before anything goes live. For the test site, show them as labeled placeholders and add them to `QUESTIONS.md` rather than guessing.
+Status: updated Nov 25, 2026 from the live site (Kiosk, membership comparison, Help Center, account pages). Items marked **TO CONFIRM** must be checked with Liese Schwarz and Richard Pickering before anything goes live. For the test site, show them as labeled placeholders and add them to `docs/questions.md` rather than guessing.
 
 ## Who can join
 - Adults (18+) with a US mailing address (including APO/FPO/DPO military and diplomatic addresses).
@@ -77,4 +77,4 @@ Members confirm once that posting a book means they will mail it when requested.
 
 ## For the test site specifically
 - Use these rules with sample data only. No real payments, postage, wrappers or emails.
-- Where a rule is **TO CONFIRM**, show a labeled placeholder and log it in `QUESTIONS.md`.
+- Where a rule is **TO CONFIRM**, show a labeled placeholder and log it in `docs/questions.md`.

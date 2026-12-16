@@ -1,11 +1,13 @@
-# Reference docs
+# Docs
 
-Latest versions as of Nov 25, 2026 (copied from the PaperBackSwap Rebuild project).
+Start with `status.md`, then `decisions.md`.
 
-- `overnight-work-order.md` — the full build order (Steps 0–13). Wins any conflict.
-- `current-site.md` — what exists on today's PaperBackSwap site and what to do with each feature.
-- `club-rules.md` — prices, memberships, credits and rules. Items marked TO CONFIRM are not settled.
-- `brand-notes.md` — voice, vocabulary, design direction and non-negotiable principles.
-- `competitive-comparison.md` — what to keep, adopt and avoid from 13 book platforms.
-
-Conflict order: work order > current-site.md > club-rules.md > CLAUDE.md.
+- `status.md`: built, next, blocked. Updated every session.
+- `decisions.md`: approved choices, dated.
+- `features/`: one file per feature (approved scope, and member-feedback proposals marked Proposed).
+- `legacy/`: what the old site does, as far as we can tell.
+- `architecture.md`: the production stack, ledger and cutover plan.
+- `design.md` and `librarian-voice.md`: how the site looks and sounds.
+- `questions.md`: open club-rule, product and data questions.
+- `club-rules.md`, `current-site.md`, `brand-notes.md`, `competitive-comparison.md`: Nov 25 reference docs. Where they disagree with `decisions.md` or `design.md`, those win.
+- `archive/`: notes from the Nov 25 overnight build and the first rebuild steps. Reference only.
