@@ -76,3 +76,4 @@ P1. **Press contact (Austin):** who should reporters contact, and at which addre
 P2. **Magazine covers and TV clips (Austin):** is PBS comfortable keeping the 4 cover scans and hosting the 11 TV clips on the new site (the old site has for years), or should we link out only? See `docs/features/press.md`. *Builder decided Dec 16, under Austin's go-ahead to decide for him: keep the covers as the old site shows them; the clips keep playing from the old site for now, and hosting them is a later decision. Names stay as the old site already shows them publicly.*
 P3. **Photo caption (Austin):** who is in the photo on the Press page (holding a PBS mailer) and when was it taken?
 P4. **Stock photos (Austin):** the old site offered stock photos for the press. Are there files to bring over?
+

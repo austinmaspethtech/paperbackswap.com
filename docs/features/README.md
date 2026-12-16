@@ -28,8 +28,8 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Never cut off book titles](never-cut-off-titles.md): Built and checked. (approved Dec 16)
 - [Stamps, Bookworm, Honor Roll, spotlights and Welcome Credits](stamps-and-honor-roll.md): Built (Dec 16, rewards branch). (approved Dec 16)
 - [Welcome back, reactions, smilies, photos and Member Blogs](community-fun.md): Built (Dec 16). (approved Dec 16)
-- [Press & Media, Featured in and What members are saying](press.md): Built (Dec 16). (Austin asked Dec 16)
 - [More feeling: copy travel, thank-you notes, Wish Granted, Club Stories, Our Story, Meet the Staff, seasons, Year in Books](more-feeling.md): Built (Dec 16). (Austin asked Dec 16)
+- [Press & Media, Featured in and What members are saying](press.md): Built (Dec 16). (Austin asked Dec 16)
 
 ## Proposed (from member feedback, not approved)
 - [New arrivals in my favorite genres](new-arrivals-in-favorite-genres.md)
