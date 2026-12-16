@@ -402,6 +402,13 @@ export async function stripeEvent(db, event, now = new Date()) {
     const r = await db.query(`UPDATE payments SET status = 'canceled' WHERE provider_ref = $1 AND status = 'pending' RETURNING id`, [s?.id]);
     return { canceled: r.length > 0 };
   }
+  // The card's fingerprint (not its number), for spotting one person behind several new accounts.
+  if (event?.type === 'charge.succeeded') {
+    const fp = s?.payment_method_details?.card?.fingerprint;
+    if (!fp || !s.payment_intent) return { ignored: true };
+    await db.query(`INSERT INTO stripe_cards (payment_intent, card_fingerprint) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [String(s.payment_intent).slice(0, 100), String(fp).slice(0, 100)]);
+    return { card: true };
+  }
   if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event?.type)) return { ignored: true };
   if (s?.payment_status !== 'paid') return { waiting: true };
   const p = one(await db.query(`SELECT id, total_cents FROM payments WHERE provider_ref = $1`, [s.id]));

@@ -23,6 +23,7 @@ import * as svc from './services.js';
 import * as acct from './account.js';
 import { resetSampleSwaps } from './sample-swaps.js';
 import * as kids from './kids.js';
+import * as newMembers from './new-members.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
@@ -93,7 +94,7 @@ const ROUTES = [
   // Joining
   ['POST', '/api/join/start', 'public', async (c) => json(await startJoin(c.db, c.mailer, c.body.email, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now))],
   ['POST', '/api/join/finish', 'public', async (c) => {
-    const s = await finishJoin(c.db, c.mailer, c.body.email, c.body.code, c.body, c.now);
+    const s = await finishJoin(c.db, c.mailer, c.body.email, c.body.code, c.body, c.now, { ip: c.ip });
     return json({ joined: true, level: s.level, payNext: s.payNext }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   // Closing an account
@@ -198,6 +199,10 @@ const ROUTES = [
   ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  // New members to review (one account per person)
+  ['GET', '/api/admin/new-members', 'staff', async (c) => json(await newMembers.reviewQueue(c.db))],
+  ['GET', `/api/admin/members/${ID}/duplicates`, 'staff', async (c) => json(await newMembers.duplicateSigns(c.db, num(c.m[1])))],
+  ['POST', `/api/admin/new-members/${ID}`, 'staff', async (c) => json(await newMembers.decideNewMember(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   // Books for Kids
   ['GET', '/api/kids', 'public', async (c) => json(await kids.kidsOverview(c.db), 200, { 'cache-control': 'public, max-age=60' })],
   ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myPledges(c.db, c.me.id))],

@@ -342,6 +342,9 @@ export async function welcomeStatus(db, memberId) {
 export async function maybeGiveWelcomeCredits(db, memberId, now = new Date()) {
   const s = await welcomeStatus(db, memberId);
   if (!s.eligible || s.given || !s.ready) return { given: false };
+  // New accounts wait for the team's look (one account per person) before their Welcome Credits.
+  const r = one(await db.query(`SELECT review_status FROM members WHERE id = $1`, [memberId]));
+  if (r && ['pending', 'duplicate'].includes(r.review_status)) return { given: false, reason: 'under_review' };
   return db.tx(async (t) => {
     // One welcome per home: another member at this address already had theirs.
     const dup = one(await t.query(

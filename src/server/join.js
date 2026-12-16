@@ -6,7 +6,7 @@
 import { ClubError, one, num } from './db.js';
 import { AUTH, cleanEmail, cleanCode, newEmailCode, useEmailCode, openSession } from './auth.js';
 import { hashPassword, passwordProblem } from './passwords.js';
-import { LIMITS, limit, requireHuman } from './human.js';
+import { LIMITS, limit, requireHuman, bucket } from './human.js';
 import { NEW_MEMBER_BONUS } from '../lib/rules.js';
 import { AGREEMENT } from '../lib/agreement.js';
 
@@ -69,12 +69,14 @@ export function checkJoinForm(body = {}, addr) {
 }
 
 /** Step 2. Opens the account and signs the new member in. */
-export async function finishJoin(db, mailer, email, code, body, now = new Date()) {
+export async function finishJoin(db, mailer, email, code, body, now = new Date(), ctx = {}) {
   const addr = cleanEmail(email);
   if (!okEmail(addr)) throw new ClubError('bad_email');
   const typed = cleanCode(code);
   const f = checkJoinForm(body, addr);
   const hash = await hashPassword(f.password);
+  // One weak sign for the new-member review: a hash of the network joined from, never the address itself.
+  const net = ctx.ip ? await bucket('join-net', ctx.ip) : null;
   const out = await db.tx(async (t) => {
     // Check the nickname and email before using up the code, so a fix-and-retry doesn't need a new code.
     if (one(await t.query(`SELECT 1 FROM members WHERE lower(nickname) = lower($1)`, [f.nickname]))) throw new ClubError('nickname_taken', 409);
@@ -82,9 +84,9 @@ export async function finishJoin(db, mailer, email, code, body, now = new Date()
     if (!(await useEmailCode(t, 'join', addr, typed, now))) return null;
     const m = one(await t.query(
       `INSERT INTO members (email, first_name, last_name, nickname, password_hash, password_scheme, password_set_at,
-         adult_confirmed_at, agreement_version, agreed_at, chosen_level, bonus_eligible, joined_on, created_at)
-       VALUES ($1, $2, $3, $4, $5, 'scrypt', $6, $6, $7, $6, $8, true, $9, $6) RETURNING id`,
-      [addr, f.firstName, f.lastName, f.nickname, hash, now, AGREEMENT.version, f.level, now.toISOString().slice(0, 10)]));
+         adult_confirmed_at, agreement_version, agreed_at, chosen_level, bonus_eligible, joined_on, created_at, review_status, join_net_hash)
+       VALUES ($1, $2, $3, $4, $5, 'scrypt', $6, $6, $7, $6, $8, true, $9, $6, 'pending', $10) RETURNING id`,
+      [addr, f.firstName, f.lastName, f.nickname, hash, now, AGREEMENT.version, f.level, now.toISOString().slice(0, 10), net]));
     const id = num(m.id);
     await t.query(`INSERT INTO member_addresses (member_id, line1, line2, city, state, zip, military, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [id, f.address.line1, f.address.line2, f.address.city, f.address.state, f.address.zip, f.address.military, now]);

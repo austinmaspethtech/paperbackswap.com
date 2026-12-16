@@ -14,6 +14,13 @@ import Base from '../layouts/Base.astro';
       <p data-ledger-check aria-live="polite">Not run yet. It runs every morning and emails staff if anything doesn’t add up.</p>
     </section>
 
+    <section class="panel" aria-labelledby="nm-h">
+      <h2 id="nm-h">New members to review</h2>
+      <p class="muted">One account per person. Each new account waits here with any signs that the person may already have one. Welcome Credits wait until the account is approved. The network sign is weak on its own (families, libraries and offices share one), so look for it alongside others. No ID checks.</p>
+      <p data-nm-count></p>
+      <ul class="req-list" data-nm-list><li>Loading…</li></ul>
+    </section>
+
     <section class="panel">
       <h2>Find a member</h2>
       <form data-find style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
@@ -203,4 +210,5 @@ import Base from '../layouts/Base.astro';
   import '../live/staff.js';
   import '../live/staff-feeling.js';
   import '../live/staff-kids.js';
+  import '../live/staff-new-members.js';
 </script>

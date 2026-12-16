@@ -18,7 +18,7 @@ Sample members (`@example.test`) are never emailed, in any mode.
 
 1. Create the Stripe account (PBS email). Stay in **Test mode** (toggle at the top of the dashboard).
 2. Developers → API keys → copy the **Secret key** that starts with `sk_test_`. Add it as secret `STRIPE_SECRET_KEY`.
-3. Developers → Webhooks → Add endpoint: `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/stripe`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy the **Signing secret** (`whsec_…`) and add it as secret `STRIPE_WEBHOOK_SECRET`.
+3. Developers → Webhooks → Add endpoint: `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/stripe`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.succeeded` (the last one gives the card fingerprint the new-member review uses to spot one card behind several accounts). Copy the **Signing secret** (`whsec_…`) and add it as secret `STRIPE_WEBHOOK_SECRET`.
 4. Try it: Kiosk → Buy credits → Pay by card → card number `4242 4242 4242 4242`, any future date, any CVC.
 
 The site doesn't need the webhook to work (the Kiosk also asks Stripe directly when you come back from paying), but the webhook catches payments where the member closes the tab.
