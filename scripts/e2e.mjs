@@ -2,7 +2,7 @@
 // driven by a browser as Sample members. Run after `npm run build`: `node scripts/e2e.mjs`.
 // Needs Playwright with Chromium (CI installs it; nothing here touches a real database or the live site).
 import http from 'node:http';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { createRequire } from 'node:module';
 import { freshDb } from '../tests/helpers/pgdb.js';
@@ -10,7 +10,8 @@ import { handle } from '../src/server/api.js';
 import { outboxMailer } from '../src/server/mail.js';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const BROWSER = process.env.E2E_BROWSER || 'chromium'; // chromium, firefox or webkit (Safari's engine)
 const dist = new URL('../dist/', import.meta.url).pathname;
 const PORT = Number(process.env.E2E_PORT || 8097);
 const B = `http://127.0.0.1:${PORT}/`;
@@ -53,7 +54,8 @@ await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
 // ---------- The walk ----------
 const failures = [];
 const check = (what, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : `: ${detail}`}`); if (!ok) failures.push(what); };
-const browser = await chromium.launch();
+const browser = await playwright[BROWSER].launch();
+console.log(`Browser: ${BROWSER}`);
 const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
 // Covers come from Open Library; not needed here.
 await page.route(/covers\.openlibrary\.org/, (r) => r.abort());
@@ -161,12 +163,43 @@ try {
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
   check('no page errors', errors.length === 0, errors.join(' | '));
+  // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
+  await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'book/to-kill-a-mockingbird/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'book/to-kill-a-mockingbird/']) {
     await go(path);
-    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 375) wide.push(path || '/');
+    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
+      const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)
+        .slice(-1).map((e) => `<${e.tagName.toLowerCase()} ${e.id ? '#' + e.id : ''}${e.className ? '.' + e.className : ''}>`)[0] || '');
+      wide.push(`${path || '/'} ${who}`);
+    }
   }
-  check('nothing wider than a 375px phone', wide.length === 0, wide.join(', '));
+  check('nothing wider than 320px (phones, 400% zoom)', wide.length === 0, wide.join(', '));
+  await page.setViewportSize({ width: 375, height: 800 });
+
+  await go('find/');
+  await page.keyboard.press('Tab');
+  const first = await page.evaluate(() => document.activeElement.textContent.trim());
+  await page.keyboard.press('Enter');
+  check('keyboard: first Tab is the skip link and it works', first === 'Skip to the main content' && page.url().endsWith('#main'), first);
+
+  // Accessibility (WCAG 2.1 A and AA rules that a machine can check) on every page, signed in.
+  const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const pages = [];
+  const walk = (dir, rel) => { for (const f of readdirSync(dir)) { const full = join(dir, f); if (statSync(full).isDirectory()) { if (!['assets', 'brand'].includes(f)) walk(full, `${rel}${f}/`); } else if (f === 'index.html') pages.push(rel); } };
+  walk(dist, '');
+  const axeProblems = [];
+  const runAxe = async (path) => {
+    await go(path);
+    await page.addScriptTag({ content: axeSource });
+    const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations
+      .map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`));
+    for (const f of found) axeProblems.push(`/${path} ${f}`);
+  };
+  for (const path of pages) await runAxe(path);
+  await signOut();
+  for (const path of ['', 'find/', 'sign-in/', 'book/to-kill-a-mockingbird/', 'community/', 'help/']) await runAxe(path);
+  check(`accessibility rules pass on ${pages.length} pages`, axeProblems.length === 0, '\n  ' + axeProblems.join('\n  '));
 } catch (e) {
   failures.push(e.message);
   console.error(e);

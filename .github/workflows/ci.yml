@@ -23,9 +23,13 @@ jobs:
       - run: npm run check
 
   clickthrough:
-    name: Click-through checks (phone-sized browser)
+    name: Click-through checks (${{ matrix.browser }})
     runs-on: ubuntu-latest
     needs: site
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,9 +38,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm install --no-save playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
       - run: node scripts/e2e.mjs
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
 
   database:
     name: Database migrations and tests (Neon)
