@@ -312,3 +312,47 @@ describe('the sign-in, join and close routes', () => {
     expect(c.headers.get('set-cookie')).toMatch(/Max-Age=0/);
   });
 });
+
+describe('nicknames (Liese review, Dec 16)', () => {
+  const site = 'https://pbs.example.test';
+  const post = (path, body, headers = {}) => new Request(site + path, { method: 'POST', headers: { origin: site, 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.8', ...headers }, body: JSON.stringify(body) });
+  const opts = () => ({ db: h.db, mailer, now: T0 });
+  it('signs in with a nickname, any capitals, by password or emailed code', async () => {
+    const a = await withPassword('a');
+    await h.db.query(`UPDATE members SET nickname = 'SampleRosa' WHERE id = $1`, [a]);
+    const r = await handle(post('/api/sign-in/password', { email: 'samplerosa', password: PW }), opts());
+    expect(r.status).toBe(200);
+    expect(await r.json()).not.toHaveProperty('needNickname');
+    const st = await (await handle(post('/api/sign-in/start', { email: 'SampleRosa' }), opts())).json();
+    expect(st.testCode).toMatch(/^\d{6}$/);
+    const fin = await handle(post('/api/sign-in/finish', { email: 'SAMPLEROSA', code: st.testCode }), opts());
+    expect(fin.status).toBe(200);
+  });
+
+  it('answers an unknown nickname exactly like an unknown email', async () => {
+    await withPassword('a');
+    const st = await (await handle(post('/api/sign-in/start', { email: 'NoSuchReader' }), opts())).json();
+    expect(st).toEqual({ sent: true });
+    const r = await handle(post('/api/sign-in/password', { email: 'NoSuchReader', password: PW }), opts());
+    expect(await r.json()).toEqual({ error: 'bad_password' });
+  });
+
+  it('asks members without a nickname to choose one, once, and keeps nicknames unique', async () => {
+    const a = await withPassword('a');
+    const b = await h.member('b');
+    await h.db.query(`UPDATE members SET nickname = NULL WHERE id = $1`, [a]);
+    await h.db.query(`UPDATE members SET nickname = 'Taken' WHERE id = $1`, [b]);
+    const r = await handle(post('/api/sign-in/password', { email: 'sample-a@example.test', password: PW }), opts());
+    expect(await r.json()).toMatchObject({ signedIn: true, needNickname: true });
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    const taken = await handle(post('/api/account/nickname', { nickname: 'taken' }, { cookie }), opts());
+    expect(await taken.json()).toEqual({ error: 'nickname_taken' });
+    const bad = await handle(post('/api/account/nickname', { nickname: 'me@home' }, { cookie }), opts());
+    expect(await bad.json()).toEqual({ error: 'bad_nickname' });
+    const ok = await handle(post('/api/account/nickname', { nickname: 'MaggieReads' }, { cookie }), opts());
+    expect(await ok.json()).toEqual({ nickname: 'MaggieReads' });
+    const again = await handle(post('/api/account/nickname', { nickname: 'Other' }, { cookie }), opts());
+    expect(await again.json()).toEqual({ error: 'nickname_set' });
+    await expect(h.db.query(`UPDATE members SET nickname = 'maggiereads' WHERE id = $1`, [b])).rejects.toThrow();
+  });
+});

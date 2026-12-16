@@ -55,7 +55,8 @@ export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many
 
 /** Librarian-voice messages for the server's error codes. */
 export const SAY = {
-  bad_email: 'That email doesn’t look quite right. Could you check it?',
+  bad_email: 'That email or nickname doesn’t look quite right. Could you check it?',
+  nickname_set: 'You already have a nickname. You can change it on My Account.',
   bad_code: 'That code didn’t match, or it has expired. You can ask for a new one.',
   too_many_codes: 'We’ve sent several codes in the last hour. Please wait a little, then try again.',
   sign_in: 'Please sign in first.',

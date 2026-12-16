@@ -148,6 +148,13 @@ import { SITE } from '../lib/public-pages.js';
       fill({ ...g, limited: m.member.level === 'limited', standard: m.member.level === 'standard' });
       document.querySelector('[data-vacation-band]').hidden = !m.member.vacation;
       document.documentElement.dataset.signedIn = 'true';
+      // Every member has a nickname: anyone without one (members who came over from the old site) chooses one first.
+      if (!m.member.nickname && !/\/(choose-nickname|sign-in)\//.test(location.pathname)) {
+        api('site').then(({ ok, data: s }) => {
+          if (ok && s.on) return; // read-only: nothing can be saved, so don't send them to a form
+          location.href = `${document.documentElement.dataset.root}choose-nickname/index.html`;
+        });
+      }
       if (drawn) return;
       drawn = true;
       const root = document.documentElement.dataset.root;

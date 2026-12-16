@@ -39,7 +39,7 @@ try {
       ids[m.email] = found[0].id;
       if (m.staff) await q(`UPDATE members SET is_staff = true WHERE id = $1`, [found[0].id]);
     } else {
-      const [row] = await q(`INSERT INTO members (email, first_name, last_name, nickname, is_staff) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.email, m.first, m.last, `${m.first} (Sample)`, !!m.staff]);
+      const [row] = await q(`INSERT INTO members (email, first_name, last_name, nickname, is_staff) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.email, m.first, m.last, `Sample${m.first}`, !!m.staff]);
       ids[m.email] = row.id;
       if (m.level !== 'alacarte') await q(`INSERT INTO memberships (member_id, level, starts_on, ends_on) VALUES ($1, $2, current_date - 30, current_date + 335)`, [row.id, m.level]);
       for (const [kind, amt] of [['credit', m.credits], ['free_swap', m.freeSwaps], ['money_cents', m.moneyCents]]) {
@@ -93,6 +93,8 @@ try {
       ['sample-friends', 'Sample: Friends of PBS', 'Sample cause. Helps members who are going through a hard time keep swapping.'],
     ]) await q(`INSERT INTO causes (slug, name, description) VALUES ($1, $2, $3)`, [slug, name, description]);
   }
+  // Nicknames are sign-in names now (Dec 16), so Sample ones follow the nickname rules: "SampleRosa", not "Rosa (Sample)".
+  await q(`UPDATE members SET nickname = 'Sample' || first_name WHERE email LIKE 'sample-%@example.test' AND nickname = first_name || ' (Sample)'`);
   // Sample nicknames so the Honor Roll has someone on it once they mail books.
   await q(`UPDATE members SET nickname = 'SampleSam', honor_roll = true WHERE email = 'sample-sender@example.test' AND nickname IS NULL`);
   await q(`UPDATE members SET nickname = 'SampleShelby', honor_roll = true WHERE email = 'sample-shelf@example.test' AND nickname IS NULL`);

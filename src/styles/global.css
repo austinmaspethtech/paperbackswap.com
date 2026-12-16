@@ -236,3 +236,7 @@ details.travel summary { cursor: pointer; color: var(--link); }
 @media (prefers-reduced-motion: reduce) { .granted-wrap .big-stamp.grand { animation: fade 200ms ease-out both; } .granted-wrap .ink { display: none; } }
 .btn-link { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--fs-fine); min-height: 24px; }
 .placeholder { border: 2px dashed var(--border); border-radius: var(--radius); padding: var(--s3); color: var(--ink-muted); background: var(--surface-grey); font-style: italic; }
+
+/* Sample sign-in code box (test site only) */
+.sample-code { border-left: 4px solid var(--brand-blue); }
+.sample-code-digits { font-size: 1.6rem; font-weight: bold; letter-spacing: .25em; margin: 0; }

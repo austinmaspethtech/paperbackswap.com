@@ -91,8 +91,8 @@ async function signIn(email) {
   await page.click('[data-use-code]');
   await page.fill('#email', email);
   await page.click('[data-step=email] button');
-  await page.waitForSelector('text=/code: \\d{6}/');
-  const code = (await page.innerText('main')).match(/code: (\d{6})/)[1];
+  await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-sample-digits]')?.textContent || ''));
+  const code = (await page.innerText('[data-sample-digits]')).trim();
   await page.fill('#code', code);
   await Promise.all([page.waitForURL(/\/library-card\/(index\.html)?$/), page.click('[data-step=code] button[type=submit]')]);
   await settle();
@@ -160,7 +160,7 @@ try {
   check('giving works', true);
 
   await signOut();
-  await signIn('sample-sender@example.test');
+  await signIn('SampleSam'); // sign in by nickname (Liese's review)
   await go('library-card/');
   check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
@@ -407,6 +407,27 @@ try {
   await signOut();
   for (const path of ['', 'find/', 'sign-in/', 'book/to-kill-a-mockingbird/', 'community/', 'help/']) await runAxe(path);
   check(`accessibility rules pass on ${pages.length} pages`, axeProblems.length === 0, '\n  ' + axeProblems.join('\n  '));
+
+  // A member who came over without a nickname chooses one right after signing in (Liese's review).
+  const nonick = await h.member('nonick');
+  await db.query(`UPDATE members SET email = 'sample-nonick@example.test', nickname = NULL WHERE id = $1`, [nonick]);
+  await go('sign-in/');
+  await page.click('[data-use-code]');
+  await page.fill('#email', 'sample-nonick@example.test');
+  await page.click('[data-step=email] button');
+  await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-sample-digits]')?.textContent || ''));
+  check('Sample sign-in says the code is on the page', (await text('[data-sample-code]')).includes('Sample sign-in: your code appears below'));
+  await page.fill('#code', (await page.innerText('[data-sample-digits]')).trim());
+  await Promise.all([page.waitForURL(/\/choose-nickname\//), page.click('[data-step=code] button[type=submit]')]);
+  await settle();
+  await page.fill('#nick', 'SampleRosa');
+  await page.click('[data-nick-form] button');
+  await page.waitForSelector('[data-msg]:has-text("Another member")');
+  check('a taken nickname is refused', true);
+  await page.fill('#nick', 'SampleNewcomer');
+  await Promise.all([page.waitForURL(/\/library-card\//), page.click('[data-nick-form] button')]);
+  await settle();
+  check('header shows the new nickname', (await text('[data-account]')).includes('SampleNewcomer'));
 } catch (e) {
   failures.push(e.message);
   console.error(e);
