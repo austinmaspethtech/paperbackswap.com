@@ -17,7 +17,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Sample data only. The browser keeps the sample member's clicks; nothing is saved on a server.
 
 ## Next
-1. Liese tests the live site with `docs/tester-guide.md`; fix what she finds. Then: member addresses and profile editing, Kiosk payments (Stripe test mode), printable postage (EasyPost test mode), real email (Postmark).
+1. Liese tests the live site with `docs/tester-guide.md` (also shared as a Claude Doc); fix what she finds. Then: member addresses and profile editing, Kiosk payments (Stripe test mode), printable postage (EasyPost test mode), real email (Postmark).
 2. Payments (Stripe), postage (EasyPost) and email (Postmark) wired through the adapters, in test mode.
 3. Import scripts for Len's export, with balance reconciliation.
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
