@@ -51,6 +51,9 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Members can edit and remove their own forum posts at any time; a removed post is hidden, not deleted, so staff keep the record. [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
+- Austin doesn't want work paused for his sign-off: decide as he would and bring only true blockers. The launch list runs in three parallel threads, with migration numbers split (below 100 here, 100–149 sign-in and joining, 150–199 payments, postage and email) so merges don't collide. The extras once marked for cutting (saved searches, series alerts, barcode scanning, friends and Stamps, Member of the Month, referrals, volunteer roles, Goodreads import, R2 covers) are kept, after the core. [Austin, Dec 16]
+- Every push runs a phone-sized click-through test in CI alongside the unit tests. [Builder]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

@@ -5,6 +5,18 @@ import { me, api, say, esc, when } from '../lib/api.js';
 const $ = (s) => document.querySelector(s);
 const box = () => $('[data-live-forums]');
 const here = (q) => `?${new URLSearchParams(q)}`;
+// A post's text, with quoted lines ("> ...") shown as a quote block. Everything is escaped first.
+function body(text) {
+  const out = [];
+  let quote = [];
+  const flush = () => { if (quote.length) { out.push(`<blockquote class="quote">${quote.map(esc).join('<br>')}</blockquote>`); quote = []; } };
+  for (const line of String(text).split('\n')) {
+    if (/^>\s?/.test(line)) quote.push(line.replace(/^>\s?/, ''));
+    else { flush(); out.push(`<span>${esc(line)}</span><br>`); }
+  }
+  flush();
+  return out.join('');
+}
 
 async function show() {
   const p = new URLSearchParams(location.search);
@@ -19,7 +31,7 @@ async function show() {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
         <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
-          <p style="white-space:pre-line" data-post-body>${esc(x.body)}</p>${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
+          <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
             : ''}</p>` : ''}</li>`).join('')}</ol>
@@ -73,14 +85,14 @@ show().then((ok) => {
     if (quote) {
       const li = quote.closest('[data-post]');
       const who = li.querySelector('strong').textContent;
-      const text = li.querySelector('[data-post-body]').textContent.split('\n').slice(0, 6).map((l) => `> ${l}`).join('\n');
+      const text = li.querySelector('[data-post-body]').dataset.raw.split('\n').slice(0, 6).map((l) => `> ${l}`).join('\n');
       const area = $('#rbody');
       if (area) { area.value = `${who} wrote:\n${text}\n\n${area.value}`; area.focus(); }
     }
     if (edit) {
       const li = edit.closest('[data-post]');
       const body = li.querySelector('[data-post-body]');
-      body.outerHTML = `<p><label for="e-${edit.dataset.edit}">Edit your post</label><br><textarea id="e-${edit.dataset.edit}" rows="4" maxlength="5000" style="width:100%">${esc(body.textContent)}</textarea><br><button type="button" class="btn btn-primary" data-save-edit="${edit.dataset.edit}">Save</button></p>`;
+      body.outerHTML = `<p><label for="e-${edit.dataset.edit}">Edit your post</label><br><textarea id="e-${edit.dataset.edit}" rows="4" maxlength="5000" style="width:100%">${esc(body.dataset.raw)}</textarea><br><button type="button" class="btn btn-primary" data-save-edit="${edit.dataset.edit}">Save</button></p>`;
       edit.hidden = true;
     }
     if (save) {

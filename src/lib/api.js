@@ -104,6 +104,7 @@ export const SAY = {
   no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Library Card.',
   too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
   no_address: 'That member hasn’t added a mailing address yet.',
+  which_member: 'More than one member’s nickname starts that way. Pick one from the list as you type.',
   not_enough_to_give: 'That’s more than you have on your Library Card. Try a smaller amount.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;

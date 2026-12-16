@@ -11,7 +11,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
     <form class="panel" data-compose>
       <h2 data-compose-title>Write a message</h2>
-      <p data-to-row><label for="m-to">To (member’s nickname)</label><br /><input id="m-to" maxlength="30" autocomplete="off" /></p>
+      <p data-to-row><label for="m-to">To (member’s nickname)</label><br /><input id="m-to" maxlength="30" autocomplete="off" list="m-to-list" /><datalist id="m-to-list"></datalist></p>
       <p data-about hidden class="muted"></p>
       <p><label for="m-subject">Subject</label><br /><input id="m-subject" maxlength="150" required style="width:100%" /></p>
       <p><label for="m-body">Message</label><br /><textarea id="m-body" rows="5" maxlength="5000" required style="width:100%"></textarea></p>
@@ -51,6 +51,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-member-area]').hidden = false;
     if (params.get('request')) about(`About your swap of ${params.get('book') || 'a book'}, to ${params.get('who') || 'the other member'}.`, { requestId: params.get('request') });
     if (params.get('to')) $('#m-to').value = params.get('to');
+    let t;
+    $('#m-to').addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const r = await api(`members/lookup?q=${encodeURIComponent($('#m-to').value)}`);
+        $('#m-to-list').innerHTML = (r.ok ? r.data : []).map((n) => `<option value="${esc(n)}"></option>`).join('');
+      }, 200);
+    });
     $('[data-compose]').addEventListener('submit', async (e) => {
       e.preventDefault();
       const r = await api('messages', { method: 'POST', body: { ...context, to: context.requestId || context.replyTo ? undefined : $('#m-to').value, subject: $('#m-subject').value, body: $('#m-body').value } });

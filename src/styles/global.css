@@ -155,3 +155,5 @@ input, select, textarea { font-size: max(16px, var(--fs-body)) !important; }
 #code { font-size: 1.5rem !important; }
 
 .vacation-band { background: var(--brand-yellow-soft); border-bottom: 2px solid var(--brand-yellow); padding: var(--s2) 0; font-weight: bold; }
+
+.quote { border-left: 4px solid var(--brand-yellow); background: var(--panel-cream); margin: var(--s2) 0; padding: var(--s2) var(--s3); color: var(--ink-soft); }

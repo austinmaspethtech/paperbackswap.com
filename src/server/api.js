@@ -46,7 +46,7 @@ const ROUTES = [
   ['GET', `/api/books/${ISBN}`, 'public', async (c) => {
     const info = await lookupBook(c.db, c.m[1], { fetch: c.fetch, env: c.env, now: c.now });
     if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
-    return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
+    return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=3600' });
   }],
   ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
@@ -129,6 +129,7 @@ const ROUTES = [
   ['GET', `/api/works/${ID}/my-review`, 'member', async (c) => json({ review: await acct.myReview(c.db, c.me.id, num(c.m[1])) })],
   ['POST', `/api/works/${ID}/review`, 'member', async (c) => json(await acct.writeReview(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/works/${ID}/review/remove`, 'member', async (c) => json(await acct.removeReview(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/members/lookup', 'member', async (c) => json(await msg.lookupNicknames(c.db, c.me.id, c.url.searchParams.get('q')))],
   ['GET', '/api/messages', 'member', async (c) => json(await msg.mailbox(c.db, c.me.id))],
   ['POST', '/api/messages', 'member', async (c) => json(await msg.sendMessage(c.db, c.me.id, c.body, c.now))],
   ['POST', `/api/messages/${ID}/read`, 'member', async (c) => json(await msg.markRead(c.db, c.me.id, num(c.m[1]), c.now))],
