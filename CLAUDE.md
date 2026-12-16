@@ -17,17 +17,18 @@ The replacement for paperbackswap.com, a US book-swapping club (since 2004, unco
 - Reviewer: the `reviewer` subagent (`.claude/agents/reviewer.md`, Claude Fable 5.2 at high effort). Reviews and never edits.
 - Owner: Austin. Decides what we build and approves anything on the ask-first list.
 
-**Start of every session:** skip setup. Read this file and `docs/status.md`, then continue from the launch list (`docs/status.md`, "Launch list progress"; what PBS is and who it's for is in `docs/vision.md`). Check that `reviewer` is in your agent list on `claude-fable-5-2`; if it isn't, tell Austin. Never swap in another model or review your own work instead.
+**Start of every session:** skip setup. Work from `rebuild-test-site`, not `main` (if you started on `main`, fetch and check out `rebuild-test-site`, then re-read this file). Read this file and `docs/status.md`, then continue from the launch list (`docs/status.md`, "Launch list progress"; what PBS is and who it's for is in `docs/vision.md`). Check that `reviewer` is in your agent list on `claude-fable-5-2`; if it isn't, tell Austin. Never swap in another model or review your own work instead.
 
 **Build loop** (each launch-list step)
 1. Fetch `rebuild-test-site` and branch from it.
 2. Write a short plan and its "done when".
 3. Build the smallest version that works, with tests.
 4. Run `npm test` and `npm run check` (and `npm run e2e` for pages). For anything visual, open it and check it on desktop and phone.
+   Update `docs/status.md` and `docs/decisions.md` on the branch now, so they are part of the reviewed change.
 5. Send the reviewer the task, the "done when" and the branch. Don't tell it what verdict you expect.
 6. Fix every BLOCKER and MAJOR, then have the reviewer check the fixes. Fix each MINOR or record why not. After 3 rounds without approval, stop and explain the disagreement to Austin.
 7. When approved and all tests pass, merge into `rebuild-test-site` (it auto-deploys the test site), push, and confirm the branch has the new commit.
-8. Update `docs/status.md` and `docs/decisions.md`, then start the next step. Don't wait for Austin's approval except on the list below; he wants work kept moving and only true blockers brought to him.
+8. Start the next step. Don't wait for Austin's approval except on the list below; he wants work kept moving and only true blockers brought to him.
 
 **Ask Austin first, every time**
 - Spending money, or starting a service that could charge later.

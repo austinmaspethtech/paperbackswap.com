@@ -1,6 +1,6 @@
 # Vision
 
-What we are building, for whom, and what success means. Approved by Austin on 2026-12-16.
+What we are building, for whom, and what success means. Summary supplied by Austin on 2026-12-16; the Success line is the Builder's draft.
 
 - **What it is:** a full rebuild of PaperBackSwap.com, the book-swapping club.
 - **Who it is for:** current PBS members (mostly adult readers) and new members.
