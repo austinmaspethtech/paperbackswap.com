@@ -150,6 +150,20 @@ export function weekActivity({ mailed = 0, received = 0, reviews = 0, helpful = 
   return 5 * n(mailed) + 2 * n(received) + 3 * n(reviews) + n(helpful) + n(thanks);
 }
 
+/** A short line for Member of the Week naming what they actually did this past week (never "0 books"). */
+export function weekLine({ mailed = 0, received = 0, reviews = 0, helpful = 0, thanks = 0 } = {}) {
+  const parts = [];
+  const add = (x, one, many) => { if (n(x) > 0) parts.push(`${n(x)} ${n(x) === 1 ? one : many}`); };
+  add(mailed, 'book mailed', 'books mailed');
+  add(reviews, 'review written', 'reviews written');
+  add(helpful, 'review marked helpful', 'reviews marked helpful');
+  add(thanks, 'forum thank-you', 'forum thank-yous');
+  add(received, 'book received', 'books received');
+  if (!parts.length) return '';
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `This past week: ${list}.`;
+}
+
 /** Whole years between two dates (joined, today). */
 export function yearsBetween(joined, now = new Date()) {
   if (!joined) return 0;

@@ -7,7 +7,7 @@ import { toIsbn13 } from './metadata.js';
 import { FIFTY, BEYOND } from '../lib/feeling.js';
 import {
   ESTABLISHED, MEANINGFUL_REVIEW_CHARS, COUNTED_POST_CHARS, COUNTED_POSTS_PER_DAY, MEMBER_OF_WEEK_CREDITS,
-  STAMPS, stampsFor, passportFor, standingFor, PLACES, weekActivity, yearsBetween, SPOTLIGHTS, dailyPick, weekStart, monthStart, dayStart,
+  STAMPS, stampsFor, passportFor, weekLine, standingFor, PLACES, weekActivity, yearsBetween, SPOTLIGHTS, dailyPick, weekStart, monthStart, dayStart,
   WELCOME, welcomeSteps,
 } from '../lib/rewards.js';
 
@@ -267,7 +267,7 @@ async function picks(db, now) {
 export async function memberOfWeekSuggestions(db, now = new Date(), limit = 5) {
   const since = new Date(now.getTime() - 7 * 864e5).toISOString();
   const rows = await counts(db, `m.honor_roll AND m.nickname IS NOT NULL AND m.status = 'active'`, [], since);
-  return rows.map((r) => ({ memberId: num(r.id), nickname: r.nickname, mailed: r.mailed, received: r.received, reviews: r.reviews, helpful: r.helpful, thanks: r.thanks, activity: weekActivity(r) }))
+  return rows.map((r) => ({ memberId: num(r.id), nickname: r.nickname, mailed: r.mailed, received: r.received, reviews: r.reviews, helpful: r.helpful, thanks: r.thanks, activity: weekActivity(r), line: weekLine(r) }))
     .filter((r) => r.activity > 0).sort((a, b) => b.activity - a.activity || a.nickname.localeCompare(b.nickname)).slice(0, limit);
 }
 
@@ -285,7 +285,7 @@ export async function spotlights(db, now = new Date()) {
   if (mw && mw.honor_roll && mw.nickname) out.memberOfWeek = { nickname: mw.nickname, note: mw.note, chosen: true };
   else {
     const top = (await memberOfWeekSuggestions(db, now, 1))[0];
-    if (top) out.memberOfWeek = { nickname: top.nickname, note: `Mailed ${top.mailed} ${top.mailed === 1 ? 'book' : 'books'} this past week.`, chosen: false };
+    if (top) out.memberOfWeek = { nickname: top.nickname, note: top.line, chosen: false };
   }
 
   // Book of the Day: a staff pick, or a steady daily pick from well-liked books with a copy free now.

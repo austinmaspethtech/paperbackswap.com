@@ -298,3 +298,12 @@ describe('Rewards API', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('Member of the Week line (QA round 7)', async () => {
+  const { weekLine } = await import('../src/lib/rewards.js');
+  it('names what the member did, never "0 books"', () => {
+    expect(weekLine({ mailed: 0, reviews: 2, thanks: 1 })).toBe('This past week: 2 reviews written and 1 forum thank-you.');
+    expect(weekLine({ mailed: 1 })).toBe('This past week: 1 book mailed.');
+    expect(weekLine({})).toBe('');
+  });
+});
