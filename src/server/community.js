@@ -4,7 +4,7 @@ import { MEMBERSHIPS } from '../lib/rules.js';
 import { membershipOf } from './club.js';
 
 const who = `coalesce(m.nickname, m.first_name)`;
-const iso = (d) => new Date(d).toISOString();
+const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 export async function forums(db) {
   const rows = await db.query(

@@ -17,7 +17,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Help](help.md): Built with 8 answers.
 - [Your First Week](first-week.md): Built with sample data.
 - [Import a to-read list](import.md): Design only.
-- [Sign-in and accounts](sign-in.md): Not built.
+- [Sign-in, joining and closing an account](sign-in.md): Built on `claude/project-thread-m0acz1` (passwords, emailed codes, joining, bot protection, closing).
 - [Payments](payments.md): Adapter placeholder only.
 - [Printable Postage](postage.md): Adapter placeholder only.
 - [Email](email.md): Not built.

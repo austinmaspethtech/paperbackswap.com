@@ -51,6 +51,19 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Members can edit and remove their own forum posts at any time; a removed post is hidden, not deleted, so staff keep the record. [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
+- Austin doesn't want work paused for his sign-off: decide as he would and bring only true blockers. The launch list runs in three parallel threads, with migration numbers split (below 100 here, 100–149 sign-in and joining, 150–199 payments, postage and email) so merges don't collide. The extras once marked for cutting (saved searches, series alerts, barcode scanning, friends and Stamps, Member of the Month, referrals, volunteer roles, Goodreads import, R2 covers) are kept, after the core. [Austin, Dec 16]
+- Every push runs a phone-sized click-through test in CI alongside the unit tests. [Builder]
+### Sign-in, joining and closing (C7-C10, C31) [Builder, under Austin's Dec 16 go-ahead to decide and keep moving]
+- Passwords are hashed with **scrypt** (N=2^15, r=8, p=3), not Argon2id: Cloudflare Workers have no native Argon2 and a JavaScript copy would be too slow there. The scheme and settings are saved in each hash, so we can switch to Argon2id later and members are re-hashed quietly on their next sign-in.
+- Password sign-in needs Cloudflare's **Workers Paid plan** ($5 a month): hashing takes about 0.2 seconds of computer time, more than the free plan's 10 ms.
+- Emailed codes stay as a second way in, always. The human check (Turnstile) appears only on joining and after 3 wrong passwords; after 20 wrong in an hour, that email can only use a code for a while. Nobody is ever locked out.
+- Old-site passwords wait on Daniel (D2); until then imported members sign in by code and can set a new password.
+- Joining confirms the email with a code first. Standard and Limited start once paid in the Kiosk; until then a new member is A la Carte. The promise members agree to is versioned (`src/lib/agreement.js`), draft wording for Liese.
+- New-member bonus: only for members who join on the new site, paid once at 10 books on the shelf (books taken down unmailed don't count).
+- Closing an account keeps the records (status "closed"), takes books down, sets the Wish List aside, and forfeits credits, PBS Money and Free Swaps after a clear warning. It waits until swaps in progress are done. Staff can reopen.
+- Security headers (CSP and friends) on every page and API answer. See `docs/security-review.md`.
+- Database migrations 100-149 belong to sign-in work, so parallel branches don't collide.
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)

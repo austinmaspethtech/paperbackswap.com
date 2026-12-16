@@ -1,0 +1,230 @@
+// Click-through check: the built site (dist/) plus the real API on an in-memory Postgres (PGlite),
+// driven by a browser as Sample members. Run after `npm run build`: `node scripts/e2e.mjs`.
+// Needs Playwright with Chromium (CI installs it; nothing here touches a real database or the live site).
+import http from 'node:http';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { createRequire } from 'node:module';
+import { freshDb } from '../tests/helpers/pgdb.js';
+import { handle } from '../src/server/api.js';
+import { outboxMailer } from '../src/server/mail.js';
+import { PAGE_HEADERS } from '../src/server/headers.js';
+
+const require = createRequire(import.meta.url);
+const playwright = require('playwright');
+const BROWSER = process.env.E2E_BROWSER || 'chromium'; // chromium, firefox or webkit (Safari's engine)
+const dist = new URL('../dist/', import.meta.url).pathname;
+const PORT = Number(process.env.E2E_PORT || 8097);
+const B = `http://127.0.0.1:${PORT}/`;
+
+// ---------- Sample data ----------
+const h = await freshDb();
+const db = h.db;
+const rosa = await h.member('rosa', { credits: 5 });
+const sam = await h.member('sam', { credits: 1 });
+await db.query(`UPDATE members SET email = 'sample-reader@example.test', first_name = 'Rosa', nickname = 'SampleRosa' WHERE id = $1`, [rosa]);
+await db.query(`UPDATE members SET email = 'sample-sender@example.test', first_name = 'Sam', nickname = 'SampleSam', is_staff = true WHERE id = $1`, [sam]);
+for (const id of [rosa, sam]) await db.query(`INSERT INTO member_addresses (member_id, line1, city, state, zip) VALUES ($1, '1 Sample Lane', 'Sampleton', 'GA', '30000')`, [id]);
+const [w] = await db.query(`INSERT INTO works (title, author) VALUES ('To Kill a Mockingbird', 'Harper Lee') RETURNING id`);
+await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9780061120084', $1, 'paperback')`, [w.id]);
+await h.post(sam, '9780061120084');
+await db.query(`INSERT INTO causes (slug, name, description) VALUES ('sample', 'Sample: School libraries', 'Sample cause.')`);
+
+// ---------- Server ----------
+const mailer = outboxMailer(db);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, B);
+  if (url.pathname.startsWith('/api/')) {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const r = await handle(new Request(url, { method: req.method, headers: req.headers, body: req.method === 'POST' && chunks.length ? Buffer.concat(chunks) : undefined }),
+      { db, mailer, fetch: async () => new Response('{}', { status: 404 }) });
+    const headers = Object.fromEntries(r.headers);
+    // This test server is plain http on 127.0.0.1; WebKit refuses Secure cookies there (the real site is https).
+    if (headers['set-cookie']) headers['set-cookie'] = headers['set-cookie'].replace(/; Secure/g, '');
+    res.writeHead(r.status, headers);
+    res.end(Buffer.from(await r.arrayBuffer()));
+    return;
+  }
+  let p = join(dist, decodeURIComponent(url.pathname));
+  if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html');
+  // Same security headers as the real site (minus HSTS on plain http), so a blocked script shows up here.
+  const sec = Object.fromEntries(Object.entries(PAGE_HEADERS).filter(([k]) => k.toLowerCase() !== 'strict-transport-security'));
+  if (!existsSync(p)) { res.writeHead(404, { ...sec, 'content-type': 'text/html' }); res.end(readFileSync(join(dist, '404.html'))); return; }
+  res.writeHead(200, { ...sec, 'content-type': types[extname(p)] || 'application/octet-stream' });
+  res.end(readFileSync(p));
+});
+await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+
+// ---------- The walk ----------
+const failures = [];
+const check = (what, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : `: ${detail}`}`); if (!ok) failures.push(what); };
+const browser = await playwright[BROWSER].launch();
+console.log(`Browser: ${BROWSER}`);
+const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
+// Covers come from Open Library; not needed here.
+await page.route(/covers\.openlibrary\.org/, (r) => r.abort());
+const errors = [];
+page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) errors.push(`${page.url()}: ${m.text()}`); });
+page.on('dialog', (d) => d.accept());
+const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, ' ');
+const settle = () => page.waitForLoadState('networkidle');
+const go = async (path) => { await page.goto(B + path); await settle(); };
+
+async function signIn(email) {
+  await go('sign-in/');
+  await page.click('[data-use-code]');
+  await page.fill('#email', email);
+  await page.click('[data-step=email] button');
+  await page.waitForSelector('text=/code: \\d{6}/');
+  const code = (await page.innerText('main')).match(/code: (\d{6})/)[1];
+  await page.fill('#code', code);
+  await Promise.all([page.waitForURL(/\/library-card\/(index\.html)?$/), page.click('[data-step=code] button[type=submit]')]);
+  await settle();
+}
+async function signOut() { await Promise.all([page.waitForURL(/\/index\.html$/), page.click('text=Sign out')]); await settle(); }
+
+try {
+  await go('sign-in/');
+  check('guests see no numbers strip', await page.isHidden('[data-glance]'));
+
+  await signIn('sample-reader@example.test');
+  await go('');
+  check('home greets the signed-in member', (await text('h1')).includes('Rosa') || (await text('h1')).includes('SampleRosa'));
+  check('strip shows real credits', (await text('[data-glance]')).includes('Book Credits: 5'));
+
+  await go('book/to-kill-a-mockingbird/');
+  await page.waitForSelector('[data-order]:not([hidden])');
+  await page.click('[data-order]');
+  check('ordering asks first', (await text('[data-msg]')).includes('Request To Kill a Mockingbird for 1 Book Credit'));
+  await page.click('[data-yes]');
+  await page.waitForSelector('text=Requested.');
+  await page.waitForFunction(() => document.querySelector('[data-g="credits"]').textContent === '4');
+  check('strip refreshes after ordering', true);
+
+  await go('account/');
+  await page.fill('#a-city', 'Sampleville');
+  await page.click('[data-address] button');
+  await page.waitForSelector('[data-msg]:not([hidden])');
+  check('address saves', (await text('[data-msg]')).startsWith('Saved'));
+  await page.click('[data-vacation]');
+  await page.waitForSelector('[data-vacation-band]:not([hidden])');
+  check('Vacation Hold band shows', true);
+  await page.click('[data-vacation]');
+  await page.waitForSelector('[data-vacation-band][hidden]', { state: 'attached' });
+
+  await go('giving/');
+  await page.waitForSelector('[data-give]:not([hidden])');
+  await page.fill('#g-amount', '1');
+  await page.click('[data-give] button');
+  await page.waitForSelector('text=Thank you.');
+  check('giving works', true);
+
+  await signOut();
+  await signIn('sample-sender@example.test');
+  await go('library-card/');
+  await page.click('button:has-text("I can mail it")');
+  await page.waitForSelector('text=Print the Wrapper');
+  check('sender sees the address after yes', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
+  await page.click('[data-to="mailed"]');
+  await page.waitForSelector('text=has been told it’s on the way');
+  check('mailed book stays on the sender’s card', (await text('[data-live-tosend]')).includes('Waiting for SampleRosa'));
+
+  await go('messages/?to=SampleRosa');
+  await page.fill('#m-subject', 'Sample: on its way');
+  await page.fill('#m-body', 'Sample hello');
+  await page.click('[data-compose] button[type=submit]');
+  await page.waitForSelector('text=Sent. Thank you.');
+  check('message sends by nickname', true);
+
+  await signOut();
+  await signIn('sample-reader@example.test');
+  await page.waitForSelector('[data-g-wrap="unread"]:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check('strip shows the new message', (await text('[data-glance]')).includes('1 new message'));
+  await go('library-card/');
+  await page.click('[data-problem]');
+  await page.check('input[value=odor]');
+  await page.click('[data-to="received_with_problem"]');
+  await page.waitForSelector('text=Thank you for telling us');
+  check('problem report sends', true);
+
+  await signOut();
+  await signIn('sample-sender@example.test');
+  await go('staff/');
+  await page.waitForSelector('text=Problem report');
+  await page.fill('[data-treply]', 'Sample: sorry about that.');
+  await page.click('[data-ticket][data-status=answered]');
+  await settle();
+  await signOut();
+  await signIn('sample-reader@example.test');
+  await go('help/');
+  await page.waitForSelector('[data-mine]:not([hidden])');
+  check('member reads the staff reply on Help', (await text('[data-mine]')).includes('Sample: sorry about that.'));
+
+  await go('history/');
+  await page.waitForSelector('[data-member-area]:not([hidden])');
+  check('history lists the request', (await text('[data-ledger]')).includes('Requested a book'));
+
+  await go('nope/deeper/');
+  check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
+
+  check('no page errors', errors.length === 0, errors.join(' | '));
+  // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
+  await page.setViewportSize({ width: 320, height: 800 });
+  const wide = [];
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'book/to-kill-a-mockingbird/']) {
+    await go(path);
+    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
+      const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)
+        .slice(-1).map((e) => `<${e.tagName.toLowerCase()} ${e.id ? '#' + e.id : ''}${e.className ? '.' + e.className : ''}>`)[0] || '');
+      wide.push(`${path || '/'} ${who}`);
+    }
+  }
+  check('nothing wider than 320px (phones, 400% zoom)', wide.length === 0, wide.join(', '));
+  // Same at the largest text size (A++), where long select options and fixed-width inputs used to stick out.
+  await page.evaluate(() => localStorage.setItem('pbs-text-size', 'larger'));
+  const wideBig = [];
+  for (const path of ['account/', 'giving/', 'messages/', 'find/', 'library-card/', 'wish-list/', 'help/', 'staff/']) {
+    await go(path);
+    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) wideBig.push(path);
+  }
+  check('nothing wider than 320px at the largest text size', wideBig.length === 0, wideBig.join(', '));
+  await page.evaluate(() => localStorage.removeItem('pbs-text-size'));
+  check('the real site keeps no sample state', await page.evaluate(() => localStorage.getItem('pbs-test-state-v1') === null));
+  await page.setViewportSize({ width: 375, height: 800 });
+
+  await go('find/');
+  await page.keyboard.press('Tab');
+  const first = await page.evaluate(() => document.activeElement.textContent.trim());
+  await page.keyboard.press('Enter');
+  check('keyboard: first Tab is the skip link and it works', first === 'Skip to the main content' && page.url().endsWith('#main'), first);
+
+  // Accessibility (WCAG 2.1 A and AA rules that a machine can check) on every page, signed in.
+  const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const pages = [];
+  const walk = (dir, rel) => { for (const f of readdirSync(dir)) { const full = join(dir, f); if (statSync(full).isDirectory()) { if (!['assets', 'brand'].includes(f)) walk(full, `${rel}${f}/`); } else if (f === 'index.html') pages.push(rel); } };
+  walk(dist, '');
+  const axeProblems = [];
+  const runAxe = async (path) => {
+    await go(path);
+    await page.addScriptTag({ content: axeSource });
+    const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations
+      .map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`));
+    for (const f of found) axeProblems.push(`/${path} ${f}`);
+  };
+  for (const path of pages) await runAxe(path);
+  await signOut();
+  for (const path of ['', 'find/', 'sign-in/', 'book/to-kill-a-mockingbird/', 'community/', 'help/']) await runAxe(path);
+  check(`accessibility rules pass on ${pages.length} pages`, axeProblems.length === 0, '\n  ' + axeProblems.join('\n  '));
+} catch (e) {
+  failures.push(e.message);
+  console.error(e);
+} finally {
+  await browser.close();
+  server.close();
+}
+if (failures.length) { console.error(`\n${failures.length} click-through check(s) failed.`); process.exit(1); }
+console.log('\nClick-through checks passed.');
+process.exit(0);

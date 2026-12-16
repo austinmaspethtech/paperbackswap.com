@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Close My Account">
+  <h1>Close My Account</h1>
+  <p data-gate class="notice"><a href={L('/sign-in/?next=/close-account/')}>Sign in</a> to close your account. <span data-sample-only>(This works on the live test site.)</span></p>
+  <div data-signed-in hidden>
+    <p class="lead">We’re sorry to see you go. Before you decide, here’s what closing means for you.</p>
+    <section class="panel" data-blocked hidden>
+      <h2>First, let’s finish your swaps</h2>
+      <p>Members are counting on these, so your account can’t close until they’re done:</p>
+      <ul data-blockers></ul>
+      <p><a href={L('/library-card/')}>Go to My Library Card</a></p>
+    </section>
+    <section class="panel">
+      <h2>What you’d leave behind</h2>
+      <ul data-left></ul>
+      <p><strong>Book Credits, PBS Money and Free Swaps aren’t refunded when you close.</strong> You could spend them first: request a few books, or give them to a good cause on the <a href={L('/giving/')}>Giving</a> page.</p>
+      <p>Your history stays in the club’s records. If you change your mind, ask the team on the <a href={L('/help/')}>Help</a> page and we can reopen your account with your Wish List in its old places.</p>
+      <p>Only need a break? A <a href={L('/account/')}>Vacation Hold</a> pauses your books while you’re away, and keeps everything else.</p>
+    </section>
+    <form class="panel" data-close novalidate>
+      <h2>Close my account</h2>
+      <p data-pw-row><label for="password">Your password</label><br />
+        <input id="password" name="password" type="password" autocomplete="current-password" style="width:100%" /></p>
+      <p><label for="reason">Would you tell us why? (optional)</label><br />
+        <textarea id="reason" name="reason" maxlength="500" rows="3" style="width:100%"></textarea></p>
+      <p><label for="confirm">To confirm, type the word CLOSE</label><br />
+        <input id="confirm" name="confirm" autocomplete="off" required style="width:10em;text-transform:uppercase" /></p>
+      <p><button class="btn btn-primary" type="submit">Close my account</button> <a href={L('/library-card/')}>Keep my account</a></p>
+      <p data-msg aria-live="polite" role="status"></p>
+    </form>
+  </div>
+  <div class="panel" data-done hidden>
+    <p>Your account is closed, and you’re signed out. Thank you for every book you shared.</p>
+    <p><a href={L('/')}>Back to the home page</a></p>
+  </div>
+</Base>
+<script>
+  import { api, say, plural, esc } from '../lib/api.js';
+  const gate = document.querySelector('[data-gate]');
+  const box = document.querySelector('[data-signed-in]');
+  const form = document.querySelector('[data-close]');
+  const msg = document.querySelector('[data-msg]');
+  let preview = null;
+  const BLOCK = {
+    to_mail: (n) => `${plural(n, 'request')} for your books to answer or mail`,
+    on_the_way: (n) => `${plural(n, 'book')} on the way, to you or from you`,
+    box_trades: (n) => `${plural(n, 'Box-O-Books trade')} in progress`,
+    market_orders: (n) => `${plural(n, 'PBS Market order')} not yet shipped`,
+  };
+  async function load() {
+    const r = await api('account/close');
+    if (!r.ok) return;
+    preview = r.data;
+    gate.hidden = true;
+    box.hidden = false;
+    const b = preview.leftBehind;
+    document.querySelector('[data-left]').innerHTML = [
+      plural(b.credits, 'Book Credit'),
+      `$${(b.moneyCents / 100).toFixed(2)} of PBS Money`,
+      plural(b.freeSwaps, 'Free Swap'),
+      `${plural(preview.shelf, 'book')} on your Bookshelf, which come down so nobody requests them`,
+      `${plural(preview.wishes, 'book')} on your Wish List, set aside`,
+    ].map((t) => `<li>${esc(t)}</li>`).join('');
+    document.querySelector('[data-blocked]').hidden = preview.canClose;
+    document.querySelector('[data-blockers]').innerHTML = preview.blockers.map((x) => `<li>${esc(BLOCK[x.kind]?.(x.count) || x.kind)}</li>`).join('');
+    form.hidden = !preview.canClose;
+    document.querySelector('[data-pw-row]').hidden = !preview.needsPassword;
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('account/close', { method: 'POST', body: { confirm: form.confirm.value, password: form.password.value, reason: form.reason.value, leftBehind: preview.leftBehind } });
+    if (!r.ok) {
+      msg.textContent = say(r);
+      if (r.data?.error === 'balances_changed' || r.data?.error === 'swaps_open') load();
+      return;
+    }
+    box.hidden = true;
+    document.querySelector('[data-done]').hidden = false;
+  });
+  load();
+</script>

@@ -1,7 +1,10 @@
 // The /api routes. Runs inside the Cloudflare Worker (worker/index.js) and in tests with any db.
 // Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
-import { AUTH, startSignIn, finishSignIn, memberForSession, signOut } from './auth.js';
+import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
+import { startJoin, finishJoin, maybeGiveNewMemberBonus, AGREEMENT } from './join.js';
+import { closingPreview, closeAccount } from './closing.js';
+import { LIMITS, limit, humanCheckOn } from './human.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
 import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf } from './club.js';
 import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from './member.js';
@@ -13,8 +16,14 @@ import * as acct from './account.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 
+// Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
+export const API_HEADERS = {
+  'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
+  'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+};
 const json = (data, status = 200, headers = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
+  new Response(JSON.stringify(data), { status, headers: { ...API_HEADERS, ...headers } });
 
 function cookieToken(req) {
   const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${AUTH.cookie}=([^;]+)`));
@@ -36,7 +45,37 @@ const ID = '(\\d{1,15})';
 // [method, path pattern, who, handler(c)] — c has db, now, me, m (match), body (parsed JSON), env, fetch, mailer, req
 const ROUTES = [
   // Sign-in
-  ['POST', '/api/sign-in/start', 'public', async (c) => json(await startSignIn(c.db, c.mailer, c.body.email, c.now))],
+  ['GET', '/api/auth/options', 'public', async (c) => json({ humanCheckSiteKey: humanCheckOn(c.env) ? c.env.TURNSTILE_SITE_KEY : null, agreement: AGREEMENT })],
+  ['POST', '/api/sign-in/start', 'public', async (c) => {
+    await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
+    return json(await startSignIn(c.db, c.mailer, c.body.email, c.now));
+  }],
+  ['POST', '/api/sign-in/password', 'public', async (c) => {
+    const s = await passwordSignIn(c.db, c.body.email, c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);
+    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+  }],
+  ['POST', '/api/password/forgot', 'public', async (c) => {
+    await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
+    return json(await startReset(c.db, c.mailer, c.body.email, c.now));
+  }],
+  ['POST', '/api/password/reset', 'public', async (c) => {
+    const s = await finishReset(c.db, c.mailer, c.body.email, c.body.code, c.body.password, c.now);
+    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+  }],
+  ['GET', '/api/account/password', 'member', async (c) => json(await passwordState(c.db, c.me.id))],
+  ['POST', '/api/account/password', 'member', async (c) => json(await changePassword(c.db, c.mailer, c.me.id, c.body.current, c.body.password, cookieToken(c.req), c.now))],
+  // Joining
+  ['POST', '/api/join/start', 'public', async (c) => json(await startJoin(c.db, c.mailer, c.body.email, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now))],
+  ['POST', '/api/join/finish', 'public', async (c) => {
+    const s = await finishJoin(c.db, c.mailer, c.body.email, c.body.code, c.body, c.now);
+    return json({ joined: true, level: s.level, payNext: s.payNext }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+  }],
+  // Closing an account
+  ['GET', '/api/account/close', 'member', async (c) => json(await closingPreview(c.db, c.me.id))],
+  ['POST', '/api/account/close', 'member', async (c) => {
+    const out = await closeAccount(c.db, c.mailer, c.me.id, c.body, c.now);
+    return json(out, 200, { 'set-cookie': setCookie('', 0) });
+  }],
   ['POST', '/api/sign-in/finish', 'public', async (c) => {
     const s = await finishSignIn(c.db, c.body.email, c.body.code, c.now);
     return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
@@ -47,7 +86,7 @@ const ROUTES = [
   ['GET', `/api/books/${ISBN}`, 'public', async (c) => {
     const info = await lookupBook(c.db, c.m[1], { fetch: c.fetch, env: c.env, now: c.now });
     if (info.error === 'bad_isbn') throw new ClubError('bad_isbn');
-    return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
+    return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=3600' });
   }],
   ['GET', `/api/books/${ISBN}/status`, 'public', async (c) => json(await bookStatus(c.db, c.me?.id ?? null, isbnOr400(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
@@ -83,7 +122,11 @@ const ROUTES = [
   ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/offers/${ID}`, 'member', async (c) => json(await answerOffer(c.db, c.me.id, num(c.m[1]), String(c.body.action), c.now))],
   ['GET', '/api/bookshelf', 'member', async (c) => json(await myShelf(c.db, c.me.id))],
-  ['POST', '/api/bookshelf', 'member', async (c) => json(await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now }))],
+  ['POST', '/api/bookshelf', 'member', async (c) => {
+    const out = await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now });
+    const bonus = await maybeGiveNewMemberBonus(c.db, c.me.id, c.now);
+    return json(bonus.given ? { ...out, bonusCredits: bonus.credits } : out);
+  }],
   ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
 
   // Club Wish List (public), services, Box-O-Books, Book Journal, Market
@@ -130,6 +173,7 @@ const ROUTES = [
   ['GET', `/api/works/${ID}/my-review`, 'member', async (c) => json({ review: await acct.myReview(c.db, c.me.id, num(c.m[1])) })],
   ['POST', `/api/works/${ID}/review`, 'member', async (c) => json(await acct.writeReview(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/works/${ID}/review/remove`, 'member', async (c) => json(await acct.removeReview(c.db, c.me.id, num(c.m[1])))],
+  ['GET', '/api/members/lookup', 'member', async (c) => json(await msg.lookupNicknames(c.db, c.me.id, c.url.searchParams.get('q')))],
   ['GET', '/api/messages', 'member', async (c) => json(await msg.mailbox(c.db, c.me.id))],
   ['POST', '/api/messages', 'member', async (c) => json(await msg.sendMessage(c.db, c.me.id, c.body, c.now))],
   ['POST', `/api/messages/${ID}/read`, 'member', async (c) => json(await msg.markRead(c.db, c.me.id, num(c.m[1]), c.now))],
@@ -170,7 +214,9 @@ export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globa
     if (route.who !== 'public' && !me) throw new ClubError('sign_in', 401);
     if (route.who === 'staff') await admin.requireStaff(db, me.id);
     const body = method === 'POST' ? await readBody(req) : {};
-    return await route.fn({ req, url, m, me, body, db, now, env, fetch: fetchFn, mailer });
+    // Cloudflare puts the visitor's address here. Used only (hashed) for rate limits.
+    const ip = req.headers.get('cf-connecting-ip') || null;
+    return await route.fn({ req, url, m, me, body, db, now, env, fetch: fetchFn, mailer, ip });
   } catch (e) {
     if (e instanceof ClubError) return json({ error: e.code }, e.status);
     console.error(e);

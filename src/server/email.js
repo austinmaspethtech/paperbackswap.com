@@ -111,9 +111,10 @@ export async function deliverOutbox(db, { env = {}, fetch: fetchFn = globalThis.
      WHERE o.status = 'pending' ORDER BY o.id LIMIT $1`, [limit]);
   for (const row of rows) {
     const data = parse(row.data);
-    const to = String(row.to_email || data.replyTo || row.member_email || '').toLowerCase();
+    const to = String(row.to_email || data.to || data.replyTo || row.member_email || '').toLowerCase();
     const mark = async (status, reason = null, extra = {}) => {
       // Gift codes are only kept until the email has gone (or been held), then cut to the last 4.
+      // Same for sign-in, joining and reset codes: nothing that opens an account stays readable here.
       const kept = { ...data };
       if (kept.code) kept.code = undefined;
       const claimed = await db.query(
@@ -123,7 +124,7 @@ export async function deliverOutbox(db, { env = {}, fetch: fetchFn = globalThis.
       if (claimed.length) out[status === 'pending' ? 'failed' : status]++;
     };
     if (!to) { await mark('skipped', 'no address'); continue; }
-    if (row.member_id && row.member_status !== 'active' && !['refund', 'receipt'].includes(row.template)) { await mark('skipped', `member ${row.member_status}`); continue; }
+    if (row.member_id && row.member_status !== 'active' && !['refund', 'receipt', 'account_closed', 'join_already_member'].includes(row.template)) { await mark('skipped', `member ${row.member_status}`); continue; }
     const col = CATEGORY[row.template];
     if (col && row.member_id && row[col] === false) { await mark('skipped', `turned off (${col})`); continue; }
     if (one(await db.query(`SELECT 1 FROM blocked_emails WHERE email = $1`, [to]))) { await mark('blocked', 'address on the blocked list'); continue; }
@@ -272,7 +273,7 @@ export async function queueNudges(db, now = new Date()) {
 
 export async function outboxForStaff(db, { status = null, limit = 50 } = {}, env = {}) {
   const rows = await db.query(
-    `SELECT o.*, coalesce(o.to_email, m.email) AS addr, m.email_token, m.first_name FROM email_outbox o LEFT JOIN members m ON m.id = o.member_id
+    `SELECT o.*, coalesce(o.to_email, o.data->>'to', o.data->>'replyTo', m.email) AS addr, m.email_token, m.first_name FROM email_outbox o LEFT JOIN members m ON m.id = o.member_id
      WHERE ($1::text IS NULL OR o.status = $1) ORDER BY o.id DESC LIMIT $2`, [status, Math.min(Number(limit) || 50, 200)]);
   const out = [];
   for (const r of rows) {

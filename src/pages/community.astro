@@ -21,19 +21,20 @@ import { SAMPLE_POSTS, SAMPLE_MEMBERS } from '../lib/sample.js';
       <p data-msg aria-live="polite"></p>
     </form>
   </section>
-  <section class="panel">
+  <section class="panel" data-sample-only>
     <h2>December Honor Roll <span class="sample">Sample</span></h2>
     <p>Want your name on the monthly Honor Roll? It’s up to you, and you can change your mind anytime.</p>
     <ul>{SAMPLE_MEMBERS.map((m) => <li><strong>{m.name}</strong> of {m.town}, member since {m.since}. Stamps: {m.stamps.join(', ')}</li>)}</ul>
   </section>
-  <section class="panel">
+  <section class="panel" data-sample-only>
     <h2>Hidden Gems <span class="sample">Sample</span></h2>
     <p>Books members love that most people haven’t found yet. Chosen by members, not by a computer.</p>
     <p class="later">Member picks <span class="tag">Coming later</span></p>
   </section>
   <section class="panel">
     <h2>Giving</h2>
-    <p>Members have given more than 311,000 Book Credits to schools, military families and Friends of PBS since the club began.</p>
+    <p data-sample-only>Members have given more than 311,000 Book Credits to schools, military families and Friends of PBS since the club began. <span class="sample">Sample</span></p>
+    <p>Give Book Credits or PBS Money to schools, libraries, the military and other good causes on the <a href="../giving/index.html">Giving</a> page. See who mails the most books on the <a href="../top-100/index.html">Honor Roll</a>.</p>
   </section>
 </Base>
 <script>

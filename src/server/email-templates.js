@@ -5,6 +5,9 @@
 
 import { PRICES } from '../lib/rules.js';
 
+// Codes are dropped from the outbox once the email has gone; the Staff Desk preview shows this instead.
+const CODE_GONE = '(code not kept)';
+
 export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
 
 // Which emails a member can turn off, and the members column that holds the choice.
@@ -46,13 +49,48 @@ export function paymentLine(p) {
 
 export const TEMPLATES = {
   sign_in_code: ({ data }) => ({
-    subject: `Your PaperBackSwap sign-in code: ${data.code}`,
-    lines: [`Here’s your sign-in code: ${data.code}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Nobody can sign in without the code.`],
+    subject: `Your PaperBackSwap sign-in code: ${data.code || CODE_GONE}`,
+    lines: [`Here’s your sign-in code: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Nobody can sign in without the code.`],
   }),
 
-  welcome: ({ x }) => ({
-    subject: `Welcome to PaperBackSwap, ${x.firstName}`,
-    lines: [`We’re glad you’re here, ${x.firstName}.`, 'Post a few books you’re done with, and add the ones you’ve been looking for to your Wish List. When you post 10 books, we’ll add 2 Book Credits to your Library Card.'],
+  join_code: ({ data }) => ({
+    subject: `Your PaperBackSwap joining code: ${data.code || CODE_GONE}`,
+    lines: [`Here’s the code to finish joining PaperBackSwap: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask to join, you can ignore this email.`],
+  }),
+
+  join_already_member: ({ data }) => ({
+    subject: 'You already have a PaperBackSwap account',
+    lines: data.closed
+      ? ['Someone (we hope you) asked to join PaperBackSwap with this email address. This address belongs to an account that has been closed.', 'If you’d like it opened again, please ask the team on the Help page.']
+      : ['Someone (we hope you) asked to join PaperBackSwap with this email address, but you’re already a member.', 'You can sign in with your password, or ask for a sign-in code.'],
+    button: data.closed ? { label: 'Ask the team', path: '/help/' } : { label: 'Sign in', path: '/sign-in/' },
+  }),
+
+  password_reset_code: ({ data }) => ({
+    subject: `Your PaperBackSwap password reset code: ${data.code || CODE_GONE}`,
+    lines: [`Here’s the code to choose a new password: ${data.code || CODE_GONE}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Your password hasn’t changed.`],
+  }),
+
+  password_changed: () => ({
+    subject: 'Your PaperBackSwap password was changed',
+    lines: ['Your password was just changed.', 'If that was you, there’s nothing more to do. If it wasn’t, please reset your password now and let the team know on the Help page.'],
+    button: { label: 'Reset my password', path: '/forgot-password/' },
+  }),
+
+  account_closed: ({ data }) => {
+    const lb = data.leftBehind || {};
+    const left = [lb.credits ? plural(lb.credits, 'Book Credit') : null, lb.moneyCents ? `${money(lb.moneyCents)} of PBS Money` : null, lb.freeSwaps ? plural(lb.freeSwaps, 'Free Swap') : null].filter(Boolean);
+    return {
+      subject: 'Your PaperBackSwap account is closed',
+      lines: ['Your account is closed, as you asked. Your books are off the shelves and nobody can request from you.',
+        ...(left.length ? [`You left ${left.join(', ')} on your Library Card.`] : []),
+        'Thank you for every book you passed along. If you change your mind, the team can open it again from the Help page.'],
+    };
+  },
+
+  welcome: ({ x, data }) => ({
+    subject: `Welcome to PaperBackSwap, ${data.nickname || x.firstName}`,
+    lines: [`We’re glad you’re here, ${data.nickname || x.firstName}.`, 'Post a few books you’re done with, and add the ones you’ve been looking for to your Wish List. When you post 10 books, we’ll add 2 Book Credits to your Library Card.'],
     button: { label: 'Post your first books', path: '/bookshelf/' },
   }),
 

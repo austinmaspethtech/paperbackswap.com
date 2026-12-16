@@ -30,7 +30,13 @@ export async function sendMessage(db, fromId, body = {}, now = new Date()) {
     requestId = num(m.request_id);
   } else {
     const nick = clean(body.to, 30);
-    const m = nick && one(await db.query(`SELECT id FROM members WHERE lower(nickname) = lower($1) AND status = 'active'`, [nick]));
+    // An exact nickname, or else a first name or nickname start that matches only one member.
+    let m = nick && one(await db.query(`SELECT id FROM members WHERE lower(nickname) = lower($1) AND status = 'active'`, [nick]));
+    if (!m && nick.length >= 2) {
+      const near = await db.query(`SELECT id FROM members WHERE status = 'active' AND id <> $2 AND lower(nickname) LIKE lower($1) || '%' LIMIT 2`, [nick.replace(/[\\%_]/g, ''), fromId]);
+      if (near.length === 1) m = near[0];
+      else if (near.length > 1) throw new ClubError('which_member', 409);
+    }
     if (!m) throw new ClubError('no_such_member', 404);
     toId = num(m.id);
   }
@@ -165,4 +171,12 @@ export async function searchForums(db, q) {
      WHERE NOT p.hidden AND NOT t.hidden AND ${cond}
      ORDER BY t.id, p.created_at DESC LIMIT 30`, params);
   return rows.map((r) => ({ topicId: num(r.id), title: r.title, forum: r.forum, snippet: r.body.slice(0, 200), by: r.by, at: iso(r.created_at) }));
+}
+
+/** Nicknames that start with what the member typed, for the To box. Needs 2 letters; at most 8. */
+export async function lookupNicknames(db, memberId, q) {
+  const t = clean(q, 30).replace(/[\\%_]/g, '');
+  if (t.length < 2) return [];
+  const rows = await db.query(`SELECT nickname FROM members WHERE status = 'active' AND id <> $2 AND nickname IS NOT NULL AND lower(nickname) LIKE lower($1) || '%' ORDER BY nickname LIMIT 8`, [t, memberId]);
+  return rows.map((r) => r.nickname);
 }

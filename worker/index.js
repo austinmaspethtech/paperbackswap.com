@@ -8,7 +8,9 @@ import { isHookPath, handleHook } from '../src/server/hooks.js';
 import { postmarkMode } from '../src/server/providers.js';
 import { handle } from '../src/server/api.js';
 import { sweep } from '../src/server/club.js';
+import { sweepRateEvents } from '../src/server/human.js';
 import { legacyRedirect } from '../src/server/redirects.js';
+import { withPageHeaders } from '../src/server/headers.js';
 
 function withDb(env, ctx, fn) {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -22,7 +24,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) {
       const old = legacyRedirect(request.url);
       if (old) return Response.redirect(new URL(old.to, url.origin).toString(), old.status);
-      return env.ASSETS.fetch(request);
+      return withPageHeaders(await env.ASSETS.fetch(request));
     }
     if (!env.DATABASE_URL) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
@@ -42,6 +44,7 @@ export default {
     await withDb(env, ctx, async (db) => {
       const now = new Date();
       await sweep(db, now);
+      await sweepRateEvents(db);
       // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.
       if (now.getUTCHours() >= 11) {
         await onceToday(db, 'membership', now, () => membershipDaily(db, now));
