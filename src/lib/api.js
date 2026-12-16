@@ -56,6 +56,12 @@ export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many
 /** Librarian-voice messages for the server's error codes. */
 export const SAY = {
   bad_email: 'That email or nickname doesn’t look quite right. Could you check it?',
+  school_details: 'Please give the school’s name, its town, and the two-letter state.',
+  too_many_nominations: 'Thank you for all the nominations. Please give the team a few days to look at them before adding more.',
+  pledge_count: 'Please pledge between 1 and 200 books.',
+  too_many_pledges: 'You have 3 pledges waiting already. Once one of them is mailed you can pledge more.',
+  school_not_approved: 'That school isn’t approved yet. Approve it first, or send the books to a PBS hub.',
+  ship_to_needed: 'Please add the full mailing details (name and address) for the member.',
   nickname_set: 'You already have a nickname. You can change it on My Account.',
   bad_code: 'That code didn’t match, or it has expired. You can ask for a new one.',
   too_many_codes: 'We’ve sent several codes in the last hour. Please wait a little, then try again.',

@@ -22,6 +22,7 @@ import { searchBooks } from './search.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
 import { resetSampleSwaps } from './sample-swaps.js';
+import * as kids from './kids.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
@@ -197,6 +198,16 @@ const ROUTES = [
   ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  // Books for Kids
+  ['GET', '/api/kids', 'public', async (c) => json(await kids.kidsOverview(c.db), 200, { 'cache-control': 'public, max-age=60' })],
+  ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myPledges(c.db, c.me.id))],
+  ['POST', '/api/kids/pledges', 'member', async (c) => json(await kids.pledgeBooks(c.db, c.me.id, c.body, c.now))],
+  ['POST', `/api/kids/pledges/${ID}`, 'member', async (c) => json(await kids.movePledge(c.db, c.me.id, num(c.m[1]), c.body.to, c.now))],
+  ['POST', '/api/kids/schools', 'member', async (c) => json(await kids.nominateSchool(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/admin/kids', 'staff', async (c) => json(await kids.kidsQueue(c.db))],
+  ['POST', `/api/admin/kids/schools/${ID}`, 'staff', async (c) => json(await kids.decideSchool(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/admin/kids/pledges/${ID}/assign`, 'staff', async (c) => json(await kids.assignPledge(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/admin/kids/pledges/${ID}/received`, 'staff', async (c) => json(await kids.pledgeReceived(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   // Test site only: clear the swaps between Sample members and make a fresh set (books in every state).
   ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
     const out = await resetSampleSwaps(c.db, c.now);

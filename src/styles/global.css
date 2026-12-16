@@ -269,3 +269,8 @@ details.travel summary { cursor: pointer; color: var(--link); }
 /* Grant a Special Wish (Find) */
 .shelf .special-wish { display: block; margin-top: 4px; }
 .shelf li > .btn { margin-top: 6px; font-size: .9rem; }
+
+/* Books for Kids */
+.kids-totals { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.kids-totals strong { font-size: 1.4rem; color: var(--brand-blue); }
+.kids-ship { border-left: 4px solid var(--brand-blue); padding: 4px 12px; margin: 8px 0; }

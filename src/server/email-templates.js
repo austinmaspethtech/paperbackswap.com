@@ -218,6 +218,23 @@ export const TEMPLATES = {
     button: { label: 'See the book', path: `/book/?isbn=${data.isbn}` },
   }),
 
+  // Books for Kids: staff matched a pledge with a school (or a PBS hub).
+  kids_pledge_assigned: ({ data }) => ({
+    subject: data.school ? `Your children’s books are going to ${data.school}` : 'Where to send your children’s books',
+    lines: [
+      `Thank you for pledging ${data.books} children’s book${data.books === 1 ? '' : 's'}.`,
+      data.school ? `We’ve matched them with ${data.school}. Please mail them to:` : 'Please mail them to:',
+      ...String(data.shipTo || '').split('\n').map((l) => `  ${l}`),
+      'When the box is on its way, mark it mailed on the Books for Kids page so the school knows to look for it.',
+    ],
+    button: { label: 'Books for Kids', path: '/books-for-kids/' },
+  }),
+  kids_pledge_received: ({ data }) => ({
+    subject: 'Your children’s books arrived',
+    lines: [`The ${data.books} book${data.books === 1 ? '' : 's'} you gave have arrived, and they’re on their way to young readers.`, 'Thank you for passing them along.'],
+    button: { label: 'See the running total', path: '/books-for-kids/' },
+  }),
+
   // Staff only: the nightly ledger check found something (src/server/ledger-check.js).
   ledger_alert: ({ data }) => ({
     subject: 'Staff: the nightly ledger check found something to look at',

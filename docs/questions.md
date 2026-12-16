@@ -77,3 +77,5 @@ P2. **Magazine covers and TV clips (Austin):** is PBS comfortable keeping the 4 
 P3. **Photo caption (Austin):** who is in the photo on the Press page (holding a PBS mailer) and when was it taken?
 P4. **Stock photos (Austin):** the old site offered stock photos for the press. Are there files to bring over?
 
+46. **Books for Kids (Austin, Liese):** (a) Should members who mail children's books get anything back (a Stamp, a Book Credit), or is it pure giving? Built as pure giving with a thank-you email. (b) Is there a PBS hub address that can take boxes for schools, and who checks books before they go on? (c) Should PBS pay or help with postage (for example a free label from the Kiosk), or does the member pay, as built? (d) Does the old School Book Donation Program have a list of schools that should come over?
+47. **Nicknames (Liese):** members can change their nickname on My Account. Since it's also a sign-in name and how members know each other, should changes be limited (for example once a year, or staff only)? And old-site nicknames that break today's rules (symbols, too long): keep them as they are, as built, or ask those members to choose a new one?
