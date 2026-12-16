@@ -1,9 +1,12 @@
 # Text-size control
 
-**Status: Proposed, not approved.**
+**Status: Approved 2026-12-16 [Austin]. Built; remembered per browser.**
 
-**What it would do:** Normal, large and larger text, remembered per member.
+**What it does:** A, A+ and A++ buttons in the top band switch between normal, large (120%) and larger (140%) text. The choice is applied before the page draws, so the page doesn't jump.
 
 **Why:** Many members say their eyesight is changing.
 
-**Done would look like:** (to be written if Austin approves)
+**Done looks like:**
+- Three sizes, with the current one marked for screen readers (`aria-pressed`).
+- Remembered in the browser now; saved on the member's account once sign-in exists. (Not yet.)
+- Every page stays usable at the largest size: nothing overlaps or gets cut off.

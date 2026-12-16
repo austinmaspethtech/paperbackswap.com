@@ -19,14 +19,18 @@
   --on-blue: #FFFFFF;
 
   --font: "Trebuchet MS", "Lucida Grande", Tahoma, Verdana, sans-serif;
-  --fs-fine: 14px;
-  --fs-body: 18px; /* design.md minimum is 17; 18 chosen for older members */
-  --fs-lead: 20px;
-  --fs-h2: 24px;
-  --fs-h1: 32px;
-  --fs-hero: 48px;
+  --text-scale: 1; /* member's text-size choice: 1, 1.2 or 1.4 */
+  --fs-fine: calc(14px * var(--text-scale));
+  --fs-body: calc(18px * var(--text-scale)); /* design.md minimum is 17; 18 chosen for older members */
+  --fs-lead: calc(20px * var(--text-scale));
+  --fs-h2: calc(24px * var(--text-scale));
+  --fs-h1: calc(32px * var(--text-scale));
+  --fs-hero: calc(48px * var(--text-scale));
 
   --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px;
   --radius: 8px;
   --fade: 200ms ease-out;
 }
+
+html[data-text-size="large"] { --text-scale: 1.2; }
+html[data-text-size="larger"] { --text-scale: 1.4; }

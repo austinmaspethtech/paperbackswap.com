@@ -20,6 +20,7 @@ const nav = [
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>{title} · PaperBackSwap</title>
+  <script is:inline>try{var s=localStorage.getItem('pbs-text-size');if(s&&s!=='normal')document.documentElement.setAttribute('data-text-size',s);}catch(e){}</script>
   <link rel="icon" href={L(`/brand/pbs-logo-stacked.svg`)} type="image/svg+xml" />
 </head>
 <body class={bodyClass}>
@@ -34,6 +35,12 @@ const nav = [
         <option value="alacarte">A la Carte</option>
         <option value="guest">Guest (not a member)</option>
       </select>
+      <span class="text-size" role="group" aria-label="Text size">
+        <span>Text size</span>
+        <button type="button" data-size="normal" aria-pressed="true">A</button>
+        <button type="button" data-size="large" aria-pressed="false">A+</button>
+        <button type="button" data-size="larger" aria-pressed="false">A++</button>
+      </span>
     </div>
   </div>
   <header>
@@ -57,6 +64,17 @@ const nav = [
         </ul>
       </div>
     </nav>
+    <div class="glance" data-glance hidden>
+      <div class="wrap">
+        <ul aria-label="Your account at a glance">
+          <li>Book Credits: <span class="n" data-g="credits"></span></li>
+          <li>PBS Money: <span class="n" data-g="money"></span></li>
+          <li><a href={L('/library-card/')}>Books to mail: <span data-g="tomail"></span></a></li>
+          <li><a href={L('/library-card/')}>To mark received: <span data-g="received"></span></a></li>
+          <li><a href="https://www.swapacd.com/">SwapaCD</a> · <a href="https://www.swapadvd.com/">SwapaDVD</a></li>
+        </ul>
+      </div>
+    </div>
   </header>
   <main id="main" class="wrap fade-in">
     <slot />
@@ -80,6 +98,31 @@ const nav = [
       btn.setAttribute('aria-expanded', String(open));
     });
     document.documentElement.dataset.membership = getState().membership;
+    // At a glance: signed-in members only.
+    const st = getState();
+    const glance = document.querySelector('[data-glance]');
+    if (st.membership !== 'guest') {
+      const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
+      set('credits', String(st.credits));
+      set('money', `$${st.pbsMoney.toFixed(2)}`);
+      set('tomail', String(st.toMail.length));
+      set('received', String(st.onTheWay.length));
+      glance.hidden = false;
+    }
+    // Text size, remembered in this browser.
+    const sizeButtons = document.querySelectorAll('[data-size]');
+    const applySize = (size) => {
+      if (size === 'normal') document.documentElement.removeAttribute('data-text-size');
+      else document.documentElement.setAttribute('data-text-size', size);
+      sizeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
+    };
+    let saved = 'normal';
+    try { saved = localStorage.getItem('pbs-text-size') || 'normal'; } catch {}
+    applySize(saved);
+    sizeButtons.forEach((b) => b.addEventListener('click', () => {
+      applySize(b.dataset.size);
+      try { localStorage.setItem('pbs-text-size', b.dataset.size); } catch {}
+    }));
   </script>
 </body>
 </html>

@@ -107,3 +107,17 @@ footer.site-foot a { color: var(--link); }
 .check li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
 .check li.done::before { content: "✓ "; color: var(--brand-blue); font-weight: bold; }
 .check li:not(.done)::before { content: "○ "; color: var(--ink-muted); }
+
+/* At-a-glance strip (member feedback, approved Dec 16) */
+.glance { background: var(--panel-cream); border-bottom: 2px solid var(--brand-yellow); }
+.glance ul { list-style: none; margin: 0; padding: var(--s2) 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; }
+.glance a { font-weight: bold; }
+.glance .n { font-weight: bold; color: var(--ink); }
+
+/* Text-size control */
+.text-size { display: inline-flex; gap: var(--s1); align-items: center; }
+.text-size button { font: bold var(--fs-fine) var(--font); min-height: 32px; min-width: 40px; border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); color: var(--link); cursor: pointer; }
+.text-size button[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--ink); }
+
+/* Book titles are never cut off (member feedback, approved Dec 16) */
+h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }

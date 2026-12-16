@@ -38,6 +38,12 @@ for (const p of pages) {
   }
 }
 
+// Titles must never be cut off: no ellipsis or line clamps anywhere in the CSS.
+for (const f of readdirSync(join(dist, 'assets')).filter((x) => x.endsWith('.css'))) {
+  const css = readFileSync(join(dist, 'assets', f), 'utf8');
+  if (/text-overflow:\s*ellipsis|line-clamp/.test(css)) problems.push(`${f}: uses ellipsis or line-clamp, which can cut off book titles`);
+}
+
 const robots = existsSync(join(dist, 'robots.txt')) ? readFileSync(join(dist, 'robots.txt'), 'utf8') : '';
 if (!/Disallow: \/\s*$/m.test(robots)) problems.push('robots.txt does not block everything');
 

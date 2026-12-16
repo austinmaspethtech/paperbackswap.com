@@ -1,5 +1,7 @@
 -- New PaperBackSwap core schema (Postgres 16+). Money in whole cents. See docs/architecture.md.
 
+CREATE EXTENSION IF NOT EXISTS citext;
+
 CREATE TYPE membership_level AS ENUM ('standard', 'limited', 'alacarte');
 CREATE TYPE book_format AS ENUM ('paperback', 'hardcover', 'audio_cd', 'other');
 CREATE TYPE request_status AS ENUM (

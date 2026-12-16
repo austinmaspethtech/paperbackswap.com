@@ -23,6 +23,8 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Body text 18px (design.md minimum is 17) for older members. [Builder]
 - Small Stamp text uses the `link` blue for contrast; the big Wish Granted stamp keeps `brand-blue`. [Builder]
 - Repo context: short CLAUDE.md, `docs/status.md`, `docs/decisions.md`, `docs/features/`, `docs/legacy/`, updated at the end of every session. [Austin]
+- Member-feedback proposals approved: at-a-glance strip, text-size control (A / A+ / A++), never cut off book titles. [Austin]
+- Database setup runs in GitHub Actions: `scripts/migrate.mjs` applies `db/migrations/` once each, using a `DATABASE_URL` repo secret that Austin adds. The connection string never goes in the repo or chat. [Builder, under the approved stack]
 
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
