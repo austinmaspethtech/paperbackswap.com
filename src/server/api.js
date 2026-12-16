@@ -19,6 +19,8 @@ import * as acct from './account.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
+import * as fun from './community-fun.js';
+import { SPOTLIGHTS } from '../lib/rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
 export const API_HEADERS = {
@@ -42,6 +44,9 @@ async function readBody(req) {
   try { return (await req.json()) || {}; } catch { throw new ClubError('bad_request'); }
 }
 
+// Welcome back writes a Stamp date and maybe a credit, so it waits while the site is read-only.
+const welcomeIfOpen = async (c, memberId) => ((await readOnlyState(c.db, c.env)).on ? null : fun.welcomeBack(c.db, memberId, c.now));
+
 const isbnOr400 = (raw) => { const i = toIsbn13(raw); if (!i) throw new ClubError('bad_isbn'); return i; };
 const ISBN = '([0-9Xx-]{10,17})';
 const ID = '(\\d{1,15})';
@@ -56,7 +61,7 @@ const ROUTES = [
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {
     const s = await passwordSignIn(c.db, c.body.email, c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);
-    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/password/forgot', 'public', async (c) => {
     await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
@@ -64,7 +69,7 @@ const ROUTES = [
   }],
   ['POST', '/api/password/reset', 'public', async (c) => {
     const s = await finishReset(c.db, c.mailer, c.body.email, c.body.code, c.body.password, c.now);
-    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['GET', '/api/account/password', 'member', async (c) => json(await passwordState(c.db, c.me.id))],
   ['POST', '/api/account/password', 'member', async (c) => json(await changePassword(c.db, c.mailer, c.me.id, c.body.current, c.body.password, cookieToken(c.req), c.now))],
@@ -82,7 +87,7 @@ const ROUTES = [
   }],
   ['POST', '/api/sign-in/finish', 'public', async (c) => {
     const s = await finishSignIn(c.db, c.body.email, c.body.code, c.now);
-    return json({ signedIn: true }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
+    return json({ signedIn: true, ...(await welcomeIfOpen(c, s.memberId)) }, 200, { 'set-cookie': setCookie(s.token, s.maxAge) });
   }],
   ['POST', '/api/sign-out', 'public', async (c) => { await signOut(c.db, cookieToken(c.req)); return json({ signedOut: true }, 200, { 'set-cookie': setCookie('', 0) }); }],
 
@@ -100,7 +105,12 @@ const ROUTES = [
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
   ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
-  ['GET', `/api/topics/${ID}`, 'public', async (c) => json(await topic(c.db, num(c.m[1]), c.me?.id ?? null))],
+  ['GET', `/api/topics/${ID}`, 'public', async (c) => {
+    const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
+    const ids = t.posts.map((p) => p.id);
+    const [reactions, photos] = await Promise.all([fun.reactionsFor(c.db, 'post', ids, c.me?.id ?? null), fun.photosForPosts(c.db, ids, c.me)]);
+    return json({ ...t, posts: t.posts.map((p) => ({ ...p, reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
+  }],
   ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
@@ -199,6 +209,22 @@ const ROUTES = [
   ['POST', `/api/reviews/${ID}/helpful`, 'member', async (c) => json(await rw.markHelpful(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
   ['GET', `/api/works/${ID}/my-helpful`, 'member', async (c) => json({ reviewIds: await rw.myHelpful(c.db, c.me.id, num(c.m[1])) })],
   ['POST', `/api/posts/${ID}/thanks`, 'member', async (c) => json(await rw.thankPost(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
+  // Welcome back, reactions, photos.
+  ['GET', '/api/welcome-back', 'member', async (c) => json(await fun.welcomeBackSummary(c.db, c.me.id, c.now))],
+  ['GET', '/api/reactions', 'public', async (c) => json(await fun.reactionsFor(c.db, c.url.searchParams.get('kind'), String(c.url.searchParams.get('ids') || '').split(',').slice(0, 100), c.me?.id ?? null))],
+  ['POST', `/api/(post|review)s/${ID}/react`, 'member', async (c) => json(await fun.react(c.db, c.me.id, c.m[1], num(c.m[2]), String(c.body.emoji || ''), c.body.on !== false, c.now))],
+  ['POST', `/api/posts/${ID}/photos`, 'member', async (c) => json(await fun.addPostPhoto(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['GET', `/api/photos/${ID}`, 'public', async (c) => {
+    const f = await fun.photoFile(c.db, num(c.m[1]), c.me);
+    return new Response(f.bytes, { headers: { 'content-type': f.mime, 'cache-control': f.public ? 'public, max-age=86400' : 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
+  }],
+  ['GET', '/api/admin/photos', 'staff', async (c) => json(await fun.photoQueue(c.db))],
+  ['POST', `/api/admin/photos/${ID}`, 'staff', async (c) => json(await fun.reviewPhoto(c.db, c.me.id, num(c.m[1]), String(c.body.decision), c.body.note, c.now))],
+  ['POST', '/api/admin/spotlights/photo', 'staff', async (c) => {
+    const kind = String(c.body.kind || '');
+    if (!SPOTLIGHTS[kind]) throw new ClubError('bad_request');
+    return json(await fun.spotlightPhoto(c.db, c.me.id, kind, SPOTLIGHTS[kind].period(c.now), c.body, c.now));
+  }],
   ['GET', '/api/admin/spotlights', 'staff', async (c) => json({ current: await rw.spotlights(c.db, c.now), suggestions: await rw.memberOfWeekSuggestions(c.db, c.now) })],
   ['POST', '/api/admin/spotlights', 'staff', async (c) => json(await rw.chooseSpotlight(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],

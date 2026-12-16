@@ -53,8 +53,8 @@ export async function newTopic(db, memberId, slug, title, body, now = new Date()
   if (!f) throw new ClubError('not_found', 404);
   return db.tx(async (q) => {
     const row = one(await q.query(`INSERT INTO forum_topics (forum_id, member_id, title, created_at, last_post_at) VALUES ($1, $2, $3, $4, $4) RETURNING id`, [f.id, memberId, t, now]));
-    await q.query(`INSERT INTO forum_posts (topic_id, member_id, body, created_at) VALUES ($1, $2, $3, $4)`, [row.id, memberId, b, now]);
-    return { topicId: num(row.id) };
+    const p = one(await q.query(`INSERT INTO forum_posts (topic_id, member_id, body, created_at) VALUES ($1, $2, $3, $4) RETURNING id`, [row.id, memberId, b, now]));
+    return { topicId: num(row.id), postId: num(p.id) };
   });
 }
 

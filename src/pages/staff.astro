@@ -115,6 +115,23 @@ import Base from '../layouts/Base.astro';
     </section>
 
     <section class="panel">
+      <h2>Photos waiting for a look</h2>
+      <p class="muted">Members’ photos show to others only after you approve them. Remove anything that isn’t family-friendly, shows someone’s address or face without their say, or isn’t about books and the club.</p>
+      <ul class="req-list" data-photo-queue></ul>
+      <h3>Add a picture to a spotlight</h3>
+      <p class="muted">Choose the spotlight first. For Member of the Week, only use a photo the member sent you for this.</p>
+      <form data-spot-photo style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p><label for="spp-kind">Spotlight</label><br /><select id="spp-kind">
+          <option value="member_week">Member of the Week</option><option value="book_day">Book of the Day</option><option value="book_week">Book of the Week</option>
+          <option value="book_month">Book of the Month</option><option value="topic_week">Hot Topic</option><option value="review_week">Review of the Week</option>
+        </select></p>
+        <p><label for="spp-file">Picture</label><br /><input id="spp-file" type="file" accept="image/jpeg,image/png,image/webp" required /></p>
+        <p style="flex:1;min-width:200px"><label for="spp-alt">Describe the picture</label><br /><input id="spp-alt" required minlength="3" maxlength="200" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Add picture</button></p>
+      </form>
+    </section>
+
+    <section class="panel">
       <h2>Read-only mode</h2>
       <p>For moving day or an emergency: members can look around and sign in, but nothing can change and deadlines stand still. Every page shows the message below.</p>
       <form data-read-only-form>

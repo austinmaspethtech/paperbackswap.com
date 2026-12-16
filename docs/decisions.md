@@ -84,6 +84,9 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Migration numbers 200–249 belong to the rewards work. [Builder]
 
 - The gift buyer sees only the last 4 characters of a gift code on the site; the full code is in the recipient's email and the buyer's receipt email, never stored in plain text. [Builder, QA round 5]
+- **Welcome back for imported members** (Dec 16, Austin asked): their account, credits and PBS Money come over in the import; the first sign-in shows a Welcome Back page, gives the Welcome Back Stamp, and 1 Book Credit if the import shows a current paid membership (Standard or Limited). Once per account. [Austin asked for a reward for paying members; Builder chose 1 credit]
+- **Community fun** (Dec 16, Austin asked): 6 emoji reactions on posts and reviews; the club's own 12 animated smilies instead of an outside GIF service (privacy, family-friendly, no accounts); photos in forum posts, each held for staff approval; covers and Bookworms on the spotlights, staff pictures optional; a Member Blogs forum. Details: `docs/features/community-fun.md`. [Builder]
+- Photos are stored in Postgres (600 KB max each) until Cloudflare R2 is set up. [Builder]
 
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.

@@ -126,6 +126,10 @@ export const SAY = {
   swaps_open: 'You have swaps in progress. Please finish them first, so nobody is left waiting for a book.',
   balances_changed: 'Your balances changed a moment ago. Please look over what you’d leave behind once more.',
   own_review: 'That’s your own review. Other members can mark it helpful.',
+  bad_photo: 'That picture couldn’t be used. Try a JPEG, PNG or WebP photo.',
+  too_many_photos: 'That’s as many photos as we can take for now: 3 a post and 10 a day.',
+  choose_first: 'Choose that spotlight first, then add its picture.',
+  alt_needed: 'Please describe the picture in a few words, for members who can’t see it.',
   own_post: 'That’s your own post. Other members can thank you for it.',
   not_on_honor_roll: 'That member hasn’t chosen to be on the Honor Roll, so they can’t be Member of the Week.',
 };

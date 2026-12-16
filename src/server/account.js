@@ -111,6 +111,7 @@ const REASON = {
   donation: 'Gift to a cause',
   new_member_bonus: 'Welcome Credits',
   member_of_week: 'Member of the Week',
+  welcome_back: 'Welcome back thank-you',
 };
 
 export async function history(db, memberId, { before = null, limit = 50 } = {}) {

@@ -56,6 +56,7 @@ export const STAMPS = [
   { id: 'thanks_100', group: 'Forums', name: 'Pillar of the Club', stat: 'thanks', at: 100, says: 'Members thank you for your forum posts 100 times.' },
   // The club.
   { id: 'giving', group: 'The club', name: 'Giving Heart', stat: 'gifts', at: 1, says: 'Give credits or PBS Money to a cause.' },
+  { id: 'welcome_back', group: 'The club', name: 'Welcome Back', stat: 'welcomedBack', at: 1, says: 'A member from the old site who signed in to the new one.' },
   { id: 'member_week', group: 'The club', name: 'Member of the Week', stat: 'memberOfWeek', at: 1, says: 'Chosen by the PaperBackSwap team.' },
   { id: 'years_1', group: 'The club', name: 'One Year in the Club', stat: 'years', at: 1, says: 'A member for a year.' },
   { id: 'years_5', group: 'The club', name: 'Five Years in the Club', stat: 'years', at: 5, says: 'A member for 5 years.' },

@@ -4,6 +4,7 @@ import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
 import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
+import { bookwormSvg } from '../lib/bookworm.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
@@ -26,6 +27,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
     <div class="spot-grid" data-sample-only>
       <div class="panel spot">
         <p class="kind">Member of the Week</p>
+        <div class="bookworm-pic" set:html={bookwormSvg(5, 80)}></div>
         <h3>{SP.memberOfWeek.nickname}</h3>
         <p>{SP.memberOfWeek.note}</p>
         <p><a href={L('/honor-roll/')}>The Honor Roll</a></p>
@@ -33,6 +35,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       {sampleBooks.map(([kind, x]) => (
         <div class="panel spot">
           <p class="kind">{kind}</p>
+          {bySlug[x.slug].isbns?.[0] && <img class="spot-cover" src={`https://covers.openlibrary.org/b/isbn/${bySlug[x.slug].isbns[0]}-M.jpg?default=false`} alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />}
           <h3><a href={L(`/book/${x.slug}/`)}><em>{bySlug[x.slug].title}</em></a></h3>
           <p class="muted">by {bySlug[x.slug].author}</p>
           <p>{x.note}</p>
@@ -104,6 +107,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
 <script>
   import { getState } from '../lib/store.js';
   import { me, api, esc, isLive } from '../lib/api.js';
+  import { bookwormSvg } from '../lib/bookworm.js';
   const g = document.querySelector('[data-greeting]');
   const w = document.querySelector('[data-waiting]');
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -126,9 +130,11 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       const box = document.querySelector('[data-spotlights]');
       const d = r.ok ? r.data : {};
       const card = (kind, inner) => `<div class="panel spot"><p class="kind">${kind}</p>${inner}</div>`;
-      const book = (kind, b) => b && card(kind, `<h3><a href="${root}book/index.html?isbn=${esc(b.isbn)}"><em>${esc(b.title)}</em></a></h3><p class="muted">by ${esc(b.author)}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}`);
+      const pic = (x) => (x?.photoId ? `<img class="spot-photo" src="${root}api/photos/${x.photoId}" alt="" loading="lazy">` : '');
+      const cover = (b) => (b.isbn ? `<img class="spot-cover" src="https://covers.openlibrary.org/b/isbn/${esc(b.isbn)}-M.jpg?default=false" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
+      const book = (kind, b) => b && card(kind, `${pic(b)}${cover(b)}<h3><a href="${root}book/index.html?isbn=${esc(b.isbn)}"><em>${esc(b.title)}</em></a></h3><p class="muted">by ${esc(b.author)}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}`);
       const cards = [
-        d.memberOfWeek && card('Member of the Week', `<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
+        d.memberOfWeek && card('Member of the Week', `${pic(d.memberOfWeek) || (d.memberOfWeek.bookworm ? `<div class="bookworm-pic">${bookwormSvg(d.memberOfWeek.bookworm.stage, 80)}</div>` : '')}<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.bookworm ? `<p class="muted">${esc(d.memberOfWeek.bookworm.name)}</p>` : ''}${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
         book('Book of the Day', d.bookOfDay), book('Book of the Week', d.bookOfWeek), book('Book of the Month', d.bookOfMonth),
         d.hotTopic && card('Hot Topic', `<h3><a href="${root}community/index.html?topic=${d.hotTopic.topicId}">${esc(d.hotTopic.title)}</a></h3><p class="muted">${esc(d.hotTopic.forum)} · ${plural(d.hotTopic.replies, 'reply', 'replies')}</p>${d.hotTopic.note ? `<p>${esc(d.hotTopic.note)}</p>` : ''}`),
         d.reviewOfWeek && card('Review of the Week', `<h3><a href="${root}book/index.html?isbn=${esc(d.reviewOfWeek.book?.isbn)}"><em>${esc(d.reviewOfWeek.book?.title)}</em></a></h3><blockquote>“${esc(d.reviewOfWeek.excerpt)}”</blockquote><p class="muted">${esc(d.reviewOfWeek.by)} · ${plural(d.reviewOfWeek.helpful, 'member')} found this helpful</p>`),
