@@ -36,12 +36,13 @@ async function welcomeBackNow() {
     : 'No end date yet. It will be 90 days after launch, counted from the day the Sample data is cleared.';
 }
 
+const PHOTO_PURPOSE = { album: 'Photo Album', haul: 'Book haul', gathering: 'Gathering', arrived: 'Book arrived', dropoff: 'Drop-off', post: 'Forum post' };
 async function photoQueue() {
   const r = await api('admin/photos');
   if (!r.ok) return;
   const root = document.documentElement.dataset.root;
   $('[data-photo-queue]').innerHTML = r.data.map((p) => `<li data-photo-row="${p.id}"><img src="${root}api/photos/${p.id}" alt="${esc(p.alt || 'Photo from a member')}" style="max-width:200px;height:auto;display:block">
-    From <strong>${esc(p.by)}</strong> in <a href="${root}community/index.html?topic=${p.topicId}">topic ${p.topicId}</a>, post #${p.postId}. ${p.alt ? `Described as “${esc(p.alt)}”.` : 'No description.'}
+    ${p.purpose ? `<strong>${esc(PHOTO_PURPOSE[p.purpose] || p.purpose)}</strong> · ` : ''}From <strong>${esc(p.by)}</strong>${p.topicId ? ` in <a href="${root}community/index.html?topic=${p.topicId}">topic ${p.topicId}</a>, post #${p.postId}` : ''}.${p.caption ? ` Caption: “${esc(p.caption)}”.` : ''}${p.peopleOk ? ' The member says everyone shown agreed to it.' : ''} ${p.alt ? `Described as “${esc(p.alt)}”.` : 'No description.'}
     <br><button type="button" class="btn btn-primary" data-photo="${p.id}" data-decision="approved">Approve</button>
     <label for="ph-note-${p.id}" class="skip">Reason for removing</label><input id="ph-note-${p.id}" placeholder="Reason, if removing" maxlength="200">
     <button type="button" class="btn btn-plain" data-photo="${p.id}" data-decision="removed">Remove</button></li>`).join('') || '<li>No photos waiting.</li>';
