@@ -17,7 +17,7 @@ The replacement for paperbackswap.com, a US book-swapping club (since 2004, unco
 - Reviewer: the `reviewer` subagent (`.claude/agents/reviewer.md`, Claude Fable 5.2 at high effort). Reviews and never edits.
 - Owner: Austin. Decides what we build and approves anything on the ask-first list.
 
-**Start of every session:** skip setup. Work from `rebuild-test-site`, not `main` (if you started on `main`, fetch and check out `rebuild-test-site`, then re-read this file). Read this file and `docs/status.md`, then continue from the launch list (`docs/status.md`, "Launch list progress"; what PBS is and who it's for is in `docs/vision.md`). Check that `reviewer` is in your agent list on `claude-fable-5-2`; if it isn't, tell Austin. Never swap in another model or review your own work instead.
+**Start of every session:** skip setup. Work from `rebuild-test-site`, not `main` (if you started on `main`, fetch and check out `rebuild-test-site`, then re-read this file). Read this file and `docs/status.md`, then continue from the launch list (`docs/status.md`, "Launch list progress"; what PBS is and who it's for is in `docs/vision.md`). Check that `reviewer` is in your agent list on `claude-fable-5-2`; if it isn't, tell Austin and merge nothing. Agents load only at session start, so a session started on `main` needs a new session started on `rebuild-test-site`. Never swap in another model or review your own work instead.
 
 **Build loop** (each launch-list step)
 1. Fetch `rebuild-test-site` and branch from it.
