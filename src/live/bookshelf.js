@@ -9,7 +9,11 @@ async function render() {
   const r = await api('bookshelf');
   if (!r.ok) return false;
   $('[data-shelf]').innerHTML = r.data.length ? r.data.map((c) => `<li><em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
-    ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''} <button type="button" class="btn btn-plain" data-take-down="${c.id}" aria-label="Take down ${esc(c.title)}">Take down</button>`}</li>`).join('')
+    ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''}
+      <br><button type="button" class="btn btn-plain" data-edit-note="${c.id}" aria-label="Edit note for ${esc(c.title)}">Edit note</button>
+      <button type="button" class="btn btn-plain" data-take-down="${c.id}" aria-label="Take down ${esc(c.title)}">Take down</button>
+      <form data-note-form="${c.id}" hidden><label for="note-${c.id}">Condition note</label><br /><input id="note-${c.id}" maxlength="300" style="width:100%" value="${esc(c.note || '')}" />
+        <button class="btn btn-primary" type="submit">Save note</button></form>`}</li>`).join('')
     : '<li>Your shelf is empty. Post a book above and it’ll show here.</li>';
   return true;
 }
@@ -23,12 +27,13 @@ me().then(async (m) => {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
-    const list = $('#isbns').value.split(/[\s,]+/).filter(Boolean).slice(0, 20);
+    const list = $('#isbns').value.split(/[\s,]+/).filter(Boolean).slice(0, 200);
     if (!list.length) { out.innerHTML = '<p>Type at least one ISBN.</p>'; return; }
     const note = $('#note').value.trim() || undefined;
     const format = $('#format').value;
     const lines = [];
-    for (const raw of list) {
+    for (const [i, raw] of list.entries()) {
+      if (list.length > 3) out.innerHTML = `<p>Posting ${i + 1} of ${list.length}…</p>`;
       const bad = isbnMessage(raw.replace(/-/g, ''));
       if (bad) { lines.push(`${raw}: ${bad}`); continue; }
       const r = await api('bookshelf', { method: 'POST', body: { isbn: raw, note, format } });
@@ -38,6 +43,53 @@ me().then(async (m) => {
     $('#isbns').value = '';
     render();
   }, true);
+  // Edit a condition note in place.
+  $('[data-shelf]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-edit-note]');
+    if (!b) return;
+    const f = $(`[data-note-form="${b.dataset.editNote}"]`);
+    f.hidden = !f.hidden;
+    if (!f.hidden) f.querySelector('input').focus();
+  });
+  $('[data-shelf]').addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-note-form]');
+    if (!f) return;
+    e.preventDefault();
+    const r = await api(`bookshelf/${f.dataset.noteForm}/note`, { method: 'POST', body: { note: f.querySelector('input').value } });
+    out.innerHTML = `<p>${esc(r.ok ? 'Condition note saved.' : say(r))}</p>`;
+    if (r.ok) render();
+  });
+  // Books with no ISBN.
+  const ni = $('[data-no-isbn-form]');
+  ni?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('[data-no-isbn-msg]');
+    const r = await api('bookshelf/no-isbn', { method: 'POST', body: { title: $('#ni-title').value, author: $('#ni-author').value, format: $('#ni-format').value, note: $('#ni-note').value.trim() || undefined } });
+    msg.textContent = r.ok ? `${r.data.title}: posted with club number ${r.data.clubNumber}.${r.data.offered ? ' Someone on the Wish List has been offered it already.' : ''}` : say(r);
+    if (r.ok) { ni.reset(); render(); }
+  });
+  // Pause just the shelf.
+  const holdPanel = $('[data-shelf-hold-panel]');
+  if (holdPanel) {
+    let held = false;
+    const showHold = () => {
+      $('[data-shelf-hold-status]').textContent = held ? 'Your shelf is paused. Members can see your books but can’t request them.' : 'Your shelf is open for requests.';
+      $('[data-shelf-hold]').textContent = held ? 'Open my shelf again' : 'Pause my shelf';
+    };
+    const a = await api('account');
+    if (a.ok) {
+      held = !!a.data.shelfHold;
+      holdPanel.hidden = false;
+      showHold();
+      $('[data-shelf-hold]').addEventListener('click', async () => {
+        const r = await api('account/shelf-hold', { method: 'POST', body: { on: !held } });
+        if (!r.ok) { $('[data-shelf-hold-status]').textContent = say(r); return; }
+        held = r.data.shelfHold;
+        showHold();
+        if (!held && r.data.offered) $('[data-shelf-hold-status]').textContent += ` ${r.data.offered} of your books ${r.data.offered === 1 ? 'has' : 'have'} been offered to members who were waiting.`;
+      });
+    }
+  }
   $('[data-shelf]').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-take-down]');
     if (!b) return;

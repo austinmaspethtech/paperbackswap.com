@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/relativize.mjs",
+    "build": "node scripts/copy-vendor.mjs && astro build && node scripts/relativize.mjs",
     "preview": "astro preview",
     "test": "vitest run",
     "check": "npm run build && node scripts/check-site.mjs",
@@ -17,7 +17,8 @@
   "license": "ISC",
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
-    "astro": "^7.5.2"
+    "astro": "^7.5.2",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

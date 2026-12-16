@@ -2,7 +2,7 @@
 // in numbers, all from the database (the preview keeps its Sample versions).
 import { num } from './db.js';
 
-const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold)
+const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)
   AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))`;
 
 export async function homeSections(db, now = new Date()) {

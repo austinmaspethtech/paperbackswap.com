@@ -193,3 +193,10 @@ img.smilie { vertical-align: middle; }
 .post-photos img { max-width: min(100%, 360px); height: auto; border: 2px solid var(--brand-yellow); border-radius: var(--radius); }
 .spot-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius); border: 2px solid var(--brand-yellow); }
 .spot-cover { float: right; width: 72px; margin: 0 0 var(--s2) var(--s2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+
+/* Bookshelf: scanning and the ISBN file (C24) */
+.scan-row { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: flex-end; }
+.scan-row > span { min-width: 0; max-width: 100%; }
+input[type="file"] { width: 100%; }
+.scanner { border: 3px solid #FFCC33; border-radius: var(--radius); padding: var(--s2); margin-bottom: var(--s3); max-width: 480px; }
+.scanner video { width: 100%; max-height: 50vh; background: #222; border-radius: 4px; display: block; }

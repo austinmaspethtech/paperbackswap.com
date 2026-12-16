@@ -12,7 +12,16 @@ import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
       <p><input type="checkbox" id="g1" required /> <label for="g1">No missing pages, water damage, smoke smell or heavy marking</label></p>
       <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within {DEADLINES.mailByDaysAfterAccept} days of saying yes</label></p>
     </fieldset>
-    <p><label for="isbns">ISBNs, up to 20 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
+    <p><label for="isbns">ISBNs, up to 200 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
+    <p class="scan-row">
+      <button type="button" class="btn btn-plain" data-scan>📷 Scan a barcode</button>
+      <span><label for="isbn-file">Or add a file of ISBNs (.txt or .csv)</label><br /><input type="file" id="isbn-file" accept=".txt,.csv,text/plain,text/csv" /></span>
+    </p>
+    <div class="scanner" data-scanner hidden>
+      <video data-scan-video aria-label="Camera view for scanning a barcode"></video>
+      <p data-scan-msg role="status" aria-live="polite">Hold the barcode on the back cover inside the frame.</p>
+      <p><button type="button" class="btn btn-primary" data-scan-stop>Done scanning</button></p>
+    </div>
     <div data-note-row hidden>
       <p><label for="format">Format</label><br />
         <select id="format"><option value="paperback">Paperback</option><option value="hardcover">Hardcover</option><option value="audio_cd">Audiobook on CD</option><option value="other">Other</option></select></p>
@@ -22,24 +31,86 @@ import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
     <div data-msg aria-live="polite"></div>
   </form>
   <p class="muted">New members: your {NEW_MEMBER_BONUS.credits} Welcome Credits are added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
-  <section class="panel"><h2>On your shelf</h2><ul data-shelf></ul></section>
-  <p class="later">Scanning a barcode with your phone camera, and entering books without an ISBN. <span class="tag">Coming later</span></p>
+  <details class="panel" data-no-isbn data-live-only>
+    <summary><strong>No ISBN?</strong> Post an older book by its title and author</summary>
+    <form data-no-isbn-form>
+      <p class="muted">Books printed before about 1970, and some book-club editions, have no ISBN. We give each one a club number so members can find it and wish for it.</p>
+      <p><label for="ni-title">Title</label><br /><input id="ni-title" maxlength="300" required style="width:100%" /></p>
+      <p><label for="ni-author">Author</label><br /><input id="ni-author" maxlength="200" required style="width:100%" /></p>
+      <p><label for="ni-format">Format</label><br /><select id="ni-format"><option value="paperback">Paperback</option><option value="hardcover">Hardcover</option><option value="audio_cd">Audiobook on CD</option><option value="other">Other</option></select></p>
+      <p><label for="ni-note">A note about its condition (optional)</label><br /><input id="ni-note" maxlength="300" style="width:100%" /></p>
+      <p><button class="btn btn-primary" type="submit">Post to my shelf</button></p>
+      <p data-no-isbn-msg role="status" aria-live="polite"></p>
+    </form>
+  </details>
+  <section class="panel" data-shelf-hold-panel data-live-only hidden>
+    <h2>Pause my shelf</h2>
+    <p data-shelf-hold-status></p>
+    <p class="muted">Busy for a while but still reading? Pause just your Bookshelf: nobody can request your books, and your Wish List offers keep coming. Books already requested still need mailing.</p>
+    <p><button type="button" class="btn btn-plain" data-shelf-hold></button></p>
+  </section>
+  <section class="panel"><h2>On your shelf</h2><ul class="req-list" data-shelf></ul></section>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
 </Base>
 <script>
   import { getState, update } from '../lib/store.js';
   import { isbnMessage } from '../lib/rules.js';
   import '../live/bookshelf.js';
+  import { canScan, startScanner, bookCode } from '../lib/scan.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   const render = () => { document.querySelector('[data-shelf]').innerHTML = getState().bookshelf.map((s) => `<li>${by[s].title} <span class="muted">${by[s].author}</span></li>`).join(''); };
   render();
+  // Add ISBNs to the box, once each.
+  const box = document.getElementById('isbns');
+  const addIsbns = (list) => {
+    const have = new Set(box.value.split(/[\s,]+/).filter(Boolean).map((x) => x.replace(/-/g, '')));
+    const fresh = list.filter((x) => !have.has(x));
+    if (fresh.length) box.value = [...box.value.split('\n').filter((x) => x.trim()), ...fresh].join('\n');
+    return fresh.length;
+  };
+  // A file of ISBNs: anything that looks like an ISBN, in any column.
+  document.getElementById('isbn-file').addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const out = document.querySelector('[data-msg]');
+    if (f.size > 2_000_000) { out.innerHTML = '<p>That file is too big. Try one with just the ISBNs.</p>'; return; }
+    const found = [...new Set(((await f.text()).match(/\b[0-9][0-9Xx-]{8,16}[0-9Xx]\b/g) || []).map((x) => x.replace(/-/g, '').toUpperCase()).filter((x) => x.length === 10 || x.length === 13))];
+    const n = addIsbns(found.slice(0, 200));
+    out.innerHTML = `<p>${n ? `Added ${n} ISBN${n === 1 ? '' : 's'} from ${f.name.replace(/</g, '&lt;')}. Check the list, then post them.` : 'We didn’t find any ISBNs in that file.'}${found.length > 200 ? ' Only the first 200 fit; post those, then add the file again.' : ''}</p>`;
+    e.target.value = '';
+  });
+  // Scanning: each barcode the camera sees is added to the box.
+  const scanBtn = document.querySelector('[data-scan]');
+  const scanner = document.querySelector('[data-scanner]');
+  const scanMsg = document.querySelector('[data-scan-msg]');
+  let stop = null;
+  const stopScan = () => { stop?.(); stop = null; scanner.hidden = true; scanBtn.hidden = false; scanBtn.focus(); };
+  if (!canScan()) scanBtn.hidden = true;
+  scanBtn.addEventListener('click', async () => {
+    scanner.hidden = false; scanBtn.hidden = true;
+    scanMsg.textContent = 'Starting the camera…';
+    let count = 0;
+    try {
+      stop = await startScanner(document.querySelector('[data-scan-video]'), (isbn) => {
+        if (!bookCode(isbn)) return;
+        const added = addIsbns([isbn]);
+        count += added;
+        scanMsg.textContent = added ? `Got it: ${isbn}. ${count} scanned. Scan the next book, or tap Done.` : `${isbn} is already in the list.`;
+        navigator.vibrate?.(60);
+      });
+      scanMsg.textContent = 'Hold the barcode on the back cover inside the frame.';
+    } catch {
+      scanMsg.textContent = 'We couldn’t open your camera. Check that this site may use it, or type the ISBNs instead.';
+    }
+  });
+  document.querySelector('[data-scan-stop]').addEventListener('click', stopScan);
   document.querySelector('[data-post]').addEventListener('submit', (e) => {
     e.preventDefault();
     const list = document.getElementById('isbns').value.split(/[\s,]+/).filter(Boolean);
     const out = [];
-    if (list.length > 20) { out.push('That’s more than 20. Post the first 20, then the rest.'); }
-    for (const raw of list.slice(0, 20)) {
+    if (list.length > 200) { out.push('That’s more than 200. Post the first 200, then the rest.'); }
+    for (const raw of list.slice(0, 200)) {
       const d = raw.replace(/-/g, '');
       const m = isbnMessage(d);
       if (m) { out.push(`${raw}: ${m}`); continue; }

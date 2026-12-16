@@ -7,7 +7,7 @@ import { sendEmail } from './email.js';
 const FORMATS = ['paperback', 'hardcover', 'audio_cd', 'other'];
 const PER_PAGE = 24;
 const COPIES_OK = `pc.removed_at IS NULL
-  AND EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold)
+  AND EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)
   AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))`;
 
 export async function genres(db) {

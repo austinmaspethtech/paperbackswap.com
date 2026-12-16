@@ -27,7 +27,7 @@ export async function searchBooks(db, q, { available = false, limit = 24, format
            (SELECT min(e.format::text) FROM editions e WHERE e.work_id = w.id) AS format,
            (SELECT count(*)::int FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
              WHERE e.work_id = w.id AND pc.removed_at IS NULL
-               AND EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold)
+               AND EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)
                AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))) AS copies`;
   let rows;
   if (isbn) {

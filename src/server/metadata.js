@@ -118,6 +118,8 @@ const FIELDS = ['title', 'authors', 'publisher', 'published', 'pages', 'series',
 export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = new Date(), sources = SOURCES, order = ORDER } = {}) {
   const isbn = toIsbn13(raw);
   if (!isbn) return { isbn: null, found: false, error: 'bad_isbn' };
+  // A club number (a book with no ISBN, C24): nothing to look up outside.
+  if (isbn.startsWith('29')) return shape({ isbn, found: false });
   const cached = one(await db.query(`SELECT * FROM book_metadata WHERE isbn = $1`, [isbn]));
   if (cached) {
     const age = (now - new Date(cached.fetched_at)) / 864e5;

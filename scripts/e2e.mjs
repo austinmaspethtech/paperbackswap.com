@@ -120,6 +120,26 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-g="credits"]').textContent === '4');
   check('strip refreshes after ordering', true);
 
+  // C24: a book with no ISBN, then its condition note edited in place, and pausing the shelf.
+  await go('bookshelf/');
+  await page.waitForSelector('[data-shelf-hold-panel]:not([hidden])');
+  await page.click('[data-no-isbn] summary');
+  await page.fill('#ni-title', 'Sample Old Book');
+  await page.fill('#ni-author', 'Sample Writer');
+  await page.click('[data-no-isbn-form] button[type=submit]');
+  await page.waitForSelector('[data-no-isbn-msg]:has-text("club number")');
+  check('posts a book with no ISBN', (await text('[data-shelf]')).includes('Sample Old Book'));
+  await page.click('[data-edit-note]');
+  await page.fill('[data-note-form] input', 'Sample note: spine creased');
+  await page.click('[data-note-form] button[type=submit]');
+  await page.waitForSelector('text=Condition note saved.');
+  check('edits a condition note', (await text('[data-shelf]')).includes('spine creased'));
+  await page.click('[data-shelf-hold]');
+  await page.waitForSelector('[data-shelf-hold-status]:has-text("paused")');
+  await page.click('[data-shelf-hold]');
+  await page.waitForSelector('[data-shelf-hold-status]:has-text("open for requests")');
+  check('pauses and reopens the shelf', true);
+
   await go('account/');
   await page.fill('#a-city', 'Sampleville');
   await page.click('[data-address] button');
@@ -278,7 +298,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

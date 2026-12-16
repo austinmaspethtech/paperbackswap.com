@@ -123,6 +123,11 @@ export async function postBook(db, memberId, raw, { note = null, format = 'paper
       return num(w.id);
     });
   }
+  return shelve(db, memberId, isbn, workId, note, now);
+}
+
+/** Put the copy on the shelf, continue its journey, and offer it to whoever is waiting. */
+async function shelve(db, memberId, isbn, workId, note, now) {
   const c = one(await db.query(`INSERT INTO posted_copies (member_id, isbn, condition_note, posted_at) VALUES ($1, $2, $3, $4) RETURNING id`,
     [memberId, isbn, note ? String(note).slice(0, 300) : null, now]));
   const w = one(await db.query(`SELECT title FROM works WHERE id = $1`, [workId]));
@@ -133,6 +138,55 @@ export async function postBook(db, memberId, raw, { note = null, format = 'paper
   await sendReminders(db, workId, memberId, isbn);
   const welcome = await maybeGiveWelcomeCredits(db, memberId, now);
   return { copyId: num(c.id), title: w.title, waiting, homes, offered: offered.done === 'offered' || offered.done === 'auto_requested', ...(welcome.given ? { welcomeCredits: welcome.credits } : {}) };
+}
+
+const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** The club number for a book with no ISBN: 29 + ten digits + an EAN check digit. */
+export function clubNumber(n) {
+  const core = '29' + String(n).padStart(10, '0');
+  const sum = [...core].reduce((t, d, i) => t + Number(d) * (i % 2 ? 3 : 1), 0);
+  return core + ((10 - (sum % 10)) % 10);
+}
+export const isClubNumber = (isbn) => /^29\d{11}$/.test(String(isbn));
+
+/**
+ * Launch list C24: post a book that has no ISBN (older books, some book-club editions) by title
+ * and author. The same title, author and format share one club number, so wishes line up.
+ */
+export async function postWithoutIsbn(db, memberId, { title, author, format = 'paperback', note = null, now = new Date() } = {}) {
+  const t = clean(title, 300); const a = clean(author, 200);
+  if (t.length < 2 || a.length < 2) throw new ClubError('need_title_author');
+  if (!FORMAT_OK.has(format)) throw new ClubError('bad_request');
+  const m = one(await db.query(`SELECT id FROM members WHERE id = $1 AND status = 'active'`, [memberId]));
+  if (!m) throw new ClubError('not_a_member', 403);
+  const { isbn, workId } = await db.tx(async (q) => {
+    await q.query(`SELECT pg_advisory_xact_lock(2024)`); // two members posting the same old book at once
+    const same = one(await q.query(
+      `SELECT e.isbn, e.work_id FROM editions e JOIN works w ON w.id = e.work_id
+       WHERE e.isbn LIKE '29%' AND e.format = $3 AND lower(w.title) = lower($1) AND lower(w.author) = lower($2) LIMIT 1`, [t, a, format]));
+    if (same) return { isbn: same.isbn, workId: num(same.work_id) };
+    const work = one(await q.query(`SELECT id FROM works WHERE lower(title) = lower($1) AND lower(author) = lower($2) ORDER BY id LIMIT 1`, [t, a]))
+      || one(await q.query(`INSERT INTO works (title, author) VALUES ($1, $2) RETURNING id`, [t, a]));
+    const n = one(await q.query(`SELECT nextval('club_book_numbers') AS n`)).n;
+    const code = clubNumber(n);
+    await q.query(`INSERT INTO editions (isbn, work_id, format) VALUES ($1, $2, $3)`, [code, work.id, format]);
+    return { isbn: code, workId: num(work.id) };
+  });
+  return { ...(await shelve(db, memberId, isbn, workId, note, now)), clubNumber: isbn };
+}
+
+/** Change the condition note on one of your copies (not while someone has asked for it). */
+export async function setCopyNote(db, memberId, copyId, note) {
+  return db.tx(async (t) => {
+    const c = one(await t.query(`SELECT id FROM posted_copies WHERE id = $1 AND member_id = $2 AND removed_at IS NULL FOR UPDATE`, [copyId, memberId]));
+    if (!c) throw new ClubError('not_found', 404);
+    const busy = one(await t.query(`SELECT 1 FROM requests WHERE copy_id = $1 AND status IN ('requested', 'accepted', 'mailed')`, [copyId]));
+    if (busy) throw new ClubError('note_locked', 409);
+    const v = clean(note, 300) || null;
+    await t.query(`UPDATE posted_copies SET condition_note = $2 WHERE id = $1`, [copyId, v]);
+    return { note: v };
+  });
 }
 
 /** Take a copy off the shelf (not while someone's request for it is open). */

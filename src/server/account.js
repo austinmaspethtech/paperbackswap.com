@@ -16,14 +16,14 @@ const MILITARY = new Set(['AA', 'AE', 'AP']);
 
 export async function account(db, memberId, now = new Date()) {
   const m = one(await db.query(
-    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, digest_email, offer_email, honor_roll
+    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, digest_email, offer_email, honor_roll
      FROM members WHERE id = $1`, [memberId]));
   if (!m) throw new ClubError('not_found', 404);
   const a = one(await db.query(`SELECT line1, line2, city, state, zip, military FROM member_addresses WHERE member_id = $1`, [memberId]));
   const ms = one(await db.query(`SELECT level, starts_on, ends_on FROM memberships WHERE member_id = $1 ORDER BY starts_on DESC LIMIT 1`, [memberId]));
   return {
     email: m.email, firstName: m.first_name, lastName: m.last_name, nickname: m.nickname, joinedOn: day(m.joined_on),
-    vacation: m.vacation_hold, vacationSince: iso(m.vacation_since),
+    vacation: m.vacation_hold, vacationSince: iso(m.vacation_since), shelfHold: m.shelf_hold,
     prefs: { digestEmail: m.digest_email, offerEmail: m.offer_email, honorRoll: m.honor_roll },
     address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, zip: a.zip, military: a.military } : null,
     membership: { level: await membershipOf(db, memberId, now), endsOn: ms?.ends_on ? day(ms.ends_on) : null },
@@ -80,18 +80,30 @@ export async function setVacation(db, memberId, on, now = new Date()) {
     `UPDATE members SET vacation_hold = $2, vacation_since = CASE WHEN $2 THEN $3::timestamptz ELSE NULL END WHERE id = $1 AND status = 'active' RETURNING id`,
     [memberId, !!on, now]));
   if (!r) throw new ClubError('not_a_member', 403);
+  const offered = on ? 0 : await offerShelf(db, memberId, now);
+  return { vacation: !!on, offered };
+}
+
+/** The member's books are requestable again: offer each one to whoever is waiting. */
+async function offerShelf(db, memberId, now) {
   let offered = 0;
-  if (!on) {
-    const works = await db.query(
-      `SELECT DISTINCT e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn WHERE pc.member_id = $1 AND pc.removed_at IS NULL`, [memberId]);
-    for (const w of works) {
-      for (const c of await availableCopies(db, num(w.work_id))) {
-        const o = await offerCopy(db, c, now);
-        if (o.done === 'offered' || o.done === 'auto_requested') offered++;
-      }
+  const works = await db.query(
+    `SELECT DISTINCT e.work_id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn WHERE pc.member_id = $1 AND pc.removed_at IS NULL`, [memberId]);
+  for (const w of works) {
+    for (const c of await availableCopies(db, num(w.work_id))) {
+      const o = await offerCopy(db, c, now);
+      if (o.done === 'offered' || o.done === 'auto_requested') offered++;
     }
   }
-  return { vacation: !!on, offered };
+  return offered;
+}
+
+/** Launch list C24: pause only the Bookshelf. Wish List offers keep coming. */
+export async function setShelfHold(db, memberId, on, now = new Date()) {
+  const r = one(await db.query(`UPDATE members SET shelf_hold = $2 WHERE id = $1 AND status = 'active' RETURNING vacation_hold`, [memberId, !!on]));
+  if (!r) throw new ClubError('not_a_member', 403);
+  const offered = on || r.vacation_hold ? 0 : await offerShelf(db, memberId, now);
+  return { shelfHold: !!on, offered };
 }
 
 // ---------- Transaction History ----------

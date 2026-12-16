@@ -13,7 +13,7 @@ import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
 import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf } from './club.js';
-import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from './member.js';
+import { myRequests, myWishes, changeWish, myShelf, postBook, postWithoutIsbn, setCopyNote, removeFromShelf } from './member.js';
 import { forums, topics, topic, newTopic, reply, askTeam, myQuestions } from './community.js';
 import * as admin from './admin.js';
 import { searchBooks } from './search.js';
@@ -147,6 +147,9 @@ const ROUTES = [
     // Welcome Credits are checked inside postBook (and when a mailed book arrives): src/server/rewards.js.
     return json(await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now }));
   }],
+  ['POST', '/api/bookshelf/no-isbn', 'member', async (c) => json(await postWithoutIsbn(c.db, c.me.id, { title: c.body.title, author: c.body.author, format: c.body.format || 'paperback', note: c.body.note, now: c.now }))],
+  ['POST', `/api/bookshelf/${ID}/note`, 'member', async (c) => json(await setCopyNote(c.db, c.me.id, num(c.m[1]), c.body.note))],
+  ['POST', '/api/account/shelf-hold', 'member', async (c) => json(await acct.setShelfHold(c.db, c.me.id, c.body.on === true, c.now))],
   ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
 
   // Club Wish List (public), services, Box-O-Books, Book Journal, Market

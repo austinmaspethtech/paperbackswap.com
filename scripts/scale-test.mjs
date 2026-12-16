@@ -116,7 +116,7 @@ await time('book page, most-wished book', () => bookStatus(db, me, isbnOf(popula
 await time('available copies, most-wished book', () => availableCopies(db, Number(popular.work_id)), 100);
 await time('add a wish', async () => { const w = 1 + Math.floor(Math.random() * N.works); await addWish(db, me, w).catch(() => {}); }, 200);
 await time('order a copy', async () => {
-  const [c] = await db.query(`SELECT c.id FROM posted_copies c JOIN members m ON m.id = c.member_id WHERE c.removed_at IS NULL AND c.member_id <> $1 AND NOT m.vacation_hold
+  const [c] = await db.query(`SELECT c.id FROM posted_copies c JOIN members m ON m.id = c.member_id WHERE c.removed_at IS NULL AND c.member_id <> $1 AND NOT m.vacation_hold AND NOT m.shelf_hold
     AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = c.id AND r.status IN ('requested','accepted','mailed')) LIMIT 1`, [me]);
   await requestCopy(db, 2, Number(c.id)).catch(() => {});
 }, 300);

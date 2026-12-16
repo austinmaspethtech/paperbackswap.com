@@ -9,7 +9,7 @@ import { maybeGiveWelcomeCredits } from './rewards.js';
 const OPEN = ['requested', 'accepted', 'mailed'];
 const OPEN_SQL = `('requested', 'accepted', 'mailed')`; // inlined: a fixed list, never member input
 // A copy can be asked for only while its owner is active and not on Vacation Hold.
-export const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold)`;
+export const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)`;
 const dayStr = (d) => d.toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 
