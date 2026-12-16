@@ -4,6 +4,8 @@
 // Must be switched off in CI before the real member export is imported.
 import pg from 'pg';
 import { books } from '../src/data/catalog.js';
+import { fromPool } from '../src/server/db.js';
+import { SAMPLE_MEMBERS, resetSampleSwaps } from '../src/server/sample-swaps.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('DATABASE_URL is not set; nothing to do.'); process.exit(0); }
@@ -19,14 +21,7 @@ const backdate = async () => q(`UPDATE members SET joined_on = LEAST(joined_on, 
 const flagged = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_removed'`).then((r) => r.rows.length > 0, () => false);
 if (flagged) { console.log('Sample data was removed before the real import; not loading it.'); await c.end(); process.exit(0); }
 
-const MEMBERS = [
-  { email: 'sample-reader@example.test', first: 'Rosa', last: 'Reader', level: 'standard', credits: 5, moneyCents: 300, city: 'Macon', state: 'GA' },
-  { email: 'sample-limited@example.test', first: 'Lee', last: 'Limited', level: 'limited', credits: 3, freeSwaps: 30, moneyCents: 99, city: 'Dayton', state: 'OH' },
-  { email: 'sample-sender@example.test', first: 'Sam', last: 'Sender', level: 'standard', credits: 2, city: 'Boise', state: 'ID' },
-  { email: 'sample-shelf@example.test', first: 'Shelby', last: 'Shelf', level: 'standard', credits: 1, city: 'Tulsa', state: 'OK' },
-  { email: 'sample-alacarte@example.test', first: 'Al', last: 'Carte', level: 'alacarte', credits: 2, moneyCents: 500, city: 'Fresno', state: 'CA' },
-  { email: 'sample-staff@example.test', first: 'Stella', last: 'Staff', level: 'standard', staff: true, city: 'Atlanta', state: 'GA' },
-];
+const MEMBERS = SAMPLE_MEMBERS;
 const FORMAT = { Paperback: 'paperback', Hardcover: 'hardcover', 'Audio CD': 'audio_cd' };
 
 try {
@@ -39,7 +34,7 @@ try {
       ids[m.email] = found[0].id;
       if (m.staff) await q(`UPDATE members SET is_staff = true WHERE id = $1`, [found[0].id]);
     } else {
-      const [row] = await q(`INSERT INTO members (email, first_name, last_name, nickname, is_staff) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.email, m.first, m.last, `${m.first} (Sample)`, !!m.staff]);
+      const [row] = await q(`INSERT INTO members (email, first_name, last_name, nickname, is_staff) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.email, m.first, m.last, `Sample${m.first}`, !!m.staff]);
       ids[m.email] = row.id;
       if (m.level !== 'alacarte') await q(`INSERT INTO memberships (member_id, level, starts_on, ends_on) VALUES ($1, $2, current_date - 30, current_date + 335)`, [row.id, m.level]);
       for (const [kind, amt] of [['credit', m.credits], ['free_swap', m.freeSwaps], ['money_cents', m.moneyCents]]) {
@@ -93,12 +88,31 @@ try {
       ['sample-friends', 'Sample: Friends of PBS', 'Sample cause. Helps members who are going through a hard time keep swapping.'],
     ]) await q(`INSERT INTO causes (slug, name, description) VALUES ($1, $2, $3)`, [slug, name, description]);
   }
+  // Books for Kids: two Sample schools so the page has somewhere to send books.
+  if (!(await q(`SELECT 1 FROM kids_schools LIMIT 1`)).length) {
+    await q(`INSERT INTO kids_schools (name, city, state, ages, why, ship_to, status, decided_at) VALUES
+      ('Sample Elementary School', 'Macon', 'GA', 'K-5', 'Sample nomination: the library shelves are half empty.', 'Sample Elementary Library\nAttn: Sample Librarian\n100 Sample Lane\nMacon, GA 00000', 'approved', now()),
+      ('Sample Middle School', 'Tulsa', 'OK', 'Grades 6-8', 'Sample nomination: a new reading room with no books yet.', 'Sample Middle School\nAttn: Sample Teacher\n200 Sample Lane\nTulsa, OK 00000', 'approved', now())`);
+  }
+  // Nicknames are sign-in names now (Dec 16), so Sample ones follow the nickname rules: "SampleRosa", not "Rosa (Sample)".
+  await q(`UPDATE members SET nickname = 'Sample' || first_name WHERE email LIKE 'sample-%@example.test' AND nickname = first_name || ' (Sample)'`);
   // Sample nicknames so the Honor Roll has someone on it once they mail books.
   await q(`UPDATE members SET nickname = 'SampleSam', honor_roll = true WHERE email = 'sample-sender@example.test' AND nickname IS NULL`);
   await q(`UPDATE members SET nickname = 'SampleShelby', honor_roll = true WHERE email = 'sample-shelf@example.test' AND nickname IS NULL`);
   await backdate();
   await c.query('COMMIT');
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
+  // Sample swaps in every state, made once (staff can replay them from the Staff Desk). Not on every
+  // deploy, so a tester's afternoon isn't undone by a push.
+  const done = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_swaps_v2'`).then((r) => r.rows.length > 0);
+  if (!done) {
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const out = await resetSampleSwaps(fromPool(pool));
+      if (out.reset) await c.query(`INSERT INTO site_flags (name, note) VALUES ('sample_swaps_v2', 'scripts/seed-sample.mjs') ON CONFLICT DO NOTHING`);
+      console.log('Sample swaps:', JSON.stringify(out.made || out));
+    } finally { await pool.end(); }
+  }
 } catch (e) {
   await c.query('ROLLBACK');
   console.error(e.message);

@@ -68,3 +68,18 @@ describe('Author A to Z (Liese, Dec 16)', () => {
     expect((await browseBooks(h.db, { sort: 'title' })).books.map((b) => b.title)).toEqual(['Sample A Title', 'Sample M Title', 'Sample Z Title']);
   });
 });
+
+describe('Grant a Special Wish (Austin, Dec 16)', () => {
+  it('lists the longest-waiting wishes nobody can fill yet, oldest first', async () => {
+    const a = await h.member('a'); const b = await h.member('b'); const s = await h.member('s');
+    const old = await h.work('Sample Old Wish');
+    const newer = await h.work('Sample Newer Wish');
+    const filled = await h.work('Sample Has A Copy');
+    await h.db.query(`INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, '2022-03-01'), ($3, $2, '2025-01-01'), ($1, $4, '2024-06-01'), ($3, $5, '2020-01-01')`,
+      [a, old.workId, b, newer.workId, filled.workId]);
+    await h.post(s, filled.isbn);
+    const r = await browseBooks(h.db, { sort: 'longwait' });
+    expect(r.books.map((x) => x.title)).toEqual(['Sample Old Wish', 'Sample Newer Wish']);
+    expect(r.books[0]).toMatchObject({ waitingSince: '2022-03-01', wishers: 2, copies: 0 });
+  });
+});

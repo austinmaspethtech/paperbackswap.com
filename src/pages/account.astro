@@ -19,10 +19,10 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
     <form class="panel" data-profile>
       <h2>Your name</h2>
-      <p class="muted">Your first name (or nickname) is what other members see. Your last name goes on mailing labels only.</p>
+      <p class="muted">Your nickname is what other members see, and you can sign in with it. Your full name goes on mailing labels only.</p>
       <p><label for="a-first">First name</label><br /><input id="a-first" name="firstName" autocomplete="given-name" maxlength="60" required /></p>
       <p><label for="a-last">Last name</label><br /><input id="a-last" name="lastName" autocomplete="family-name" maxlength="60" required /></p>
-      <p><label for="a-nick">Nickname (optional)</label><br /><input id="a-nick" name="nickname" maxlength="30" /></p>
+      <p><label for="a-nick">Nickname</label><br /><input id="a-nick" name="nickname" maxlength="30" required autocapitalize="off" spellcheck="false" /></p>
       <p class="muted">Email: <span data-email></span>. To change it, please ask the team on the <a href={L('/help/')}>Help</a> page.</p>
       <p><button class="btn btn-primary" type="submit">Save my name</button></p>
     </form>

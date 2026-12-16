@@ -342,3 +342,40 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 .key-home { width: auto; height: auto; border-radius: 0; color: var(--pin-home); }
 .map-caption { min-height: 3em; margin-top: var(--s2); }
 .map-books { margin: var(--s1) 0 var(--s2); }
+/* Sample sign-in code box (test site only) */
+.sample-code { border-left: 4px solid var(--brand-blue); }
+.sample-code-digits { font-size: 1.6rem; font-weight: bold; letter-spacing: .25em; margin: 0; }
+/* Press & Media (Dec 16): covers, Featured in, coverage list, testimonials */
+.jump { margin-bottom: var(--s4); line-height: 2; }
+.press-covers { list-style: none; padding: 0; display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.press-covers img { width: 100%; max-width: 220px; height: auto; border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.featured-in { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: baseline; }
+.featured-in li { font-family: Georgia, "Times New Roman", serif; font-size: var(--fs-lead); font-weight: bold; }
+.featured-in a { color: var(--ink-soft); text-decoration: none; }
+.featured-in a:hover, .featured-in a:focus-visible { color: var(--link); text-decoration: underline; }
+.featured-strip { text-align: center; }
+.featured-strip .featured-in { justify-content: center; }
+.video-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.yt iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.press-photo { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+.press-photo img { border: 2px solid var(--brand-yellow); border-radius: 4px; }
+.release summary, .press-year summary { cursor: pointer; }
+.press-year summary h3 { display: inline; }
+.press-year { margin-bottom: var(--s3); }
+.press-list { list-style: none; padding: 0; }
+.press-list li { padding: var(--s3) 0; border-bottom: 1px solid var(--border); }
+.press-list p { margin: var(--s1) 0; }
+.press-links { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
+.testimonials { list-style: none; padding: 0; }
+.testimonials blockquote, .carousel blockquote { margin: 0; }
+.testimonials .who, .carousel .who { font-weight: bold; margin-top: var(--s2); }
+.carousel-controls { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); }
+
+/* Grant a Special Wish (Find) */
+.shelf .special-wish { display: block; margin-top: 4px; }
+.shelf li > .btn { margin-top: 6px; font-size: .9rem; }
+
+/* Books for Kids */
+.kids-totals { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.kids-totals strong { font-size: 1.4rem; color: var(--brand-blue); }
+.kids-ship { border-left: 4px solid var(--brand-blue); padding: 4px 12px; margin: 8px 0; }

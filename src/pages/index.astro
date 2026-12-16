@@ -5,10 +5,14 @@ import { books } from '../data/catalog.js';
 import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP, SAMPLE_STORIES } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 import { HOME_STATS } from '../lib/club-life.js';
+import testimonials from '../data/testimonials.json';
+import { FEATURED_IN } from '../data/press-extras.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
 const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
+// Home carousel: the shorter testimonials, in full (never cut). The rest are on the Press & Media page.
+const shortTestimonials = testimonials.filter((t) => t.text.join(' ').length <= 450);
 const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.bookOfWeek], ['Book of the Month', SP.bookOfMonth]];
 ---
 <Base title="Home" current="/">
@@ -85,6 +89,32 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       <li><strong>Earn a credit</strong> for every book you mail.</li>
       <li><strong>Spend credits</strong> on any book in the club, mailed to you free by its owner.</li>
     </ol>
+  </section>
+
+  <section aria-labelledby="featured" class="featured-strip">
+    <h2 id="featured">Featured in <a class="muted" href={L('/press/')}>more…</a></h2>
+    <ul class="featured-in">
+      {FEATURED_IN.slice(0, 8).map((f) => <li><a href={L(`/press/`) + `#p-${f.ids[0]}`}>{f.name}</a></li>)}
+    </ul>
+  </section>
+
+  <section aria-labelledby="saying" class="panel carousel" data-carousel>
+    <h2 id="saying">What members are saying</h2>
+    <ul class="testimonials" data-slides>
+      {shortTestimonials.map((t) => (
+        <li>
+          <blockquote>{t.text.map((p) => <p>{p}</p>)}</blockquote>
+          <p class="who">{t.by}</p>
+        </li>
+      ))}
+    </ul>
+    <div class="carousel-controls" data-controls hidden>
+      <button type="button" class="btn btn-plain" data-prev>Previous</button>
+      <button type="button" class="btn btn-plain" data-next>Next</button>
+      <button type="button" class="btn btn-plain" data-pause aria-pressed="false">Pause</button>
+      <span class="muted" data-count aria-live="polite"></span>
+    </div>
+    <p><a href={L('/press/') + '#members'}>Read them all</a> · <a href={L('/press/')}>Press &amp; Media</a></p>
   </section>
 
   <section aria-labelledby="talk" class="panel">
@@ -250,5 +280,30 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
       box.innerHTML = list.length ? list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span><img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><span class="t">${esc(b.title)}</span></a><span class="muted">${plural(b.count, 'member')} waiting</span></li>`).join('')
         : '<li>Nothing on members’ Wish Lists yet.</li>';
     });
+  }
+</script>
+<script>
+  // "What members are saying": one at a time, changing every 10 seconds, with Previous, Next and
+  // Pause. It stops while the pointer or keyboard is on it, and never moves for reduce-motion.
+  const box = document.querySelector('[data-carousel]');
+  const slides = box ? [...box.querySelectorAll('[data-slides] > li')] : [];
+  if (box && slides.length > 1) {
+    const controls = box.querySelector('[data-controls]');
+    const count = box.querySelector('[data-count]');
+    const pause = box.querySelector('[data-pause]');
+    let i = 0; let timer = 0; let paused = matchMedia('(prefers-reduced-motion: reduce)').matches; let hold = false;
+    const show = (n) => { i = (n + slides.length) % slides.length; slides.forEach((s, k) => { s.hidden = k !== i; }); count.textContent = `${i + 1} of ${slides.length}`; };
+    const tick = () => { clearInterval(timer); if (!paused) timer = setInterval(() => { if (!hold) show(i + 1); }, 10000); };
+    const setPaused = (p) => { paused = p; pause.setAttribute('aria-pressed', String(p)); pause.textContent = p ? 'Play' : 'Pause'; tick(); };
+    controls.hidden = false;
+    box.querySelector('[data-prev]').addEventListener('click', () => { show(i - 1); tick(); });
+    box.querySelector('[data-next]').addEventListener('click', () => { show(i + 1); tick(); });
+    pause.addEventListener('click', () => setPaused(!paused));
+    box.addEventListener('mouseenter', () => { hold = true; });
+    box.addEventListener('mouseleave', () => { hold = false; });
+    box.addEventListener('focusin', () => { hold = true; });
+    box.addEventListener('focusout', () => { hold = false; });
+    show(Math.floor(Math.random() * slides.length));
+    setPaused(paused);
   }
 </script>

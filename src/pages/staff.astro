@@ -207,6 +207,21 @@ import Base from '../layouts/Base.astro';
       </form>
     </section>
 
+    <section class="panel" aria-labelledby="kids-h">
+      <h2 id="kids-h">Books for Kids</h2>
+      <p class="muted">Approve nominated schools (add their mailing details, which members see only once a pledge is assigned), match each pledge with a school or a PBS hub, and record arrivals. Every step goes in the staff log.</p>
+      <h3>Schools</h3>
+      <ul class="req-list" data-kids-schools><li>Loading…</li></ul>
+      <h3>Pledges</h3>
+      <ul class="req-list" data-kids-pledges><li>Loading…</li></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="sample-h">
+      <h2 id="sample-h">Reset sample data (test site)</h2>
+      <p>Clears every swap between Sample members and makes a fresh set, so testers can try everything again: books on the way to each Sample member (one from their Wish List, for Wish Granted), books to mail, requests waiting for an answer and a few already received. Credits and PBS Money go back to their starting numbers. Real members are never touched, and it stops working once the Sample data is removed for the real import.</p>
+      <p><button class="btn btn-primary" type="button" data-sample-reset>Reset sample data</button></p>
+    </section>
+
     <section class="panel">
       <h2>Staff log</h2>
       <ul data-log></ul>
@@ -218,4 +233,5 @@ import Base from '../layouts/Base.astro';
   import '../live/staff.js';
   import '../live/staff-feeling.js';
   import '../live/staff-life.js';
+  import '../live/staff-kids.js';
 </script>

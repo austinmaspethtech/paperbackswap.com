@@ -30,6 +30,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Welcome back, reactions, smilies, photos and Member Blogs](community-fun.md): Built (Dec 16). (approved Dec 16)
 - [More feeling: copy travel, thank-you notes, Wish Granted, Club Stories, Our Story, Meet the Staff, seasons, Year in Books](more-feeling.md): Built (Dec 16). (Austin asked Dec 16)
 - [Club life: grown-up look, Book Passport, club map, photos, videos, Home figures](club-life.md): Built (Dec 16). (Austin and Liese, Dec 16)
+- [Press & Media, Featured in and What members are saying](press.md): Built (Dec 16). (Austin asked Dec 16)
 
 ## Proposed (from member feedback, not approved)
 - [New arrivals in my favorite genres](new-arrivals-in-favorite-genres.md)

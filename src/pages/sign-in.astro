@@ -5,11 +5,11 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="Sign In">
   <h1>Sign In</h1>
-  <p class="lead">Welcome back. Sign in with your password, or we can email you a 6-digit code instead.</p>
+  <p class="lead">Welcome back. Sign in with your nickname or email and your password, or we can email you a 6-digit code instead.</p>
   <div class="panel" style="max-width:520px">
     <form data-step="password" novalidate>
-      <p><label for="pw-email">Your email address</label><br />
-        <input id="pw-email" name="email" type="email" autocomplete="username" required style="width:100%" /></p>
+      <p><label for="pw-email">Your nickname or email</label><br />
+        <input id="pw-email" name="email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required style="width:100%" /></p>
       <p><label for="password">Password</label><br />
         <input id="password" name="password" type="password" autocomplete="current-password" required style="width:100%" /></p>
       <p><input type="checkbox" id="show-pw" data-show-pw /> <label for="show-pw">Show my password</label></p>
@@ -21,8 +21,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><a href={L('/forgot-password/')}>Forgot your password?</a></p>
     </form>
     <form data-step="email" hidden novalidate>
-      <p><label for="email">Your email address</label><br />
-        <input id="email" name="email" type="email" autocomplete="email" required style="width:100%" /></p>
+      <p><label for="email">Your nickname or email</label><br />
+        <input id="email" name="email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required style="width:100%" /></p>
       <p style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" type="submit">Email me a code</button>
         <button class="btn btn-plain" type="button" data-use-password>Use my password</button>
@@ -30,11 +30,15 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     </form>
     <form data-step="code" hidden novalidate>
       <p data-sent></p>
+      <div class="panel sample-code" data-sample-code hidden>
+        <p><strong>Sample sign-in: your code appears below.</strong> This is a Sample member on the test site, so no email is sent.</p>
+        <p class="sample-code-digits" data-sample-digits></p>
+      </div>
       <p><label for="code">6-digit code</label><br />
         <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="width:10em;letter-spacing:.2em" /></p>
       <p style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" type="submit">Sign In</button>
-        <button class="btn btn-plain" type="button" data-again>Use a different email</button>
+        <button class="btn btn-plain" type="button" data-again>Use a different nickname or email</button>
       </p>
     </form>
     <p data-msg aria-live="polite" role="status"></p>
@@ -58,10 +62,17 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
   const show = (form) => { for (const f of [pwForm, emailForm, codeForm]) f.hidden = f !== form; };
   const goNext = (data = {}) => {
+    if (data.needNickname) {
+      // Members who came over from the old site without a nickname choose one first.
+      const then = data.welcomeBack ? 'welcome-back/' : (new URLSearchParams(location.search).get('next') || '');
+      msg.textContent = 'You’re signed in. One quick thing first: choose your nickname…';
+      location.href = root + 'choose-nickname/index.html' + (then ? `?next=${encodeURIComponent(then)}` : '');
+      return;
+    }
     if (data.welcomeBack) { msg.textContent = 'Welcome back. Taking you to see what came over from the old site…'; location.href = root + 'welcome-back/index.html'; return; }
-    msg.textContent = 'You’re signed in. Taking you to your Library Card…';
+    msg.textContent = 'You’re signed in. Taking you to your Member Card…';
     const next = new URLSearchParams(location.search).get('next');
-    location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'library-card/index.html';
+    location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'member-card/index.html';
   };
   const offerCode = (text) => { msg.textContent = `${text} You can sign in with an emailed code instead.`; };
 
@@ -70,7 +81,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     emailForm.email.value = pwForm.email.value.trim();
     show(emailForm); msg.textContent = '';
     // Email already typed: send the code straight away rather than asking for a second click.
-    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailForm.email.value)) emailForm.requestSubmit(); else emailForm.email.focus();
+    if (emailForm.email.value.length >= 2) emailForm.requestSubmit(); else emailForm.email.focus();
   });
   document.querySelector('[data-use-password]').addEventListener('click', () => { show(pwForm); msg.textContent = ''; pwForm.email.focus(); });
 
@@ -97,8 +108,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (r.offline) { msg.textContent = 'Signing in works on the live test site, not in this preview.'; return; }
     if (!r.ok) { msg.textContent = say(r); return; }
     show(codeForm);
-    codeForm.querySelector('[data-sent]').textContent = `If ${email} belongs to a member, a code is on its way. It works for 15 minutes.`;
-    msg.textContent = r.data.testCode ? `Sample member code: ${r.data.testCode}` : '';
+    const who = email.includes('@') ? email : `the member called ${email}`;
+    codeForm.querySelector('[data-sent]').textContent = r.data.testCode
+      ? `Your code works for 15 minutes.`
+      : `If ${who} is a member, a code is on its way to their email. It works for 15 minutes.`;
+    const sample = codeForm.querySelector('[data-sample-code]');
+    sample.hidden = !r.data.testCode;
+    codeForm.querySelector('[data-sample-digits]').textContent = r.data.testCode || '';
+    msg.textContent = '';
     codeForm.code.focus();
   });
   codeForm.addEventListener('submit', async (e) => {

@@ -14,7 +14,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
       <p style="display:flex;gap:16px;flex-wrap:wrap;margin-top:16px">
         <span><label for="genre">Genre</label><br /><select id="genre" name="genre"><option value="">Any genre</option>{genres.map((g) => <option>{g}</option>)}</select></span>
         <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option value={f}>{f === 'Audio CD' ? 'Audiobook on CD' : f}</option>)}</select></span>
-        <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="title">Title A–Z</option><option value="author">Author A–Z</option></select></span>
+        <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="longwait">Grant a Special Wish</option><option value="title">Title A–Z</option><option value="author">Author A–Z</option></select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
@@ -22,7 +22,11 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
       <button class="btn btn-plain" type="button" data-save-search hidden>Save this search</button></p>
     <p data-save-msg aria-live="polite" role="status"></p>
   </form>
-  <p data-live-only><a href="?sort=new">Just Posted</a> · <a href="?sort=wished">Most wished for</a> · Available now: <a href="?sort=title&available=1">by title</a> or <a href="?sort=author&available=1">by author</a></p>
+  <p data-live-only><a href="?sort=new">Just Posted</a> · <a href="?sort=wished">Most wished for</a> · <a href="?sort=longwait">Grant a Special Wish</a> · Available now: <a href="?sort=title&available=1">by title</a> or <a href="?sort=author&available=1">by author</a></p>
+  <section class="panel notice" data-special-wish hidden aria-labelledby="sw-h">
+    <h2 id="sw-h">Grant a Special Wish</h2>
+    <p>These are the books members have waited longest for, and nobody has a copy to send yet. If one is sitting on your shelf, post it: it goes straight to the member who has waited longest, and you earn a Book Credit when it arrives.</p>
+  </section>
   <section class="panel" data-saved hidden aria-labelledby="saved-h">
     <h2 id="saved-h">Your saved searches</h2>
     <p class="muted">We’ll email you when a member posts a book that matches (once a day at most). You can turn that off on <a href="../email/index.html">Email Choices</a>.</p>
@@ -55,7 +59,16 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
   for (const [k, v] of new URLSearchParams(location.search)) { const el = form.elements[k]; if (el) el.type === 'checkbox' ? (el.checked = true) : (el.value = v); }
 
   const href = (isbn, slug) => (slug ? L(`/book/${slug}/`) : L(`/book/?isbn=${isbn}`));
-  const card = (b) => `<li><a href="${href(b.isbn, slugFor.get(b.isbn))}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span>${b.isbn ? `<img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}${b.format ? ` · ${esc(FORMAT[b.format] || b.format)}` : ''}${b.copies > 0 ? ' · Available now' : ''}</span></li>`;
+  const ago = (iso) => {
+    const days = Math.max(0, Math.round((Date.now() - new Date(iso + 'T12:00:00Z').getTime()) / 864e5));
+    const yrs = Math.floor(days / 365);
+    return yrs >= 1 ? `${yrs} year${yrs === 1 ? '' : 's'}` : days >= 60 ? `${Math.floor(days / 30)} months` : `${days} day${days === 1 ? '' : 's'}`;
+  };
+  const since = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  // Grant a Special Wish: how long the wish has waited, how many are waiting, and a way to post it.
+  const wishLine = (b) => b.waitingSince ? `<span class="muted special-wish">Wished for since ${since(b.waitingSince)} (${ago(b.waitingSince)}) · ${b.wishers} member${b.wishers === 1 ? '' : 's'} waiting</span>`
+    + `<a class="btn btn-plain" href="${document.documentElement.dataset.root}bookshelf/index.html?isbn=${encodeURIComponent(b.isbn || '')}">I have it: post it</a>` : '';
+  const card = (b) => `<li><a href="${href(b.isbn, slugFor.get(b.isbn))}"><div class="cover" aria-hidden="true"><span>${esc(b.title)}</span>${b.isbn ? `<img src="${coverSrc(b.isbn)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div><span class="t">${esc(b.title)}</span></a><span class="muted">${esc(b.author)}${b.format ? ` · ${esc(FORMAT[b.format] || b.format)}` : ''}${b.copies > 0 ? ' · Available now' : ''}</span>${wishLine(b)}</li>`;
 
   let serverWorks = true;
   let seq = 0;
@@ -71,6 +84,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
   async function run(append = false) {
     const q = input.value.trim();
     const genre = form.elements.genre.value, format = form.elements.format.value, available = form.elements.available.checked, sort = form.elements.sort.value;
+    document.querySelector('[data-special-wish]').hidden = sort !== 'longwait';
     const mine = ++seq;
     if (!append) page = 1;
     let list;
@@ -85,7 +99,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
         ul.innerHTML = append ? ul.innerHTML + html : html;
         moreWrap.hidden = !r.data.more;
         const n = ul.children.length;
-        count.textContent = n ? `${n}${r.data.more ? '+' : ''} book${n === 1 ? '' : 's'}${sort === 'new' ? ' posted lately' : ''}.` : '';
+        count.textContent = n ? `${n}${r.data.more ? '+' : ''} book${n === 1 ? '' : 's'}${sort === 'new' ? ' posted lately' : sort === 'longwait' ? ' members have waited longest for' : ''}.` : '';
         none.hidden = n > 0;
         return;
       }

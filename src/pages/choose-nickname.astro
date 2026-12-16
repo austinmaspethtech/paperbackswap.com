@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Choose Your Nickname">
+  <h1>Choose Your Nickname</h1>
+  <p class="lead">Every member has a nickname. It’s how other members know you, on swaps, in the forums and on the Honor Roll, and you can sign in with it instead of your email.</p>
+  <div class="panel" style="max-width:520px">
+    <form data-nick-form novalidate>
+      <p><label for="nick">Your nickname</label><br />
+        <input id="nick" name="nickname" maxlength="30" autocomplete="nickname" autocapitalize="off" spellcheck="false" required style="width:100%" aria-describedby="nick-help" /></p>
+      <p class="muted" id="nick-help">2 to 30 letters, numbers, spaces, dots, dashes or underscores. No one else can have the same one. Many members use a first name and a favorite book or place, like “MaggieReadsMysteries”.</p>
+      <p><button class="btn btn-primary" type="submit">Save my nickname</button></p>
+    </form>
+    <p data-msg aria-live="polite" role="status"></p>
+  </div>
+  <p class="muted">Your full name stays private. It only goes on mailing labels. You can change your nickname later on <a href={L('/account/')}>My Account</a>.</p>
+</Base>
+<script>
+  import { api, say, me, isLive } from '../lib/api.js';
+  const form = document.querySelector('[data-nick-form]');
+  const msg = document.querySelector('[data-msg]');
+  const root = document.documentElement.dataset.root;
+  const nextPath = () => {
+    const next = new URLSearchParams(location.search).get('next');
+    return next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'member-card/index.html';
+  };
+  me().then((m) => {
+    if (m === null && isLive()) { location.href = root + 'sign-in/index.html?next=choose-nickname/'; return; }
+    if (m?.member?.nickname) { msg.textContent = `You’re all set: your nickname is ${m.member.nickname}.`; form.hidden = true; }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nickname = form.nickname.value.trim();
+    if (!nickname) { msg.textContent = 'Please type a nickname.'; form.nickname.focus(); return; }
+    msg.textContent = 'Saving…';
+    const r = await api('account/nickname', { method: 'POST', body: { nickname } });
+    if (r.offline) { msg.textContent = 'Choosing a nickname works on the live test site, not in this preview.'; return; }
+    if (!r.ok) { msg.textContent = say(r); form.nickname.focus(); return; }
+    msg.textContent = `Lovely to meet you, ${r.data.nickname}. Taking you on…`;
+    location.href = nextPath();
+  });
+</script>

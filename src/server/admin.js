@@ -26,7 +26,7 @@ export async function findMembers(db, q) {
   const rows = await db.query(
     `SELECT id, email, first_name, last_name, nickname, status, joined_on FROM members
      WHERE id::text = $1 OR legacy_id::text = $1 OR email ILIKE $2 OR (first_name || ' ' || last_name) ILIKE $2 OR nickname ILIKE $2
-     ORDER BY id LIMIT 25`, [s, `%${s.replace(/[%_\\]/g, '\\$&')}%`]);
+     ORDER BY (lower(nickname) = lower($1)) DESC NULLS LAST, id LIMIT 25`, [s, `%${s.replace(/[%_\\]/g, '\\$&')}%`]);
   return rows.map((r) => ({ id: num(r.id), email: r.email, name: `${r.first_name} ${r.last_name}`, nickname: r.nickname, status: r.status, joinedOn: String(r.joined_on).slice(0, 10) }));
 }
 

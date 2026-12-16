@@ -34,6 +34,15 @@ export function legacyRedirect(url) {
   if (lower === '/landing' || lower.startsWith('/landing/') || lower === '/misc/whats_new.php') return { to: '/', status: 301 };
   if (lower.startsWith('/help/')) return lower === '/help/' ? null : { to: '/help/', status: 301 };
 
+  // Press & Media (Dec 16): each old story page has an anchor on the new page.
+  if (lower.startsWith('/press_media/')) {
+    const id = Number(u.searchParams.get('id'));
+    return { to: Number.isInteger(id) && id > 0 ? `/press/#p-${id}` : '/press/', status: 301 };
+  }
+  if (lower === '/press.php') return { to: '/press/#reporters', status: 301 };
+  if (lower.startsWith('/testimonials/')) return { to: '/press/#members', status: 301 };
+  if (lower.startsWith('/videos/')) return { to: '/press/#tv', status: 301 };
+
   // Old searches keep their words: ?keywords=, ?k=, ?q=, ?s=
   if (/search|browse/.test(lower)) {
     const q = u.searchParams.get('keywords') || u.searchParams.get('k') || u.searchParams.get('q') || u.searchParams.get('s');

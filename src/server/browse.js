@@ -15,7 +15,7 @@ export async function genres(db) {
   return rows.map((r) => ({ genre: r.genre, books: r.n }));
 }
 
-/** Browse with no search words. sort: 'new' (Just Posted), 'wished' (most wished), 'title' (Title A to Z), 'author' (Author A to Z, by last name). */
+/** Browse with no search words. sort: 'new' (Just Posted), 'wished' (most wished), 'longwait' (Grant a Special Wish: longest-waiting wishes nobody can fill yet), 'title' (Title A to Z), 'author' (Author A to Z, by last name). */
 export async function browseBooks(db, { genre = null, format = null, available = false, sort = 'new', page = 1 } = {}) {
   const p = Math.max(1, Math.min(Number(page) || 1, 200));
   const params = [];
@@ -30,6 +30,11 @@ export async function browseBooks(db, { genre = null, format = null, available =
     from = `(SELECT e.work_id, max(pc.posted_at) AS last_posted FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
              WHERE ${COPIES_OK} AND pc.posted_at > now() - interval '60 days' GROUP BY e.work_id) j JOIN works w ON w.id = j.work_id`;
     order = 'j.last_posted DESC, w.id DESC';
+  } else if (sort === 'longwait') {
+    // Grant a Special Wish: books members have waited longest for, with no copy anyone can send yet.
+    from = `(SELECT work_id, min(added_at) AS since, count(*)::int AS wishers FROM wishes GROUP BY work_id) j JOIN works w ON w.id = j.work_id`;
+    order = 'j.since, w.title, w.id';
+    where.push(`${copies} = 0`);
   } else if (sort === 'wished') {
     from = `(SELECT work_id, count(*)::int AS wishers FROM wishes GROUP BY work_id) j JOIN works w ON w.id = j.work_id`;
     order = 'j.wishers DESC, w.title';
@@ -41,12 +46,13 @@ export async function browseBooks(db, { genre = null, format = null, available =
   if (available) where.push(`${copies} > 0`);
   const rows = await db.query(
     `SELECT w.id, w.title, w.author, w.genre, (SELECT min(isbn) FROM editions e WHERE e.work_id = w.id) AS isbn,
-            (SELECT min(format::text) FROM editions e WHERE e.work_id = w.id) AS format, ${copies} AS copies
+            (SELECT min(format::text) FROM editions e WHERE e.work_id = w.id) AS format, ${copies} AS copies${sort === 'longwait' ? ', j.since, j.wishers' : ''}
      FROM ${from} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
      ORDER BY ${order} LIMIT ${PER_PAGE + 1} OFFSET ${(p - 1) * PER_PAGE}`, params);
   return {
     page: p, more: rows.length > PER_PAGE,
-    books: rows.slice(0, PER_PAGE).map((r) => ({ workId: num(r.id), isbn: r.isbn, title: r.title, author: r.author, genre: r.genre, format: r.format, copies: r.copies })),
+    books: rows.slice(0, PER_PAGE).map((r) => ({ workId: num(r.id), isbn: r.isbn, title: r.title, author: r.author, genre: r.genre, format: r.format, copies: r.copies,
+      ...(sort === 'longwait' ? { waitingSince: new Date(r.since).toISOString().slice(0, 10), wishers: r.wishers } : {}) })),
   };
 }
 
