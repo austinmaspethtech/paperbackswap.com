@@ -7,8 +7,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <h1>Test checkout</h1>
   <p class="notice"><strong>This is the test site.</strong> Card payments aren’t connected yet, so this page stands in for the card form. No card is needed and no money changes hands.</p>
   <p data-msg aria-live="polite" role="status" class="lead">Loading your order…</p>
-  <p data-actions hidden>
-    <button type="button" class="btn btn-primary" data-pay>Pay with the test card</button>
+  <p data-actions>
+    <button type="button" class="btn btn-primary" data-pay disabled>Loading…</button>
     <button type="button" class="btn btn-plain" data-cancel>Cancel</button>
   </p>
   <p><a href={L('/kiosk/')}>Back to the Kiosk</a></p>
@@ -20,15 +20,18 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const id = new URLSearchParams(location.search).get('p');
   let back = 'kiosk';
   const kiosk = (q) => `${document.documentElement.dataset.root}${back}/index.html?${q}`;
+  // Cancel works at once; Pay waits until the order has loaded.
+  const stop = (t) => { $('[data-msg]').textContent = t; $('[data-actions]').hidden = true; };
   me().then(async (m) => {
-    if (!m || !/^\d+$/.test(id || '')) { $('[data-msg]').textContent = 'Please start from the Kiosk.'; return; }
+    if (!m || !/^\d+$/.test(id || '')) { stop('Please start from the Kiosk.'); return; }
     const r = await api(`kiosk/payments/${id}`);
-    if (!r.ok) { $('[data-msg]').textContent = ksay(r); return; }
+    if (!r.ok) { stop(ksay(r)); return; }
     if (r.data.item === 'gift') back = 'gift';
-    if (r.data.status === 'canceled') { $('[data-msg]').textContent = 'This order was canceled, and nothing was charged. You can start a new one in the Kiosk.'; return; }
+    if (r.data.status === 'canceled') { stop('This order was canceled, and nothing was charged. You can start a new one in the Kiosk.'); return; }
     if (r.data.status !== 'pending') { location.href = kiosk(`paid=${id}`); return; }
     $('[data-msg]').textContent = `${r.data.what}: ${money(r.data.priceCents)}, plus the ${r.data.feeCents}¢ Kiosk fee. Total ${money(r.data.totalCents)}.`;
-    $('[data-actions]').hidden = false;
+    $('[data-pay]').disabled = false;
+    $('[data-pay]').textContent = 'Pay with the test card';
   });
   $('[data-pay]').addEventListener('click', async (e) => {
     e.target.disabled = true;
@@ -36,5 +39,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (r.ok) location.href = kiosk(`paid=${id}`);
     else { e.target.disabled = false; $('[data-msg]').textContent = ksay(r); }
   });
-  $('[data-cancel]').addEventListener('click', () => { location.href = kiosk(`canceled=${id}`); });
+  $('[data-cancel]').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    if (/^\d+$/.test(id || '')) await api(`kiosk/payments/${id}/cancel`, { method: 'POST' });
+    location.href = kiosk(`canceled=${id}`);
+  });
 </script>
