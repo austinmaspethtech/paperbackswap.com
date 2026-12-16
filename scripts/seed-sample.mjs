@@ -11,6 +11,10 @@ const c = new pg.Client({ connectionString: url });
 await c.connect();
 const q = async (sql, v) => (await c.query(sql, v)).rows;
 
+// Sample members have "been in the club" over a year, so their Helpful and Thank you marks count
+// (only members 30+ days in count, docs/features/stamps-and-honor-roll.md). Runs every time; harmless.
+const backdate = async () => q(`UPDATE members SET joined_on = LEAST(joined_on, current_date - 400) WHERE email LIKE '%@example.test'`);
+
 // After scripts/remove-sample.mjs has run (before the real import), never load Sample data again.
 const flagged = await c.query(`SELECT 1 FROM site_flags WHERE name = 'sample_removed'`).then((r) => r.rows.length > 0, () => false);
 if (flagged) { console.log('Sample data was removed before the real import; not loading it.'); await c.end(); process.exit(0); }
@@ -92,6 +96,7 @@ try {
   // Sample nicknames so the Honor Roll has someone on it once they mail books.
   await q(`UPDATE members SET nickname = 'SampleSam', honor_roll = true WHERE email = 'sample-sender@example.test' AND nickname IS NULL`);
   await q(`UPDATE members SET nickname = 'SampleShelby', honor_roll = true WHERE email = 'sample-shelf@example.test' AND nickname IS NULL`);
+  await backdate();
   await c.query('COMMIT');
   console.log(`Sample data: ${added} new members, ${booksAdded} new books.`);
 } catch (e) {

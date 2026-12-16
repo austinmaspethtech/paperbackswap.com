@@ -134,6 +134,10 @@ export const say = (r) => SAY[r.data?.error] || SAY.server;
 /** Escape text before putting it into HTML. */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** "Dec 14" style dates in the member's own time zone. */
-export const when = (iso, withTime = false) =>
-  iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleString('en-US', withTime ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' }) : '';
+/** "Dec 14" style dates in the member's own time zone, with the year when it isn't this year ("Nov 16, 2027"). */
+export const when = (iso, withTime = false) => {
+  if (!iso) return '';
+  const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
+  const opts = { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}) };
+  return d.toLocaleString('en-US', opts);
+};

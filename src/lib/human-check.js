@@ -36,7 +36,7 @@ export async function showHumanCheck(box, onFail) {
     const t = await loadScript();
     if (!box.dataset.rendered) {
       box.dataset.rendered = '1';
-      t.render(box, { sitekey: humanCheckSiteKey, callback: (v) => { token = v; }, 'expired-callback': () => { token = ''; }, 'error-callback': () => { token = ''; } });
+      t.render(box, { sitekey: humanCheckSiteKey, theme: 'light', callback: (v) => { token = v; }, 'expired-callback': () => { token = ''; }, 'error-callback': () => { token = ''; } });
     }
   } catch {
     onFail?.('The “I’m not a robot” check couldn’t load in this browser.');

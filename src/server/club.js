@@ -295,8 +295,11 @@ export async function glance(db, memberId) {
             count(*) FILTER (WHERE sender_id = $1 AND status = 'requested')::int AS to_answer
      FROM requests WHERE sender_id = $1 OR requester_id = $1`, [memberId]));
   const o = one(await db.query(
-    `SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'accepted')::int AS granted
-     FROM wish_offers WHERE member_id = $1`, [memberId]));
+    // "Wishes granted" counts a wish only once the book has arrived, the same rule the Stamps use.
+    `SELECT count(*) FILTER (WHERE o.status = 'open')::int AS open,
+            count(*) FILTER (WHERE o.status = 'accepted' AND EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = o.copy_id AND r.requester_id = o.member_id
+              AND r.status IN ('received', 'received_with_problem')))::int AS granted
+     FROM wish_offers o WHERE o.member_id = $1`, [memberId]));
   const unread = one(await db.query(`SELECT count(*)::int AS n FROM messages WHERE to_id = $1 AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden`, [memberId])).n;
   return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted, unread };
 }

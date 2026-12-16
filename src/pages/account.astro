@@ -92,7 +92,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-email]').textContent = a.email;
     if (a.address) for (const k of ['line1', 'line2', 'city', 'state', 'zip']) $(`#a-${k}`).value = a.address[k] || '';
     for (const k of ['offerEmail', 'digestEmail', 'honorRoll']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];
-    $('[data-vac-status]').textContent = a.vacation ? `You’re on Vacation Hold${a.vacationSince ? ` since ${new Date(a.vacationSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Welcome back whenever you’re ready.` : 'You’re home and swapping.';
+    $('[data-vac-status]').textContent = a.vacation ? `You’re on Vacation Hold${a.vacationSince ? ` since ${new Date(a.vacationSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}. Welcome back whenever you’re ready.` : 'You’re home and swapping.';
     $('[data-vacation]').textContent = a.vacation ? 'I’m back: end my Vacation Hold' : 'Start my Vacation Hold';
     const level = MEMBERSHIPS[a.membership.level]?.label || 'Member';
     $('[data-my-membership]').textContent = `${level}${a.membership.endsOn ? `, renews ${new Date(a.membership.endsOn + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}. Member since ${new Date(a.joinedOn + 'T12:00:00').getFullYear()}.`;

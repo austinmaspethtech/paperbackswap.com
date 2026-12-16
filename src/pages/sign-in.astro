@@ -65,7 +65,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const offerCode = (text) => { msg.textContent = `${text} You can sign in with an emailed code instead.`; };
 
   document.querySelector('[data-show-pw]').addEventListener('change', (e) => { pwForm.password.type = e.target.checked ? 'text' : 'password'; });
-  document.querySelector('[data-use-code]').addEventListener('click', () => { emailForm.email.value = pwForm.email.value; show(emailForm); msg.textContent = ''; emailForm.email.focus(); });
+  document.querySelector('[data-use-code]').addEventListener('click', () => {
+    emailForm.email.value = pwForm.email.value.trim();
+    show(emailForm); msg.textContent = '';
+    // Email already typed: send the code straight away rather than asking for a second click.
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailForm.email.value)) emailForm.requestSubmit(); else emailForm.email.focus();
+  });
   document.querySelector('[data-use-password]').addEventListener('click', () => { show(pwForm); msg.textContent = ''; pwForm.email.focus(); });
 
   pwForm.addEventListener('submit', async (e) => {

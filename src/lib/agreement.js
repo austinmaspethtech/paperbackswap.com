@@ -8,7 +8,7 @@ export const AGREEMENT = {
   points: [
     'I am 18 or older and have a US mailing address (APO, FPO and DPO count).',
     'I will only post books I have in hand and am ready to mail, in readable condition: no missing pages, water damage, strong odors or heavy markings.',
-    `When a member requests one of my books, I will answer within ${DEADLINES.respondDays} days and mail it by the date I choose.`,
+    `When a member requests one of my books, I will answer within ${DEADLINES.respondDays} days, and once I say yes I will mail it within ${DEADLINES.mailByDaysAfterAccept} days.`,
     'I pay the postage on the books I send. The books I receive come to me postage-paid.',
     'I will mark books received when they arrive, and be kind in the forums and in messages.',
   ],

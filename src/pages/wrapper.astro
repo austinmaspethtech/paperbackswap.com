@@ -39,7 +39,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-id]').textContent = `#${w.requestId}`;
     $('[data-title]').textContent = w.title;
     $('[data-author]').textContent = w.author ? `by ${w.author}` : '';
-    $('[data-by]').textContent = w.mailBy ? new Date(w.mailBy + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'soon';
+    $('[data-by]').textContent = w.mailBy ? new Date(w.mailBy + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'soon';
     $('[data-msg]').textContent = 'Here’s your Wrapper. Only the sheet below prints.';
     $('[data-sheet]').hidden = false;
     $('[data-print]').hidden = false;
