@@ -16,8 +16,8 @@ describe.skipIf(!url)('database schema', () => {
       const alice = await ins(`INSERT INTO members (email, first_name, last_name) VALUES ('sample-a@example.test', 'Sample', 'A') RETURNING id`);
       const bob = await ins(`INSERT INTO members (email, first_name, last_name) VALUES ('sample-b@example.test', 'Sample', 'B') RETURNING id`);
       const work = await ins(`INSERT INTO works (title, author) VALUES ('Sample Book', 'Sample Author') RETURNING id`);
-      await c.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9780141439518', $1, 'paperback')`, [work.id]);
-      const copy = await ins(`INSERT INTO posted_copies (member_id, isbn) VALUES ($1, '9780141439518') RETURNING id`, [bob.id]);
+      await c.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9790000000001', $1, 'paperback')`, [work.id]);
+      const copy = await ins(`INSERT INTO posted_copies (member_id, isbn) VALUES ($1, '9790000000001') RETURNING id`, [bob.id]);
       await c.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'credit', 3, 'opening_balance')`, [alice.id]);
       const req = await ins(`INSERT INTO requests (copy_id, requester_id, sender_id, credits_held) VALUES ($1, $2, $3, 1) RETURNING id`, [copy.id, alice.id, bob.id]);
 
