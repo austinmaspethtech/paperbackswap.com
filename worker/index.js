@@ -5,6 +5,7 @@ import { fromPool } from '../src/server/db.js';
 import { outboxMailer } from '../src/server/mail.js';
 import { handle } from '../src/server/api.js';
 import { sweep } from '../src/server/club.js';
+import { legacyRedirect } from '../src/server/redirects.js';
 
 function withDb(env, ctx, fn) {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -15,7 +16,11 @@ function withDb(env, ctx, fn) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) {
+      const old = legacyRedirect(request.url);
+      if (old) return Response.redirect(new URL(old.to, url.origin).toString(), old.status);
+      return env.ASSETS.fetch(request);
+    }
     if (!env.DATABASE_URL) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
     }
