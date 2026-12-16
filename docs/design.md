@@ -1,5 +1,6 @@
 # design.md — New PaperBackSwap design language
 
+Version 1.3 · Dec 16, 2026 · The 2005 look (section 0a)
 Version 1.2 · Dec 16, 2026 · Approved direction: Austin Pickering ("Grown-up classic", after Liese's review; colors to match today's paperbackswap.com)
 Version 1.1 · Dec 9, 2026
 (Saved Dec 16, 2026 from Austin's paste in the project thread. Logo files: ../brand/.)
@@ -14,6 +15,18 @@ Supersedes: "The feel" item 4 ("Paper and ink… deep green… classic serif") i
 - **Page tips**: an optional sticky note from the Tour Guides on key pages, closed with one click. It is off by default for members from the old site and on for new members, switched in My Account. It is not AI.
 - **Photos are real or empty.** Never use stock or invented photos as if they were members'. Use labeled empty frames until members' own photos arrive.
 - Tokens live in `src/styles/theme.css`. The table in section 4 is the v1.1 history.
+
+## 0a. The 2005 look (v1.3, Dec 16): wins over anything below where they differ
+Austin: the site "has no personality at all"; he wants 2004–2005 vibes that still feel engaging and grown-up. Three home-page mockups were made (https://claude.ai/artifact/RtaymRNpjELhANKSi2cj6T): A "The Reading Room" (classic member portal), B "The Corner Bookshop" (warmer, shelves and paper), C "The Clubhouse" (2006 aqua Web 2.0). Austin picked A mixed with B (Dec 16).
+- **Where it lives:** `src/styles/look-2005.css`, loaded after `global.css`. Its gradient and wood colors live there (with Reading Lamp versions), so `theme.css` keeps the flat tokens.
+- **Nav:** glossy rounded-top tabs on a thin light-blue rule; the current page's tab is white and joins the page. One glossy bar with a Menu button on phones.
+- **Boxes:** panels are white beveled boxes (a soft top-to-bottom gradient, 1px #99CCFF edge, small drop shadow). A panel that starts with an h2 gets a glossy steel-blue title bar with white text.
+- **Type:** Georgia for h1 and section headings, featured-in names, the testimonial quote and the footer motto. Trebuchet for everything else. Body sizes unchanged.
+- **Covers:** a spine shadow and a slight drop shadow. In a `.shelf`, covers stand on a wooden plank. Until a real cover loads, the stand-in is a cloth-bound book in one of six quiet colors.
+- **Starburst:** one burnt-orange (#C2410C) "New!" burst on Home's "On members' shelves now". Decoration only, with `aria-hidden`; the heading says it in words. One per page at most.
+- **Member Card:** ruled paper lines and a blue band on top.
+- **Page:** a faint vertical pinstripe; content up to 1120px.
+- **Never:** yellow, animated GIFs, blinking, hit counters, ad banners, cut-off titles, text under 15px. This replaces the "Leave behind: NEW! badges" line in section 6 for the one Home starburst only.
 
 ## 1. The idea
 Early-2000s PaperBackSwap on the outside, a modern, calm, accessible system underneath. Nostalgia is the skin. Discipline is the skeleton.
