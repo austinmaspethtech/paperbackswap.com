@@ -26,6 +26,7 @@ import { KIOSK_ROUTES } from './kiosk-routes.js';
 import * as rw from './rewards.js';
 import * as fun from './community-fun.js';
 import * as feel from './feeling.js';
+import * as life from './club-life.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
@@ -281,6 +282,43 @@ const ROUTES = [
   ['POST', `/api/admin/stories/${ID}`, 'staff', async (c) => json(await feel.decideStory(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note, c.now))],
   ['GET', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.staffProfiles(c.db, true))],
   ['POST', '/api/admin/staff-profiles', 'staff', async (c) => json(await feel.saveStaffProfile(c.db, c.me.id, c.body))],
+  // The club, grown up: tips, kudos, standing, Guestbook, Album, hauls, videos, Book Clubs, Gatherings, Home extras.
+  ['GET', '/api/page-tips', 'member', async (c) => json(await life.pageTips(c.db, c.me.id))],
+  ['POST', '/api/page-tips', 'member', async (c) => json(await life.setPageTips(c.db, c.me.id, c.body.on === true))],
+  ['POST', '/api/members/([A-Za-z0-9 ._%-]{2,90})/kudos', 'member', async (c) => json(await life.giveKudos(c.db, c.me.id, decodeURIComponent(c.m[1]), c.body.note, c.now))],
+  ['GET', '/api/members/([A-Za-z0-9 ._%-]{2,90})/standing', 'public', async (c) => json(await life.standingByNickname(c.db, decodeURIComponent(c.m[1]), c.now), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/standings', 'public', async (c) => json(await life.standingsFor(c.db, String(c.url.searchParams.get('ids') || '').split(',').filter(Boolean), c.now), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/guestbook', 'public', async (c) => json(await life.guestbook(c.db))],
+  ['POST', '/api/guestbook', 'member', async (c) => json(await life.signGuestbook(c.db, c.me.id, c.body.body, c.now))],
+  ['POST', `/api/guestbook/${ID}/report`, 'member', async (c) => json(await life.reportGuestbook(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['GET', '/api/album', 'public', async (c) => json(await life.album(c.db, { before: c.url.searchParams.get('before') }))],
+  ['POST', '/api/album', 'member', async (c) => json(await life.addAlbumPhoto(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/hauls', 'public', async (c) => json(await life.hauls(c.db))],
+  ['GET', '/api/hauls/books', 'member', async (c) => json(await life.haulCandidates(c.db, c.me.id, c.now))],
+  ['POST', '/api/hauls', 'member', async (c) => json(await life.postHaul(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/videos', 'public', async (c) => json(await life.videos(c.db))],
+  ['POST', '/api/videos', 'member', async (c) => json(await life.submitVideo(c.db, c.me.id, c.body, c.now))],
+  ['GET', '/api/creators', 'public', async (c) => json(await life.creators(c.db))],
+  ['POST', '/api/creators/me', 'member', async (c) => json(await life.setCreator(c.db, c.me.id, c.body.on === true))],
+  ['GET', '/api/book-clubs', 'public', async (c) => json(await life.clubGroups(c.db, c.me?.id ?? null))],
+  ['POST', '/api/book-clubs/([a-z0-9-]{2,40})/join', 'member', async (c) => json(await life.joinGroup(c.db, c.me.id, c.m[1], c.body.on !== false))],
+  ['GET', '/api/gatherings', 'public', async (c) => json(await life.gatherings(c.db, c.me?.id ?? null, c.now))],
+  ['POST', '/api/gatherings', 'member', async (c) => json(await life.proposeGathering(c.db, c.me.id, c.body, c.now))],
+  ['POST', `/api/gatherings/${ID}/rsvp`, 'member', async (c) => json(await life.rsvp(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
+  ['POST', `/api/gatherings/${ID}/photos`, 'member', async (c) => json(await life.addGatheringPhoto(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['GET', '/api/home-extras', 'public', async (c) => json({ ...(await life.homeStats(c.db, c.now)), onThisDay: await life.onThisDay(c.db, c.now) }, 200, { 'cache-control': 'public, max-age=120' })],
+  ['GET', '/api/members-like-you', 'member', async (c) => json(await life.membersLikeYou(c.db, c.me.id))],
+  ['GET', '/api/admin/club-life', 'staff', async (c) => json({
+    standingThanks: await life.standingThanksList(c.db, c.now), mugs: await life.mugList(c.db, c.now), guestbook: await life.guestbookQueue(c.db),
+    videos: await life.videoQueue(c.db), gatherings: await life.gatheringQueue(c.db), stats: (await life.homeStats(c.db, c.now)).stats,
+  })],
+  ['POST', `/api/admin/standing-thanks/${ID}`, 'staff', async (c) => json(await life.giveStandingThanks(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
+  ['POST', '/api/admin/mug-list', 'staff', async (c) => json(await life.setMugList(c.db, c.me.id, c.body.on === true, c.body.note))],
+  ['POST', `/api/admin/mugs/${ID}`, 'staff', async (c) => json(await life.markMugSent(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
+  ['POST', `/api/admin/guestbook/${ID}`, 'staff', async (c) => json(await life.decideGuestbook(c.db, c.me.id, num(c.m[1]), c.body.hide === true, c.body.note))],
+  ['POST', `/api/admin/videos/${ID}`, 'staff', async (c) => json(await life.decideVideo(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note, c.now))],
+  ['POST', `/api/admin/gatherings/${ID}`, 'staff', async (c) => json(await life.decideGathering(c.db, c.me.id, num(c.m[1]), String(c.body.status), c.body.note))],
+  ['POST', '/api/admin/home-stats', 'staff', async (c) => json(await life.setHomeStat(c.db, c.me.id, String(c.body.id), c.body.value, c.body.note))],
   ...KIOSK_ROUTES(json),
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 
@@ -308,6 +346,7 @@ export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globa
     const me = await memberForSession(db, cookieToken(req), now);
     if (route.who !== 'public' && !me) throw new ClubError('sign_in', 401);
     if (route.who === 'staff') await admin.requireStaff(db, me.id);
+    if (me) life.touchSeen(db, me.id, now).catch(() => {}); // for "members here now"
     if (method === 'POST' && !ALLOWED_READ_ONLY.has(path) && (await readOnlyState(db, env)).on) throw new ClubError('read_only', 503);
     const body = method === 'POST' ? await readBody(req) : {};
     // Cloudflare puts the visitor's address here. Used only (hashed) for rate limits.
