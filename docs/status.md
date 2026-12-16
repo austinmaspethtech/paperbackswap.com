@@ -39,6 +39,12 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 
 - QA round 5 fixes for payments, postage and email (Dec 16, Thread C): a canceled checkout says so; gift purchases return to the Gift Certificates page with who it went to, the last 4 of the code and a "Gifts you've given" list; a Limited member picking Standard is offered the $10 move first; the PBS Money button says how much is short; Free Swaps hidden for Standard; postage errors show by the field, and the void message fits courtesy labels; email delivery runs after every action and the cron keeps going when a daily job fails, so Sample mail shows as held instead of pending.
 
+## Launch list progress (Dec 16, main build thread)
+- Done: C1–C6 (QA rounds 1–6 fixed; click-through test in CI on Chromium, Firefox and WebKit with an accessibility sweep, 320px reflow and keyboard checks; full-size scale test `scripts/scale-test.mjs`, search made index-first), C17 (`scripts/make-fake-export.mjs` + `scripts/rehearse-import.mjs`: 100K members in 3.6 min, 0 differences), C18 (read-only mode; final full re-import instead of a delta import), C19 (`scripts/remove-sample.mjs`), C21 (nightly ledger check), C30 (`docs/environments.md`, staging/production in `wrangler.jsonc`, Hyperdrive option), C32 (nightly encrypted backup to R2, uptime check, `/api/health`, Workers Logs, restore drill), C33 (launch-day search switch, sitemaps, canonical links, `scripts/check-redirects.mjs`), C35 (`docs/staff-handbook.md`, `docs/runbooks/`).
+- Merged from the other threads: C7–C10, C31 (sign-in, joining, closing, security), C11–C16 + C13 (Kiosk, renewals, gift certificates, postage, email), rewards (Stamps, Honor Roll, Welcome Credits, Welcome back, reactions, smilies, post photos, Member Blogs).
+- Still to do here: C20, C22–C29, C34, C36, C37, then the extras (saved searches, series alerts, barcode scanning, friends, Member of the Month, referrals, volunteer roles, Goodreads import, R2 covers).
+- A person still needs to try joining (Turnstile) and the password flows once on the live test site.
+
 ## Tester feedback
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 

@@ -25,7 +25,11 @@ export async function homeSections(db, now = new Date()) {
            (SELECT count(*)::int FROM requests WHERE status IN ('received', 'received_with_problem')) AS swapped,
            (SELECT round(avg(extract(epoch FROM closed_at - mailed_at)) / 86400, 1) FROM requests
               WHERE status = 'received' AND mailed_at IS NOT NULL AND closed_at > $1) AS trip_days`, [new Date(now.getTime() - 90 * 864e5)]);
-  const excerpt = (s) => { const t = String(s || '').split('\n').filter((l) => !/^>/.test(l)).join(' ').replace(/\s+/g, ' ').trim(); return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, '') + '…' : t; };
+  const excerpt = (s) => {
+    // The member's own words: leave out quoted lines ("> …") and the "Name wrote:" line before them.
+    const lines = String(s || '').split('\n');
+    const t = lines.filter((l, i) => !/^>/.test(l) && !(/wrote:\s*$/.test(l) && /^>/.test(lines[i + 1] || ''))).join(' ').replace(/\s+/g, ' ').trim();
+    return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, '') + '…' : t; };
   return {
     talk: talk.map((t) => ({ topicId: num(t.id), title: t.title, forum: t.forum, by: t.by, excerpt: excerpt(t.body), replies: Math.max(0, t.replies) })),
     justPosted: posted.slice(0, 6).map((b) => ({ workId: num(b.id), title: b.title, author: b.author, isbn: b.isbn })),
