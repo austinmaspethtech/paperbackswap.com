@@ -128,6 +128,7 @@ export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = ne
     if (fresh && age < (cached.found ? FOUND_DAYS : MISSING_DAYS)) return shape(cached);
   }
   const out = { isbn, found: false, title: null, authors: null, description: null, description_source: null, cover_url: null, cover_source: null, publisher: null, published: null, pages: null, series: null, series_no: null };
+  if (cached?.description_source === 'staff') { out.description = cached.description; out.description_source = 'staff'; }
   let errors = 0;
   for (const name of order) {
     let r = null;
@@ -143,15 +144,17 @@ export async function lookupBook(db, raw, { fetch: f = fetch, env = {}, now = ne
   await db.query(
     `INSERT INTO book_metadata (isbn, found, title, authors, description, description_source, cover_url, cover_source, publisher, published, pages, fetched_at, series, series_no)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-     ON CONFLICT (isbn) DO UPDATE SET found = EXCLUDED.found, title = EXCLUDED.title, authors = EXCLUDED.authors, description = EXCLUDED.description,
-       description_source = EXCLUDED.description_source, cover_url = EXCLUDED.cover_url, cover_source = EXCLUDED.cover_source,
+     ON CONFLICT (isbn) DO UPDATE SET found = EXCLUDED.found, title = EXCLUDED.title, authors = EXCLUDED.authors,
+       -- A description staff wrote (C28) stays until staff change it.
+       description = CASE WHEN book_metadata.description_source = 'staff' THEN book_metadata.description ELSE EXCLUDED.description END,
+       description_source = CASE WHEN book_metadata.description_source = 'staff' THEN 'staff' ELSE EXCLUDED.description_source END, cover_url = EXCLUDED.cover_url, cover_source = EXCLUDED.cover_source,
        publisher = EXCLUDED.publisher, published = EXCLUDED.published, pages = EXCLUDED.pages, fetched_at = EXCLUDED.fetched_at,
        series = EXCLUDED.series, series_no = EXCLUDED.series_no`,
     [isbn, out.found, out.title, out.authors, out.description, out.description_source, out.cover_url, out.cover_source, out.publisher, out.published, out.pages, now, out.series, out.series_no]);
   return shape(out);
 }
 
-const CREDIT = { openlibrary: 'Open Library', googlebooks: 'Google Books', isbndb: 'ISBNdb' };
+const CREDIT = { openlibrary: 'Open Library', googlebooks: 'Google Books', isbndb: 'ISBNdb', staff: 'PaperBackSwap' };
 function shape(r) {
   return {
     isbn: r.isbn, found: !!r.found, title: r.title, authors: r.authors, publisher: r.publisher, published: r.published, pages: r.pages == null ? null : Number(r.pages),

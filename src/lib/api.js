@@ -98,6 +98,7 @@ export const SAY = {
   too_many_questions: 'We’ve got your questions. Please give us a little time to answer.',
   staff_only: 'This page is for PaperBackSwap staff.',
   note_needed: 'Please add a short reason. It goes in the staff log.',
+  too_soon: 'That was done less than a week ago. Please give it a few more days.',
   would_go_negative: 'That would take the balance below zero.',
   bad_amount: 'That amount isn’t allowed.',
   bad_status: 'That step isn’t possible for this request right now.',

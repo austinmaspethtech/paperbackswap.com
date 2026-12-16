@@ -233,8 +233,8 @@ export async function buyMarketItem(db, memberId, itemId, quantity = 1, now = ne
 }
 
 export async function myMarketOrders(db, memberId) {
-  const rows = await db.query(`SELECT o.id, o.quantity, o.price_cents, o.fee_cents, o.status, o.created_at, o.shipped_at, i.title FROM market_orders o JOIN market_items i ON i.id = o.item_id WHERE o.member_id = $1 ORDER BY o.id DESC LIMIT 50`, [memberId]);
-  return rows.map((r) => ({ id: num(r.id), title: r.title, quantity: r.quantity, totalCents: r.price_cents * r.quantity + r.fee_cents, status: r.status, orderedAt: iso(r.created_at), shippedAt: iso(r.shipped_at) }));
+  const rows = await db.query(`SELECT o.id, o.quantity, o.price_cents, o.fee_cents, o.status, o.created_at, o.shipped_at, o.carrier, o.tracking, i.title FROM market_orders o JOIN market_items i ON i.id = o.item_id WHERE o.member_id = $1 ORDER BY o.id DESC LIMIT 50`, [memberId]);
+  return rows.map((r) => ({ id: num(r.id), title: r.title, quantity: r.quantity, totalCents: r.price_cents * r.quantity + r.fee_cents, status: r.status, orderedAt: iso(r.created_at), shippedAt: iso(r.shipped_at), carrier: r.carrier, tracking: r.tracking }));
 }
 
 /** Staff: add a Market item, mark an order shipped, or cancel it (refunding PBS Money). Logged. */
@@ -256,19 +256,34 @@ export async function addMarketItem(db, staffId, it, note) {
 
 export async function marketQueue(db) {
   const rows = await db.query(
-    `SELECT o.id, o.quantity, o.status, o.created_at, i.title, m.id AS member_id, m.first_name || ' ' || m.last_name AS name
-     FROM market_orders o JOIN market_items i ON i.id = o.item_id JOIN members m ON m.id = o.member_id WHERE o.status = 'placed' ORDER BY o.id LIMIT 100`);
-  return rows.map((r) => ({ id: num(r.id), title: r.title, quantity: r.quantity, memberId: num(r.member_id), name: r.name, orderedAt: iso(r.created_at) }));
+    `SELECT o.id, o.quantity, o.status, o.created_at, i.title, m.id AS member_id, m.first_name || ' ' || m.last_name AS name,
+            a.line1, a.line2, a.city, a.state, a.zip
+     FROM market_orders o JOIN market_items i ON i.id = o.item_id JOIN members m ON m.id = o.member_id
+     LEFT JOIN member_addresses a ON a.member_id = m.id
+     WHERE o.status = 'placed' ORDER BY o.id LIMIT 100`);
+  return rows.map((r) => ({ id: num(r.id), title: r.title, quantity: r.quantity, memberId: num(r.member_id), name: r.name, orderedAt: iso(r.created_at),
+    shipTo: r.line1 ? [r.name, r.line1, r.line2, `${r.city}, ${r.state} ${r.zip}`].filter(Boolean).join('\n') : null }));
 }
 
-export async function settleMarketOrder(db, staffId, orderId, to, note, now = new Date()) {
+const CARRIERS = ['USPS', 'UPS', 'FedEx', 'Other'];
+/** Mark shipped (with the carrier and tracking number, emailed to the member) or cancel and refund. */
+export async function settleMarketOrder(db, staffId, orderId, to, note, now = new Date(), { carrier = null, tracking = null } = {}) {
   const n = clean(note, 500);
+  const how = carrier ? (CARRIERS.includes(carrier) ? carrier : null) : null;
+  const trk = tracking ? clean(tracking, 60).replace(/[^A-Za-z0-9 -]/g, '') || null : null;
+  if (carrier && !how) throw new ClubError('bad_request');
   if (n.length < 3) throw new ClubError('note_needed');
   if (!['shipped', 'canceled'].includes(to)) throw new ClubError('bad_status');
   return db.tx(async (t) => {
     const o = one(await t.query(`SELECT * FROM market_orders WHERE id = $1 FOR UPDATE`, [orderId]));
     if (!o || o.status !== 'placed') throw new ClubError('bad_status', 409);
-    await t.query(`UPDATE market_orders SET status = $2, shipped_at = CASE WHEN $2 = 'shipped' THEN $3::timestamptz END WHERE id = $1`, [orderId, to, now]);
+    await t.query(`UPDATE market_orders SET status = $2, shipped_at = CASE WHEN $2 = 'shipped' THEN $3::timestamptz END,
+                     carrier = CASE WHEN $2 = 'shipped' THEN $4 END, tracking = CASE WHEN $2 = 'shipped' THEN $5 END WHERE id = $1`, [orderId, to, now, how, trk]);
+    if (to === 'shipped') {
+      const item = one(await t.query(`SELECT title FROM market_items WHERE id = $1`, [o.item_id]));
+      await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'market_shipped', $2)`,
+        [o.member_id, JSON.stringify({ orderId, title: item?.title, quantity: o.quantity, carrier: how, tracking: trk })]);
+    }
     if (to === 'canceled') {
       await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'market_refund', $3)`, [o.member_id, o.price_cents * o.quantity + o.fee_cents, orderId]);
       await t.query(`UPDATE market_items SET stock = stock + $2 WHERE id = $1`, [o.item_id, o.quantity]);

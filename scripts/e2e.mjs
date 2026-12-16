@@ -252,6 +252,15 @@ try {
   await page.fill('[data-treply]', 'Sample: sorry about that.');
   await page.click('[data-ticket][data-status=answered]');
   await settle();
+  await page.waitForSelector('[data-reports] table');
+  check('Staff Desk shows the reports and the Box-O-Books desk', (await text('[data-reports]')).includes('What the club holds') && (await text('[data-box-desk]')).includes('Possible matches'));
+  await go('volunteer/');
+  await page.waitForSelector('[data-desk]:not([hidden])');
+  await page.fill('#bd-q', 'a');
+  await page.fill('#bd-q', (await db.query(`SELECT title FROM works ORDER BY id LIMIT 1`))[0].title);
+  await page.click('[data-find] button');
+  await page.waitForSelector('[data-book]');
+  check('Volunteer Desk finds a book to fix', (await page.$$('[data-book] [data-edition]')).length > 0);
   await signOut();
   await signIn('sample-reader@example.test');
   await go('help/');

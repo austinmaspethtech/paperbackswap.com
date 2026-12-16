@@ -110,14 +110,14 @@ export async function moderate(db, staffId, kind, id, hidden, note) {
   });
 }
 
-export async function tickets(db, status = 'open') {
+export async function tickets(db, status = 'open', kind = null) {
   const rows = await db.query(
     `SELECT t.id, t.kind, t.subject, t.body, t.status, t.created_at, t.reply_to, t.staff_note, t.reply, t.request_id, m.id AS member_id, m.email,
             w.title AS book, coalesce(sd.nickname, sd.first_name) AS sender
      FROM support_tickets t LEFT JOIN members m ON m.id = t.member_id
      LEFT JOIN requests r ON r.id = t.request_id LEFT JOIN posted_copies pc ON pc.id = r.copy_id
      LEFT JOIN editions e ON e.isbn = pc.isbn LEFT JOIN works w ON w.id = e.work_id LEFT JOIN members sd ON sd.id = r.sender_id
-     WHERE t.status = $1 ORDER BY t.created_at LIMIT 100`, [status]);
+     WHERE t.status = $1 AND ($2::text IS NULL OR t.kind = $2) ORDER BY t.created_at LIMIT 100`, [status, ['question', 'problem'].includes(kind) ? kind : null]);
   return rows.map((r) => ({ id: num(r.id), kind: r.kind, subject: r.subject, body: r.body, status: r.status, at: iso(r.created_at), memberId: num(r.member_id), replyTo: r.email || r.reply_to, staffNote: r.staff_note, reply: r.reply, requestId: num(r.request_id), book: r.book, sender: r.sender }));
 }
 

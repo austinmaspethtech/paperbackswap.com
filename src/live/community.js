@@ -32,13 +32,14 @@ async function show() {
     else {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
+        ${t.canModerate ? `<p class="muted">You can look after this topic: <button type="button" class="btn btn-plain" data-mod="topic" data-mod-id="${t.id}">Hide this whole topic</button></p>` : ''}
         ${member ? `<p><button type="button" class="btn btn-plain" data-watch="${t.id}" aria-pressed="${!!t.watching}">${t.watching ? '✓ Watching this topic' : 'Watch this topic'}</button> <span class="muted">We’ll email you when someone replies.</span></p>` : ''}
-        <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong><a href="${document.documentElement.dataset.root}member/index.html?n=${encodeURIComponent(x.by)}" class="who">${esc(x.by)}</a></strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
+        <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong><a href="${document.documentElement.dataset.root}member/index.html?n=${encodeURIComponent(x.by)}" class="who">${esc(x.by)}</a></strong>${(x.labels || []).map((l) => ` <span class="tag">${esc(l)}</span>`).join('')} · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
           <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${photoStrip(x.photos)}${reactionBar('post', x.id, x.reactions, !!member, x.mine)}${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
             : `<button type="button" class="btn btn-plain mark-btn" data-thank="${x.id}" aria-pressed="${!!x.thanked}" aria-label="Thank ${esc(x.by)} for post #${x.id}">${x.thanked ? '✓ Thanked' : 'Thank you'}</button>`}
-            <span class="muted" data-thanks-n="${x.id}">${thanksLine(x.thanks)}</span></p>` : (x.thanks ? `<p class="muted">${thanksLine(x.thanks)}</p>` : '')}</li>`).join('')}</ol>
+            <span class="muted" data-thanks-n="${x.id}">${thanksLine(x.thanks)}</span>${t.canModerate && !x.mine ? ` <button type="button" class="btn btn-plain" data-mod="post" data-mod-id="${x.id}" aria-label="Hide post #${x.id}">Hide post</button>` : ''}</p>` : (x.thanks ? `<p class="muted">${thanksLine(x.thanks)}</p>` : '')}</li>`).join('')}</ol>
         ${t.locked ? '<p>This topic is closed to new replies.</p>' : member ? `<form data-reply-live><p><label for="rbody">Your reply</label><br><textarea id="rbody" rows="4" style="width:100%" maxlength="5000" required></textarea></p>${smiliePicker('rbody')}${photoField('rphotos')}<p><button class="btn btn-primary">Post reply</button></p></form>` : signInLine()}`;
     }
   } else if (p.get('forum')) {
@@ -91,6 +92,28 @@ show().then((ok) => {
     const save = e.target.closest('[data-save-edit]');
     const thank = e.target.closest('[data-thank]');
     const watch = e.target.closest('[data-watch]');
+    const mod = e.target.closest('[data-mod]');
+    const modGo = e.target.closest('[data-mod-go]');
+    if (mod) {
+      // Hide from the post itself (staff anywhere, Game Moderators in Games). A reason goes in the staff log.
+      const key = `${mod.dataset.mod}-${mod.dataset.modId}`;
+      if (!box().querySelector(`[data-mod-form="${key}"]`)) {
+        mod.insertAdjacentHTML('afterend', `<span data-mod-form="${key}"> <label for="mr-${key}">Reason</label> <input id="mr-${key}" maxlength="500" style="width:14em"> <button type="button" class="btn btn-primary" data-mod-go="${key}">Hide</button></span>`);
+      }
+      $(`#mr-${key}`).focus();
+      return;
+    }
+    if (modGo) {
+      const [kind, id] = modGo.dataset.modGo.split('-');
+      const note = $(`#mr-${modGo.dataset.modGo}`).value.trim();
+      if (note.length < 3) { if (msg) msg.textContent = 'Please add a short reason. It goes in the staff log.'; return; }
+      const r = await api(`${kind === 'topic' ? 'topics' : 'posts'}/${id}/moderate`, { method: 'POST', body: { hidden: true, note } });
+      if (!r.ok) { if (msg) msg.textContent = say(r); return; }
+      if (kind === 'topic') { location.href = here({}); return; }
+      box().querySelector(`[data-post="${id}"]`)?.remove();
+      if (msg) msg.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
+      return;
+    }
     if (watch) {
       const on = watch.getAttribute('aria-pressed') !== 'true';
       const r = await api(`topics/${watch.dataset.watch}/watch`, { method: 'POST', body: { on } });

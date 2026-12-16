@@ -127,3 +127,12 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 ## 2026-12-16 (2005 look)
 - The site gets a mid-2000s personality, "the 2005 look": glossy blue tabs, beveled boxes with glossy title bars, faint pinstripes, Georgia headings, covers standing on wooden shelves, a ruled paper Member Card and a "New!" starburst on Home. Home has a main column and a sidebar of boxes on wide screens. Chosen from three mockups (https://claude.ai/artifact/RtaymRNpjELhANKSi2cj6T): A "The Reading Room" mixed with B "The Corner Bookshop". Built as one layer, `src/styles/look-2005.css`, on top of `global.css`; delete its import in `Base.astro` to turn it off. Colors stay today's paperbackswap.com blues, with no yellow. [Austin, picked the A+B mix]
 
+## 2026-12-16 (Staff Desk tools, C28) [Builder, under Austin's go-ahead to decide and keep moving]
+- **Volunteer roles** are Tour Guide, Book Data and Game Moderator, as on the old site. Only Book Data opens a tool (the Volunteer Desk); Game Moderators can hide posts in the Games forum only; Tour Guides get a label. Staff give and end roles with a logged reason.
+- **Merging books** keeps the earlier wish date for a member who wished for both, and drops (and logs) a member's second review, list entry or parked wish rather than keeping two. Merges can't be undone, so the page asks twice.
+- **Staff-written descriptions** win over Open Library and Google Books until staff clear them.
+- **Market shipping** asks for the carrier and an optional tracking number and emails the member. Box-O-Books "check in" emails go at most once a week per trade.
+- **Reports** count card payments only (PBS Money spent at the Kiosk was already counted when it was bought).
+- **Migrations are never edited once pushed**; `scripts/migrate.mjs` refuses changed files, and only `rebuild-test-site` migrates Neon (after QA round 7's 500s).
+- **Terms, Privacy and posting rules** are drafts (C34), written from the old site's Help pages and today's rules, marked Draft until Austin and a lawyer approve (questions.md #49).
+

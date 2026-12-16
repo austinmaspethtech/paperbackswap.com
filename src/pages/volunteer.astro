@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Volunteer Desk: book data">
+  <h1>Volunteer Desk</h1>
+  <p class="lead">For Book Data volunteers and staff: fix a book’s title, author, series or format, write a better description, and merge two records of the same book. Every change asks for a reason and goes in the staff log.</p>
+  <p data-gate>Checking your volunteer roles…</p>
+
+  <div data-desk hidden>
+    <p data-roles class="muted"></p>
+    <section class="panel" aria-labelledby="bd-h">
+      <h2 id="bd-h">Find a book</h2>
+      <form data-find style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p style="flex:1;min-width:200px"><label for="bd-q">ISBN, book number, or words from the title or author</label><br /><input id="bd-q" required minlength="2" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Find</button></p>
+      </form>
+      <div data-books></div>
+    </section>
+
+    <section class="panel" aria-labelledby="mg-h">
+      <h2 id="mg-h">Merge two records of the same book</h2>
+      <p>When the catalog has the same book twice (“Hobbit” and “The Hobbit”), merge them. Editions, wishes, reviews and lists move to the book you keep. A member who wished for both keeps their earlier place in line. This can’t be undone, so check the book numbers twice.</p>
+      <form data-merge>
+        <p style="display:flex;gap:12px;flex-wrap:wrap">
+          <span><label for="mg-keep">Keep book number</label><br /><input id="mg-keep" inputmode="numeric" required style="width:8em" /></span>
+          <span><label for="mg-gone">Merge in (and remove) book number</label><br /><input id="mg-gone" inputmode="numeric" required style="width:8em" /></span>
+        </p>
+        <p><label for="mg-note">Reason (goes in the staff log)</label><br /><input id="mg-note" required minlength="3" maxlength="500" style="width:100%" /></p>
+        <div class="confirm" data-merge-confirm hidden></div>
+        <p><button class="btn btn-primary">Merge</button></p>
+      </form>
+    </section>
+    <p data-msg role="status" aria-live="polite" class="notice" hidden></p>
+  </div>
+</Base>
+<script>
+  import '../live/book-data.js';
+</script>

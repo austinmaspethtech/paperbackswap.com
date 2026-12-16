@@ -31,6 +31,7 @@ import * as rw from './rewards.js';
 import * as fun from './community-fun.js';
 import * as feel from './feeling.js';
 import * as life from './club-life.js';
+import * as tools from './staff-tools.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
@@ -132,8 +133,9 @@ const ROUTES = [
     const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
     if (c.me) t.watching = await fr.sawTopic(c.db, c.me.id, num(c.m[1]), c.now);
     const ids = t.posts.map((p) => p.id);
-    const [reactions, photos] = await Promise.all([fun.reactionsFor(c.db, 'post', ids, c.me?.id ?? null), fun.photosForPosts(c.db, ids, c.me)]);
-    return json({ ...t, posts: t.posts.map((p) => ({ ...p, reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
+    const [reactions, photos, labels, canModerate] = await Promise.all([fun.reactionsFor(c.db, 'post', ids, c.me?.id ?? null), fun.photosForPosts(c.db, ids, c.me),
+      tools.labelsFor(c.db, t.posts.map((p) => p.memberId)), tools.canModerateTopic(c.db, c.me?.id, t.id)]);
+    return json({ ...t, canModerate, posts: t.posts.map(({ memberId, ...p }) => ({ ...p, labels: labels[memberId] || [], reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
   }],
   ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
@@ -203,7 +205,7 @@ const ROUTES = [
   ['POST', `/api/admin/members/${ID}/grant`, 'staff', async (c) => json(await svc.grantService(c.db, c.me.id, num(c.m[1]), c.body.service, c.body.note, c.now))],
   ['POST', '/api/admin/market/items', 'staff', async (c) => json(await svc.addMarketItem(c.db, c.me.id, c.body, c.body.note))],
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
-  ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
+  ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now, { carrier: c.body.carrier, tracking: c.body.tracking }))],
   // New members to review (one account per person)
   ['GET', '/api/admin/new-members', 'staff', async (c) => json(await newMembers.reviewQueue(c.db))],
   ['GET', `/api/admin/members/${ID}/duplicates`, 'staff', async (c) => json(await newMembers.duplicateSigns(c.db, num(c.m[1])))],
@@ -237,12 +239,33 @@ const ROUTES = [
   ['POST', '/api/admin/read-only', 'staff', async (c) => json(await setReadOnly(c.db, c.me.id, !!c.body.on, c.body.message))],
   ['GET', '/api/admin/ledger-checks', 'staff', async (c) => json(await recentChecks(c.db))],
   ['GET', '/api/admin/members', 'staff', async (c) => json(await admin.findMembers(c.db, c.url.searchParams.get('q')))],
-  ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => json(await admin.memberRecord(c.db, num(c.m[1])))],
+  ['GET', `/api/admin/members/${ID}`, 'staff', async (c) => {
+    const id = num(c.m[1]);
+    const [rec, notes, roles] = await Promise.all([admin.memberRecord(c.db, id), tools.memberNotes(c.db, id), tools.rolesOf(c.db, id)]);
+    return json({ ...rec, notes, roles: roles.roles });
+  }],
+  // C28 Staff Desk tools (src/server/staff-tools.js)
+  ['POST', `/api/admin/members/${ID}/notes`, 'staff', async (c) => json(await tools.addMemberNote(c.db, c.me.id, num(c.m[1]), c.body.body, c.body.pinned, c.now))],
+  ['POST', `/api/admin/notes/${ID}/remove`, 'staff', async (c) => json(await tools.removeMemberNote(c.db, c.me.id, num(c.m[1]), c.now))],
+  ['POST', `/api/admin/members/${ID}/role`, 'staff', async (c) => json(await tools.setRole(c.db, c.me.id, num(c.m[1]), c.body.role, c.body.on !== false, c.body.note, c.now))],
+  ['GET', '/api/admin/volunteers', 'staff', async (c) => json(await tools.volunteers(c.db))],
+  ['GET', '/api/admin/box-desk', 'staff', async (c) => json(await tools.boxDesk(c.db, c.now))],
+  ['POST', `/api/admin/box-trades/${ID}/nudge`, 'staff', async (c) => json(await tools.nudgeTrade(c.db, c.me.id, num(c.m[1]), c.body.note, c.now))],
+  ['POST', '/api/admin/box-match', 'staff', async (c) => json(await tools.suggestBoxMatch(c.db, c.me.id, num(c.body.a), num(c.body.b)))],
+  ['GET', '/api/admin/reports', 'staff', async (c) => json(await tools.reports(c.db, c.now))],
+  // Volunteers (Book Data, Game Moderators) and staff. Each call checks the role itself.
+  ['GET', '/api/volunteer/me', 'member', async (c) => json(await tools.rolesOf(c.db, c.me.id))],
+  ['GET', '/api/volunteer/books', 'member', async (c) => { await tools.requireRole(c.db, c.me.id, 'book_data'); return json(await tools.findBooks(c.db, c.url.searchParams.get('q'))); }],
+  ['POST', `/api/volunteer/books/${ID}`, 'member', async (c) => json(await tools.editWork(c.db, c.me.id, num(c.m[1]), c.body, c.body.note))],
+  ['POST', '/api/volunteer/editions/([0-9Xx-]{10,17})', 'member', async (c) => json(await tools.editEdition(c.db, c.me.id, c.m[1], c.body, c.body.note))],
+  ['POST', '/api/volunteer/merge', 'member', async (c) => json(await tools.mergeWorks(c.db, c.me.id, c.body.keepId, c.body.mergeId, c.body.note))],
+  ['POST', `/api/posts/${ID}/moderate`, 'member', async (c) => json(await tools.moderateFromPost(c.db, c.me.id, 'post', num(c.m[1]), c.body.hidden !== false, c.body.note))],
+  ['POST', `/api/topics/${ID}/moderate`, 'member', async (c) => json(await tools.moderateFromPost(c.db, c.me.id, 'topic', num(c.m[1]), c.body.hidden !== false, c.body.note))],
   ['POST', `/api/admin/members/${ID}/adjust`, 'staff', async (c) => json(await admin.adjustBalance(c.db, c.me.id, num(c.m[1]), c.body.kind, c.body.amount, c.body.note))],
   ['POST', `/api/admin/members/${ID}/status`, 'staff', async (c) => json(await admin.setMemberStatus(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note))],
   ['POST', `/api/admin/requests/${ID}`, 'staff', async (c) => json(await admin.settleRequest(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   ['POST', '/api/admin/moderate', 'staff', async (c) => json(await admin.moderate(c.db, c.me.id, c.body.kind, num(c.body.id), c.body.hidden, c.body.note))],
-  ['GET', '/api/admin/tickets', 'staff', async (c) => json(await admin.tickets(c.db, c.url.searchParams.get('status') || 'open'))],
+  ['GET', '/api/admin/tickets', 'staff', async (c) => json(await admin.tickets(c.db, c.url.searchParams.get('status') || 'open', c.url.searchParams.get('kind')))],
   ['POST', `/api/admin/tickets/${ID}`, 'staff', async (c) => json(await admin.closeTicket(c.db, c.me.id, num(c.m[1]), c.body.status, c.body.note, c.body.reply))],
   // My Account, history, lists, Giving, reviews, Top 100s and Honor Roll.
   ['GET', '/api/account', 'member', async (c) => json(await acct.account(c.db, c.me.id, c.now))],

@@ -36,7 +36,7 @@ export async function topic(db, topicId, viewerId = null) {
      FROM forum_posts p JOIN members m ON m.id = p.member_id
      WHERE p.topic_id = $1 AND NOT p.hidden ORDER BY p.created_at, p.id`, [topicId, viewerId ?? 0]);
   return { id: num(t.id), title: t.title, locked: t.locked, forum: { slug: t.slug, name: t.name },
-    posts: posts.map((p) => ({ id: num(p.id), body: p.body, by: p.by, at: iso(p.created_at), edited: iso(p.edited_at), signature: p.forum_signature, thanks: p.thanks, thanked: !!p.thanked, mine: viewerId != null && num(p.member_id) === viewerId })) };
+    posts: posts.map((p) => ({ id: num(p.id), body: p.body, by: p.by, at: iso(p.created_at), edited: iso(p.edited_at), signature: p.forum_signature, memberId: num(p.member_id), thanks: p.thanks, thanked: !!p.thanked, mine: viewerId != null && num(p.member_id) === viewerId })) };
 }
 
 async function canPost(db, memberId, now) {

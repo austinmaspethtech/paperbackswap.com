@@ -94,23 +94,32 @@ async function record(id) {
   $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(REASON[l.reason] || l.reason)}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
   $('[data-rec-actions]').innerHTML = d.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';
   $('[data-record]').hidden = false;
+  document.dispatchEvent(new CustomEvent('staff:record', { detail: d })); // notes and roles: live/staff-tools.js
 }
 
+const waited = (at) => { const d = Math.floor((Date.now() - new Date(at)) / 864e5); return d >= 1 ? ` · <strong>waiting ${d} day${d === 1 ? '' : 's'}</strong>` : ''; };
+
 async function ticketsAndLog() {
-  const t = await api('admin/tickets');
+  const kind = $('[data-tk-kind]')?.value;
+  const t = await api(`admin/tickets${kind ? `?kind=${kind}` : ''}`);
   if (t.ok) {
-    $('[data-tickets]').innerHTML = t.data.length ? t.data.map((x) => `<div class="panel"><p>${x.kind === 'problem' ? '<span class="tag">Problem report</span> ' : ''}<strong>${esc(x.subject)}</strong> · ${when(x.at, true)} · from ${x.memberId ? `<button type="button" class="linkish" data-open="${x.memberId}">${esc(x.replyTo)}</button>` : esc(x.replyTo)}</p>
+    $('[data-tickets]').innerHTML = t.data.length ? t.data.map((x) => `<div class="panel"><p>${x.kind === 'problem' ? '<span class="tag">Problem report</span> ' : ''}<strong>${esc(x.subject)}</strong> · ${when(x.at, true)}${waited(x.at)} · from ${x.memberId ? `<button type="button" class="linkish" data-open="${x.memberId}">${esc(x.replyTo)}</button>` : esc(x.replyTo)}</p>
       ${x.book ? `<p>Book: <em>${esc(x.book)}</em>, sent by ${esc(x.sender || 'another member')} (request ${x.requestId}).</p>` : ''}
       <p style="white-space:pre-line">${esc(x.body)}</p>
       <p><label for="tr-${x.id}">Reply to the member (they see it on their Help page${x.memberId ? '' : ' and by email'})</label><br><textarea id="tr-${x.id}" data-treply="${x.id}" rows="3" maxlength="5000" style="width:100%"></textarea></p>
       <p><label for="tn-${x.id}">Staff note (what you did, for the log)</label> <input id="tn-${x.id}" data-tnote="${x.id}" minlength="3" style="width:60%"></p>
       <p><button type="button" class="btn btn-primary" data-ticket="${x.id}" data-status="answered">Send reply and mark answered</button> <button type="button" class="btn btn-plain" data-ticket="${x.id}" data-status="closed">Close without reply</button>
       ${x.kind === 'problem' && x.memberId ? `<button type="button" class="btn btn-plain" data-refund="${x.memberId}" data-refund-ticket="${x.id}">Give the requester a Book Credit back</button>` : ''}</p></div>`).join('')
-      : '<p>No open questions.</p>';
+      : `<p>${kind === 'problem' ? 'No open problem reports.' : 'No open questions.'}</p>`;
   }
   const mo = await api('admin/market/orders');
   if (mo.ok) $('[data-market-orders]').innerHTML = mo.data.map((o) => `<li>Order ${o.id}: ${esc(o.title)} × ${o.quantity} for <button type="button" class="linkish" data-open="${o.memberId}">${esc(o.name)}</button>, ${when(o.orderedAt, true)}
-    <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="shipped">Mark shipped</button> <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="canceled">Cancel and refund</button></li>`).join('') || '<li>No orders waiting.</li>';
+    <br><span style="white-space:pre-line" class="muted">${o.shipTo ? esc(o.shipTo) : 'No mailing address on file yet.'}</span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+      <span><label for="mo-car-${o.id}">Carrier</label><br><select id="mo-car-${o.id}"><option>USPS</option><option>UPS</option><option>FedEx</option><option>Other</option></select></span>
+      <span><label for="mo-trk-${o.id}">Tracking number (optional)</label><br><input id="mo-trk-${o.id}" maxlength="60" style="width:14em"></span>
+      <span><label for="mo-note-${o.id}">Note for the log</label><br><input id="mo-note-${o.id}" maxlength="500" style="width:14em" placeholder="Shipped"></span>
+      <button type="button" class="btn btn-primary" data-morder="${o.id}" data-to="shipped">Mark shipped and email them</button> <button type="button" class="btn btn-plain" data-morder="${o.id}" data-to="canceled">Cancel and refund</button></span></li>`).join('') || '<li>No orders waiting.</li>';
   const l = await api('admin/actions');
   if (l.ok) $('[data-log]').innerHTML = l.data.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))}${a.memberId ? ` (member #${a.memberId})` : ''} · “${esc(a.note)}”</li>`).join('') || '<li>Nothing yet.</li>';
 }
@@ -124,6 +133,7 @@ me().then(async (m) => {
   $('[data-staff]').hidden = false;
   await overview();
   await ticketsAndLog();
+  $('[data-tk-kind]').addEventListener('change', ticketsAndLog);
 
   $('[data-find]').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -165,9 +175,11 @@ me().then(async (m) => {
     }
     const morder = e.target.closest('[data-morder]');
     if (morder) {
-      const note = prompt(`Reason for marking order ${morder.dataset.morder} ${morder.dataset.to}:`);
-      if (!note) return;
-      const r = await api(`admin/market/orders/${morder.dataset.morder}`, { method: 'POST', body: { to: morder.dataset.to, note } });
+      const id = morder.dataset.morder;
+      const shipped = morder.dataset.to === 'shipped';
+      const note = $(`#mo-note-${id}`).value.trim() || (shipped ? 'Shipped' : '');
+      if (!note) { tell('Please write why the order is canceled in its note box.'); $(`#mo-note-${id}`).focus(); return; }
+      const r = await api(`admin/market/orders/${id}`, { method: 'POST', body: { to: morder.dataset.to, note, ...(shipped ? { carrier: $(`#mo-car-${id}`).value, tracking: $(`#mo-trk-${id}`).value.trim() || undefined } : {}) } });
       tell(r.ok ? 'Saved.' : say(r));
       await overview(); await ticketsAndLog();
     }

@@ -124,10 +124,11 @@ export async function resetSampleSwaps(db, now = new Date()) {
   const made = { onTheWay: 0, toMail: 0, waiting: 0, received: 0, wished: 0, openWishes: 0 };
 
   // One swap: a fresh Sample copy on the sender's shelf, requested, then moved along to `stage`.
-  async function swap(requester, sender, stage, { wished = false, greatJob = false } = {}) {
+  async function swap(requester, sender, stage, { wished = false, greatJob = false, recent = false } = {}) {
     const book = nextBook(requester, sender);
     if (!book) return null;
-    const ago = { requested: [1], toMail: [3, 2], onTheWay: [9, 8, 5], received: [45, 44, 41, 34] }[stage];
+    // `recent`: mailed about 6 hours ago, so the Live Swap Map (a few hours late, last 24 hours) shows it.
+    const ago = recent ? [2, 1, 0.25] : { requested: [1], toMail: [3, 2], onTheWay: [9, 8, 5], received: [45, 44, 41, 34] }[stage];
     const [pc] = await db.query(
       `INSERT INTO posted_copies (member_id, isbn, condition_note, posted_at) VALUES ($1, $2, $3, $4) RETURNING id`,
       [sender, book.isbn, SWAP_COPY_NOTE, daysAgo(now, 60)]);
@@ -154,7 +155,7 @@ export async function resetSampleSwaps(db, now = new Date()) {
     // Books coming to me.
     for (let k = 0; k < p.onTheWay; k++) {
       const wished = k < p.wishedOnTheWay;
-      if (await swap(me, partner(k), 'onTheWay', { wished })) { made.onTheWay++; if (wished) made.wished++; }
+      if (await swap(me, partner(k), 'onTheWay', { wished, recent: k === p.onTheWay - 1 })) { made.onTheWay++; if (wished) made.wished++; }
     }
     for (let k = 0; k < p.waiting; k++) if (await swap(me, partner(k + 1), 'requested')) made.waiting++;
     for (let k = 0; k < p.received; k++) if (await swap(me, partner(k), 'received', { greatJob: k === 0 })) made.received++;

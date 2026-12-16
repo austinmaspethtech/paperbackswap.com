@@ -234,6 +234,33 @@ export const TEMPLATES = {
     lines: [`The ${data.books} book${data.books === 1 ? '' : 's'} you gave have arrived, and they’re on their way to young readers.`, 'Thank you for passing them along.'],
     button: { label: 'See the running total', path: '/books-for-kids/' },
   }),
+  // C28: Market orders and the Box-O-Books desk.
+  market_shipped: ({ data }) => ({
+    subject: `Your PBS Market order is on its way`,
+    lines: [
+      `We mailed your order${data.title ? `: ${data.title}${data.quantity > 1 ? ` (${data.quantity})` : ''}` : ''}.`,
+      data.tracking ? `${data.carrier || 'Tracking'} number: ${data.tracking}` : 'It went by regular mail, so there is no tracking number.',
+      'Happy reading!',
+    ],
+    button: { label: 'Your Market orders', path: '/market/' },
+  }),
+  box_nudge: ({ data }) => ({
+    subject: 'Checking in on your Box-O-Books trade',
+    lines: [
+      `Your Box-O-Books trade for “${data.listing}” has been quiet for a while.`,
+      data.step || 'Could you take a look and let the other member know where things stand?',
+      ...(data.note ? [`A note from the team: ${data.note}`] : []),
+    ],
+    button: { label: 'Box-O-Books', path: '/box-o-books/' },
+  }),
+  box_match: ({ data }) => ({
+    subject: 'A Box-O-Books member you might trade with',
+    lines: [
+      `Your box “${data.mine}” hasn’t had an offer yet.`,
+      `${data.otherBy} has a box listed too: “${data.other}”. If it sounds good, make them an offer for a box-for-box trade.`,
+    ],
+    button: { label: 'See the boxes', path: '/box-o-books/' },
+  }),
 
   // Staff only: the nightly ledger check found something (src/server/ledger-check.js).
   ledger_alert: ({ data }) => ({

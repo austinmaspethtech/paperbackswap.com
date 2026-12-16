@@ -4,7 +4,7 @@ import Base from '../layouts/Base.astro';
 <Base title="Staff Desk">
   <h1>Staff Desk</h1>
   <p class="lead">Tools for the PaperBackSwap team. Every change asks for a reason and goes in the staff log.</p>
-  <p><a href="../staff-money/">Kiosk payments, refunds and email</a></p>
+  <p><a href="../staff-money/">Kiosk payments, refunds and email</a> · <a href="../volunteer/">Book data: fix and merge books</a> · <a href="#reports-h">Reports</a> · <a href="#box-h">Box-O-Books desk</a> · <a href="#vol-h">Volunteers</a></p>
   <p data-gate>Checking that you’re signed in as staff…</p>
   <div data-staff hidden>
     <section class="panel">
@@ -59,12 +59,31 @@ import Base from '../layouts/Base.astro';
       <div class="table-scroll"><table data-rec-requests><thead><tr><th scope="col">#</th><th scope="col">Book</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Settle</th></tr></thead><tbody></tbody></table></div>
       <h3>Ledger (newest first)</h3>
       <table data-rec-ledger><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Amount</th><th scope="col">Why</th></tr></thead><tbody></tbody></table>
-      <h3>Staff notes on this member</h3>
+      <h3 id="notes-h">Notes on this member</h3>
+      <p class="muted">For the team only. Members never see these.</p>
+      <ul class="req-list" data-rec-notes></ul>
+      <form data-note-form class="panel" aria-labelledby="notes-h">
+        <p><label for="note-body">Add a note</label><br /><textarea id="note-body" rows="2" maxlength="2000" required minlength="3" style="width:100%" placeholder="For example: called about the lost book; prefers email"></textarea></p>
+        <p><input type="checkbox" id="note-pin" /> <label for="note-pin">Pin it to the top</label></p>
+        <p><button class="btn btn-primary">Save note</button></p>
+      </form>
+      <form data-role-form class="panel">
+        <h3>Volunteer roles</h3>
+        <fieldset><legend>This member is a…</legend>
+          <input type="checkbox" id="role-tour_guide" data-role="tour_guide" /> <label for="role-tour_guide">Tour Guide (helps new members in the forums)</label><br />
+          <input type="checkbox" id="role-book_data" data-role="book_data" /> <label for="role-book_data">Book Data volunteer (fixes titles, authors and editions)</label><br />
+          <input type="checkbox" id="role-game_moderator" data-role="game_moderator" /> <label for="role-game_moderator">Game Moderator (can hide posts in the Games forum)</label>
+        </fieldset>
+        <p><label for="role-note">Reason (goes in the staff log)</label><br /><input id="role-note" maxlength="500" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Save roles</button></p>
+      </form>
+      <h3>Staff log for this member</h3>
       <ul data-rec-actions></ul>
     </section>
 
     <section class="panel">
-      <h2>Questions from members</h2>
+      <h2>Questions and problem reports</h2>
+      <p><label for="tk-kind">Show</label> <select id="tk-kind" data-tk-kind><option value="">Everything open</option><option value="problem">Problem reports only</option><option value="question">Questions only</option></select></p>
       <div data-tickets></div>
     </section>
 
@@ -223,6 +242,24 @@ import Base from '../layouts/Base.astro';
       <ul class="req-list" data-kids-pledges><li>Loading…</li></ul>
     </section>
 
+    <section class="panel" aria-labelledby="box-h">
+      <h2 id="box-h">Box-O-Books desk</h2>
+      <p class="muted">Boxes still waiting for an offer, trades that have gone quiet, and boxes that could trade with each other.</p>
+      <div data-box-desk><p>Loading…</p></div>
+    </section>
+
+    <section class="panel" aria-labelledby="vol-h">
+      <h2 id="vol-h">Volunteers</h2>
+      <p class="muted">Give or end a role from a member’s record above. Book Data volunteers use the <a href="../volunteer/">Book data page</a>; Game Moderators can hide posts in the Games forum from the post itself.</p>
+      <ul data-volunteers></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="reports-h">
+      <h2 id="reports-h">Reports</h2>
+      <p class="muted">The numbers the old admin showed: money in, what the club holds for members, and how requests turn out.</p>
+      <div data-reports><p>Loading…</p></div>
+    </section>
+
     <section class="panel" aria-labelledby="sample-h">
       <h2 id="sample-h">Reset sample data (test site)</h2>
       <p>Clears every swap between Sample members and makes a fresh set, so testers can try everything again: books on the way to each Sample member (one from their Wish List, for Wish Granted), books to mail, requests waiting for an answer and a few already received. Credits and PBS Money go back to their starting numbers. Real members are never touched, and it stops working once the Sample data is removed for the real import.</p>
@@ -242,4 +279,5 @@ import Base from '../layouts/Base.astro';
   import '../live/staff-life.js';
   import '../live/staff-kids.js';
   import '../live/staff-new-members.js';
+  import '../live/staff-tools.js';
 </script>

@@ -41,3 +41,4 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Author and series alerts](author-and-series-alerts.md)
 - [Gentle rollout](gentle-rollout.md)
 - [Stay signed in longer](longer-sign-in.md)
+- [Staff Desk tools (C28)](staff-tools.md)
