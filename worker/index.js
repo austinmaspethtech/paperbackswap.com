@@ -7,6 +7,7 @@ import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '
 import { ledgerCheck } from '../src/server/ledger-check.js';
 import { readOnlyState } from '../src/server/read-only.js';
 import { backfillBatch, serveCover } from '../src/server/backfill.js';
+import { savedSearchAlerts } from '../src/server/browse.js';
 import { searchEnginesOn, robotsTxt, sitemap, indexable } from '../src/server/search-engines.js';
 import { membershipDaily } from '../src/server/kiosk.js';
 import { isHookPath, handleHook } from '../src/server/hooks.js';
@@ -72,7 +73,7 @@ export default {
       // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.
       if (now.getUTCHours() >= 11) {
         // Each job on its own: one failing must not stop the others or the email below.
-        const jobs = [['membership', () => membershipDaily(db, now)], ['nudges', () => queueNudges(db, now)], ['digest', () => queueDigests(db, now)], ['ledger_check', () => ledgerCheck(db, now)]];
+        const jobs = [['membership', () => membershipDaily(db, now)], ['nudges', () => queueNudges(db, now)], ['digest', () => queueDigests(db, now)], ['ledger_check', () => ledgerCheck(db, now)], ['saved_searches', () => savedSearchAlerts(db, now)]];
         for (const [name, fn] of jobs) { try { await onceToday(db, name, now, fn); } catch (e) { console.error(`daily job ${name}`, e); } }
       }
       await deliverOutbox(db, { env, limit: 200 });

@@ -16,14 +16,14 @@ export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
 export const CATEGORY = {
   wish_offer: 'offer_email',
   book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email',
-  reminder_posted: 'reminder_email',
+  reminder_posted: 'reminder_email', saved_search_match: 'reminder_email',
   new_message: 'message_email',
   daily_digest: 'digest_email',
 };
 export const CHOICES = {
   offer_email: 'Wish List offers (a copy is waiting for you for 48 hours)',
   swap_email: 'Swap updates: a book is on its way, did it arrive, your book arrived',
-  reminder_email: 'Reminder List alerts when someone posts a book you’re watching',
+  reminder_email: 'Reminder List and saved-search alerts when someone posts a book you’re watching',
   message_email: 'A note when another member sends you a personal message',
   digest_email: 'The Daily Digest: one morning email with everything waiting for you',
 };
@@ -179,6 +179,17 @@ export const TEMPLATES = {
     subject: `Re: ${data.subject || 'your question'}`,
     lines: ['The team has answered your question.', 'You’ll find the answer on the Help page under “Your questions.”'],
     button: { label: 'Read the answer', path: '/help/' },
+  }),
+
+  saved_search_match: ({ data }) => data.matches?.length && ({
+    subject: data.matches.length === 1 && data.matches[0].books.length === 1
+      ? `Just posted: ${data.matches[0].books[0].title}` : 'New books for your saved searches',
+    lines: [
+      'Members have just posted books that match your saved searches:',
+      ...data.matches.flatMap((m) => [`${m.label}:`, ...m.books.map((b) => `  ${b.title} by ${b.author}`)]),
+      'Copies go fast. If you’d like one, request it soon, or add it to your Wish List to keep your place in line.',
+    ],
+    button: { label: 'See my saved searches', path: '/find/?saved=1' },
   }),
 
   // Staff only: the nightly ledger check found something (src/server/ledger-check.js).

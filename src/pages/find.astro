@@ -14,13 +14,23 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
       <p style="display:flex;gap:16px;flex-wrap:wrap;margin-top:16px">
         <span><label for="genre">Genre</label><br /><select id="genre" name="genre"><option value="">Any genre</option>{genres.map((g) => <option>{g}</option>)}</select></span>
         <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option value={f}>{f === 'Audio CD' ? 'Audiobook on CD' : f}</option>)}</select></span>
+        <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="title">A to Z</option></select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
-    <p><button class="btn btn-primary" type="submit">Search</button> <a class="btn btn-plain" href="./">Start over</a></p>
+    <p><button class="btn btn-primary" type="submit">Search</button> <a class="btn btn-plain" href="./">Start over</a>
+      <button class="btn btn-plain" type="button" data-save-search hidden>Save this search</button></p>
+    <p data-save-msg aria-live="polite" role="status"></p>
   </form>
+  <p data-live-only><a href="?sort=new">Just Posted</a> · <a href="?sort=wished">Most wished for</a> · <a href="?sort=title&available=1">Available now, A to Z</a></p>
+  <section class="panel" data-saved hidden aria-labelledby="saved-h">
+    <h2 id="saved-h">Your saved searches</h2>
+    <p class="muted">We’ll email you when a member posts a book that matches (once a day at most). You can turn that off on <a href="../email/index.html">Email Choices</a>.</p>
+    <ul data-saved-list></ul>
+  </section>
   <p aria-live="polite" data-count class="lead"></p>
   <ul class="shelf" data-results></ul>
+  <p data-more-wrap hidden><button class="btn btn-plain" type="button" data-more>More books</button></p>
   <div class="panel" data-none hidden>
     <h2>We don’t have that one yet.</h2>
     <p>Nobody has posted it so far. Try fewer words, just the author’s last name, or the ISBN from the back cover.</p>
@@ -29,7 +39,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
 </Base>
 <script>
   import { searchBooks } from '../lib/rules.js';
-  import { api, esc } from '../lib/api.js';
+  import { api, esc, me, isLive, say } from '../lib/api.js';
   import { coverSrc } from '../lib/covers.js';
   import { linkFrom } from '../lib/link.js';
   const books = JSON.parse(document.getElementById('catalog').textContent);
@@ -49,11 +59,37 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
 
   let serverWorks = true;
   let seq = 0;
-  async function run() {
+  let page = 1;
+  const moreWrap = document.querySelector('[data-more-wrap]');
+  // The real catalog's genres (the preview keeps the sample list).
+  if (isLive()) api('genres').then((r) => {
+    if (!r.ok || !r.data.length) return;
+    const sel = form.elements.genre, keep = sel.value || new URLSearchParams(location.search).get('genre') || '';
+    sel.innerHTML = '<option value="">Any genre</option>' + r.data.map((g) => `<option>${esc(g.genre)}</option>`).join('');
+    sel.value = keep;
+  });
+  async function run(append = false) {
     const q = input.value.trim();
-    const genre = form.elements.genre.value, format = form.elements.format.value, available = form.elements.available.checked;
+    const genre = form.elements.genre.value, format = form.elements.format.value, available = form.elements.available.checked, sort = form.elements.sort.value;
     const mine = ++seq;
+    if (!append) page = 1;
     let list;
+    moreWrap.hidden = true;
+    // No words, but a genre, a format or a "Show" choice: browse the real catalog.
+    if (serverWorks && !q && (genre || sort || format || available) && isLive()) {
+      const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === format);
+      const r = await api(`browse?sort=${sort || 'title'}&page=${page}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}${fcode ? `&format=${fcode}` : ''}${available ? '&available=1' : ''}`);
+      if (mine !== seq) return;
+      if (r.ok) {
+        const html = r.data.books.map(card).join('');
+        ul.innerHTML = append ? ul.innerHTML + html : html;
+        moreWrap.hidden = !r.data.more;
+        const n = ul.children.length;
+        count.textContent = n ? `${n}${r.data.more ? '+' : ''} book${n === 1 ? '' : 's'}${sort === 'new' ? ' posted lately' : ''}.` : '';
+        none.hidden = n > 0;
+        return;
+      }
+    }
     if (serverWorks && q) {
       const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === format);
       const r = await api(`search?q=${encodeURIComponent(q)}${available ? '&available=1' : ''}${fcode ? `&format=${fcode}` : ''}`);
@@ -69,9 +105,41 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
     none.hidden = list.length > 0 || (!q && !genre && !format && !available);
   }
 
+  document.querySelector('[data-more]').addEventListener('click', () => { page++; run(true); });
+
+  // Saved searches (members): save what's in the form, list them, alerts on or off, remove.
+  const saveBtn = document.querySelector('[data-save-search]');
+  const saveMsg = document.querySelector('[data-save-msg]');
+  const savedBox = document.querySelector('[data-saved]');
+  async function drawSaved() {
+    const r = await api('saved-searches');
+    if (!r.ok) return;
+    savedBox.hidden = r.data.length === 0;
+    document.querySelector('[data-saved-list]').innerHTML = r.data.map((s) => {
+      const p = new URLSearchParams(); if (s.q) p.set('q', s.q); if (s.genre) p.set('genre', s.genre); if (s.format) p.set('format', FORMAT[s.format]);
+      return `<li><a href="?${p}">${esc(s.label)}</a> · <label><input type="checkbox" data-alert="${s.id}" ${s.notify ? 'checked' : ''}> Email me</label> · <button type="button" class="btn btn-plain" data-unsave="${s.id}" aria-label="Remove saved search ${esc(s.label)}">Remove</button></li>`;
+    }).join('');
+  }
+  me().then((m) => { if (!m) return; saveBtn.hidden = false; drawSaved(); });
+  saveBtn.addEventListener('click', async () => {
+    const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === form.elements.format.value);
+    const r = await api('saved-searches', { method: 'POST', body: { q: input.value.trim(), genre: form.elements.genre.value || null, format: fcode || null } });
+    saveMsg.textContent = r.ok ? `Saved: ${r.data.label}. We’ll email you when a match is posted.` : say(r);
+    if (r.ok) drawSaved();
+  });
+  savedBox.addEventListener('change', async (e) => {
+    const id = e.target.dataset.alert; if (!id) return;
+    await api(`saved-searches/${id}`, { method: 'POST', body: { notify: e.target.checked } });
+  });
+  savedBox.addEventListener('click', async (e) => {
+    const id = e.target.dataset.unsave; if (!id) return;
+    await api(`saved-searches/${id}`, { method: 'POST', body: { remove: true } });
+    drawSaved();
+  });
+
   let timer;
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
-  form.addEventListener('change', run);
+  form.addEventListener('change', () => run());
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const p = new URLSearchParams(new FormData(form));

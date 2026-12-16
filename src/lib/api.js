@@ -67,6 +67,8 @@ export const SAY = {
   wish_limit: 'Your Wish List is full. Remove one to make room.',
   not_set_up: 'This part of the site isn’t switched on yet.',
   server: 'Something went wrong on our end. Please try again in a minute.',
+  search_too_wide: 'Please type some words or choose a genre first, so we know what to watch for.',
+  too_many_searches: 'You have 25 saved searches, the most we keep. Please remove one first.',
   read_only: 'The club is paused for a little while as we move to the new site, so nothing can be changed right now. Everything will be just as you left it.',
   bad_isbn: 'That doesn’t look like an ISBN. It’s the 10 or 13 digits on the back cover or copyright page.',
   unknown_isbn: 'We couldn’t find that ISBN in any book list. Check the digits, or post it later when entering books by hand arrives.',

@@ -1,0 +1,59 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { freshDb } from './helpers/pgdb.js';
+import { genres, browseBooks, saveSearch, mySearches, changeSearch, savedSearchAlerts } from '../src/server/browse.js';
+
+let h;
+beforeEach(async () => { h = await freshDb(); });
+const T0 = new Date('2026-12-10T12:00:00Z');
+
+describe('browsing (C22)', () => {
+  it('lists genres, Just Posted newest first, most wished, and filters', async () => {
+    const a = await h.member('a');
+    const m1 = await h.work('Sample Mystery One');
+    const m2 = await h.work('Sample Mystery Two', 'hardcover');
+    const r1 = await h.work('Sample Romance');
+    await h.db.query(`UPDATE works SET genre = 'Mystery' WHERE id IN ($1, $2)`, [m1.workId, m2.workId]);
+    await h.db.query(`UPDATE works SET genre = 'Romance' WHERE id = $1`, [r1.workId]);
+    await h.post(a, m1.isbn, new Date(Date.now() - 3 * 864e5));
+    await h.post(a, m2.isbn, new Date(Date.now() - 864e5));
+    await h.db.query(`INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, now())`, [a, r1.workId]);
+
+    expect(await genres(h.db)).toEqual([{ genre: 'Mystery', books: 2 }, { genre: 'Romance', books: 1 }]);
+    const justPosted = await browseBooks(h.db, { sort: 'new' });
+    expect(justPosted.books.map((b) => b.title)).toEqual(['Sample Mystery Two', 'Sample Mystery One']);
+    expect((await browseBooks(h.db, { sort: 'wished' })).books[0].title).toBe('Sample Romance');
+    expect((await browseBooks(h.db, { sort: 'title', genre: 'Mystery', format: 'hardcover' })).books.map((b) => b.title)).toEqual(['Sample Mystery Two']);
+    expect((await browseBooks(h.db, { sort: 'title', available: true })).books).toHaveLength(2);
+  });
+});
+
+describe('saved searches', () => {
+  it('saves, lists, turns alerts off and removes', async () => {
+    const a = await h.member('a');
+    await expect(saveSearch(h.db, a, {})).rejects.toMatchObject({ code: 'search_too_wide' });
+    const s = await saveSearch(h.db, a, { q: 'mockingbird', format: 'paperback' }, T0);
+    expect(s.label).toBe('“mockingbird”, paperback');
+    await saveSearch(h.db, a, { q: 'mockingbird', format: 'paperback' }, T0); // same again: no duplicate
+    expect(await mySearches(h.db, a)).toHaveLength(1);
+    await changeSearch(h.db, a, s.id, { notify: false });
+    expect((await mySearches(h.db, a))[0].notify).toBe(false);
+    await changeSearch(h.db, a, s.id, { remove: true });
+    expect(await mySearches(h.db, a)).toHaveLength(0);
+  });
+
+  it('emails a member once when a matching book is posted by someone else', async () => {
+    const a = await h.member('a');
+    const b = await h.member('b');
+    const { isbn, workId } = await h.work('Sample Mockingbird Song');
+    await h.db.query(`UPDATE works SET genre = 'Fiction' WHERE id = $1`, [workId]);
+    await saveSearch(h.db, a, { q: 'mockingbird' }, T0);
+    await saveSearch(h.db, a, { genre: 'Fiction' }, T0);
+    await h.post(a, isbn, new Date('2026-12-11T12:00:00Z')); // their own posting doesn't count
+    expect(await savedSearchAlerts(h.db, new Date('2026-12-11T13:00:00Z'))).toEqual({ members: 0 });
+    await h.post(b, isbn, new Date('2026-12-12T12:00:00Z'));
+    expect(await savedSearchAlerts(h.db, new Date('2026-12-12T13:00:00Z'))).toEqual({ members: 1 });
+    const mail = await h.lastMail(a, 'saved_search_match');
+    expect(mail.matches.map((m) => m.label)).toEqual(['“mockingbird”', 'Fiction']);
+    expect(await savedSearchAlerts(h.db, new Date('2026-12-13T13:00:00Z'))).toEqual({ members: 0 }); // already told
+  });
+});
