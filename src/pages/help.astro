@@ -1,10 +1,28 @@
 ---
 import Base from '../layouts/Base.astro';
 import { HELP } from '../data/help.js';
+import { PROBLEMS } from '../data/troubleshoot.js';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="Help" current="/help/">
   <h1>Help</h1>
   <p><label for="hq">What can we help with?</label><br /><input id="hq" type="search" style="width:100%" placeholder="For example: lost, vacation, wrap, cancel" /></p>
+  <section class="panel trouble" id="trouble" data-trouble>
+    <h2>Something went wrong with a swap?</h2>
+    <fieldset>
+      <legend>Choose your problem</legend>
+      {PROBLEMS.map((p) => <p><input type="radio" name="trouble" id={`tr-${p.id}`} value={p.id} /> <label for={`tr-${p.id}`}>{p.label}</label></p>)}
+    </fieldset>
+    {PROBLEMS.map((p) => (
+      <div data-trouble-answer={p.id} hidden>
+        <h3>{p.label}</h3>
+        <ol>{p.steps.map((s) => <li>{s}</li>)}</ol>
+        <p>{p.links.map(([t, href], i) => <>{i > 0 ? ' · ' : ''}<a href={L(href)}>{t}</a></>)}</p>
+      </div>
+    ))}
+    <p class="muted">Still stuck? Ask the team at the bottom of this page.</p>
+  </section>
   <nav class="panel" aria-label="Help topics" data-topics>
     <strong>Topics:</strong> {HELP.map(([topic], i) => <><a href={`#topic-${i}`}>{topic}</a>{i < HELP.length - 1 ? ' · ' : ''}</>)}
   </nav>
@@ -33,6 +51,14 @@ import { HELP } from '../data/help.js';
   <p class="muted">These answers follow the club rules as confirmed on Dec 16, 2026. A few rules (Directed Delivery and when Limited’s 30 requests reset) are still to be confirmed.</p>
 </Base>
 <script>
+  // The troubleshooter: show the answer for the chosen problem (also from #trouble-<id> links).
+  {
+    const show = (id) => document.querySelectorAll('[data-trouble-answer]').forEach((d) => { d.hidden = d.dataset.troubleAnswer !== id; });
+    document.querySelector('[data-trouble]').addEventListener('change', (e) => { if (e.target.name === 'trouble') show(e.target.value); });
+    const pre = location.hash.match(/^#trouble-([a-z-]+)$/)?.[1];
+    const r = pre && document.getElementById(`tr-${pre}`);
+    if (r) { r.checked = true; show(pre); }
+  }
   import { me, api, say } from '../lib/api.js';
   const ask = document.querySelector('[data-ask]');
   const askMsg = document.querySelector('[data-ask-msg]');

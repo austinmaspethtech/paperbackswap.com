@@ -12,7 +12,7 @@ import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
-import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf } from './club.js';
+import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf, arrivedLate } from './club.js';
 import { myRequests, myWishes, changeWish, myShelf, postBook, postWithoutIsbn, setCopyNote, removeFromShelf } from './member.js';
 import { forums, topics, topic, newTopic, reply, askTeam, myQuestions } from './community.js';
 import * as admin from './admin.js';
@@ -132,12 +132,13 @@ const ROUTES = [
     return json({ member, glance: await glance(c.db, c.me.id) });
   }],
 
-  ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now))],
+  ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now, { note: c.body?.note }))],
   ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
   ['POST', `/api/works/${ID}/wish-formats`, 'member', async (c) => json(await ed.setWishFormats(c.db, c.me.id, num(c.m[1]), c.body.formats ?? null))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
-  ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now))],
-  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details }))],
+  ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now, null, { note: c.body?.note }))],
+  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note }))],
+  ['POST', `/api/requests/${ID}/arrived`, 'member', async (c) => json(await arrivedLate(c.db, c.me.id, num(c.m[1]), c.now, { problem: c.body.problem || null, details: c.body.details }))],
   ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
   ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
   ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
@@ -197,7 +198,7 @@ const ROUTES = [
   ['POST', '/api/account/address', 'member', async (c) => json(await acct.updateAddress(c.db, c.me.id, c.body))],
   ['POST', '/api/account/prefs', 'member', async (c) => json(await acct.setPrefs(c.db, c.me.id, c.body))],
   ['POST', '/api/account/vacation', 'member', async (c) => json(await acct.setVacation(c.db, c.me.id, c.body.on === true, c.now))],
-  ['GET', '/api/history', 'member', async (c) => json(await acct.history(c.db, c.me.id, { before: c.url.searchParams.get('before') }))],
+  ['GET', '/api/history', 'member', async (c) => json(await acct.history(c.db, c.me.id, { before: c.url.searchParams.get('before'), now: c.now }))],
   ['GET', '/api/lists', 'member', async (c) => json(await acct.myLists(c.db, c.me.id))],
   ['POST', '/api/lists', 'member', async (c) => json(await acct.addToList(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
   ['POST', `/api/lists/${ID}/remove`, 'member', async (c) => json(await acct.removeFromList(c.db, c.me.id, num(c.m[1])))],

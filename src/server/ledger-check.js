@@ -12,7 +12,7 @@ const PER_REQUEST = `
   SELECT r.id, r.status, r.credits_held,
          COALESCE(SUM(-l.amount) FILTER (WHERE l.reason = 'request_hold'), 0)   AS held,
          COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'mailed_credit'), 0)   AS paid,
-         COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'request_return'), 0)  AS returned,
+         COALESCE(SUM(l.amount) FILTER (WHERE l.reason IN ('request_return', 'late_arrival')), 0) AS returned, -- a late arrival takes the returned credit back
          count(*) FILTER (WHERE l.reason = 'request_hold') AS holds
   FROM requests r JOIN ledger_entries l ON l.request_id = r.id AND l.kind = 'credit'
   GROUP BY r.id`;
@@ -47,7 +47,7 @@ export const CHECKS = [
     check: 'entry_doubled',
     about: 'The same request has the same kind of entry twice for one member',
     sql: `SELECT DISTINCT request_id AS id FROM ledger_entries
-          WHERE request_id IS NOT NULL AND reason IN ('request_hold', 'mailed_credit', 'request_return', 'free_swap_used', 'swap_fee')
+          WHERE request_id IS NOT NULL AND reason IN ('request_hold', 'mailed_credit', 'request_return', 'late_arrival', 'free_swap_used', 'swap_fee')
           GROUP BY request_id, member_id, kind, reason HAVING count(*) > 1`,
   },
 ];

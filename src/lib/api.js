@@ -73,6 +73,7 @@ export const SAY = {
   bad_isbn: 'That doesn’t look like an ISBN. It’s the 10 or 13 digits on the back cover or copyright page.',
   unknown_isbn: 'We couldn’t find that ISBN in any book list. Check the digits, or post it by title and author under “No ISBN?”.',
   copy_requested: 'Someone has requested that copy, so it has to stay until the swap is done.',
+  too_late: 'That swap closed more than six months ago, so it can’t be changed here. Ask the team on the Help page.',
   note_locked: 'Someone has requested that copy, so its condition note stays as it was when they asked.',
   need_title_author: 'Type the title and the author (at least two letters each).',
   offer_closed: 'That offer has closed. The book went to the next member in line.',

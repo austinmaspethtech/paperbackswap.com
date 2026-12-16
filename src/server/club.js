@@ -10,6 +10,8 @@ const OPEN = ['requested', 'accepted', 'mailed'];
 const OPEN_SQL = `('requested', 'accepted', 'mailed')`; // inlined: a fixed list, never member input
 // A copy can be asked for only while its owner is active and not on Vacation Hold.
 export const SENDER_OK = `EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)`;
+/** A short note between the two members on a request (C25). */
+const cleanNote = (v) => { const s = String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, 500); return s || null; };
 const dayStr = (d) => d.toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 
@@ -53,7 +55,7 @@ async function writeEntries(t, entries, requestId) {
 const lockMember = (t, id) => t.query(`SELECT id FROM members WHERE id = $1 AND status = 'active' FOR UPDATE`, [id]).then(one);
 
 /** Order a posted copy. Used directly from a book page and when a Wish List offer is accepted. */
-export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null) {
+export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null, { note = null } = {}) {
   const freedCopies = [];
   const run = async (t) => {
     if (!(await lockMember(t, memberId))) throw new ClubError('not_a_member', 403);
@@ -73,8 +75,8 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
     try { plan = openRequest({ requestId: null, requesterId: memberId, book: { format: copy.format === 'audio_cd' ? 'Audio CD' : 'Paperback' }, membership, balances: await balances(t, memberId) }); }
     catch (e) { throw new ClubError(e.message); } // not_enough_credits, not_enough_money
     const req = one(await t.query(
-      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [copyId, memberId, copy.member_id, plan.credits, now]));
+      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at, requester_note) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [copyId, memberId, copy.member_id, plan.credits, now, cleanNote(note)]));
     await writeEntries(t, plan.entries, req.id);
     if (offer) await t.query(`UPDATE wish_offers SET status = 'accepted', responded_at = $2 WHERE id = $1`, [offer.id, now]);
     // Any other open offer of this book to the same member closes: they've ordered it. The copy goes to the next in line.
@@ -110,7 +112,7 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
 
     const set = { status: to };
     if (to === 'accepted') { set.accepted_at = now; set.mail_by = dayStr(addDays(now, DEADLINES.mailByDaysAfterAccept)); }
-    if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); }
+    if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); if (cleanNote(extra.note)) set.mail_note = cleanNote(extra.note); }
     if (!OPEN.includes(to)) set.closed_at = now;
     const cols = Object.keys(set);
     await t.query(`UPDATE requests SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [req.id, ...cols.map((c) => set[c])]);
@@ -137,6 +139,41 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
   // A book arrived: the sender may now have earned their Welcome Credits.
   if (to === 'received' && senderId) await maybeGiveWelcomeCredits(db, senderId, now);
   return { status: to };
+}
+
+// A swap that ended without the book arriving, but the sender may have mailed it.
+export const LATE_OK = ['lost', 'expired', 'canceled_by_requester', 'canceled_by_sender'];
+export const LATE_DAYS = 180;
+
+/**
+ * Launch list C25 (old rule, docs/questions.md 7): a book marked lost, or a request canceled or
+ * expired after the sender said yes, arrives after all. The requester marks it received from
+ * My History: their credit goes to the sender, just as if it had arrived on time.
+ */
+export async function arrivedLate(db, memberId, requestId, now = new Date(), { problem = null, details = '' } = {}) {
+  const senderId = await db.tx(async (t) => {
+    await lockMember(t, memberId);
+    const r = one(await t.query(`SELECT * FROM requests WHERE id = $1 FOR UPDATE`, [requestId]));
+    if (!r || num(r.requester_id) !== memberId) throw new ClubError('not_found', 404);
+    if (!LATE_OK.includes(r.status) || !r.accepted_at) throw new ClubError('bad_status', 409);
+    if (now - new Date(r.closed_at) > LATE_DAYS * 864e5) throw new ClubError('too_late', 409);
+    if ((await balances(t, memberId)).credits < r.credits_held) throw new ClubError('not_enough_credits');
+    const to = problem ? 'received_with_problem' : 'received';
+    await t.query(`UPDATE requests SET status = $2, arrived_late_at = $3 WHERE id = $1`, [requestId, to, now]);
+    await writeEntries(t, [
+      { memberId, kind: 'credit', amount: -r.credits_held, reason: 'late_arrival' },
+      { memberId: num(r.sender_id), kind: 'credit', amount: r.credits_held, reason: 'mailed_credit' },
+    ], requestId);
+    if (problem) {
+      const what = PROBLEMS[problem] || PROBLEMS.other;
+      await t.query(`INSERT INTO support_tickets (member_id, subject, body, kind, request_id, created_at) VALUES ($1, $2, $3, 'problem', $4, $5)`,
+        [memberId, `Problem with a received book: ${what}`, String(details || '').trim().slice(0, 2000) || what, requestId, now]);
+    }
+    // The requests trigger emails the sender (book_received), as for any arrival.
+    return num(r.sender_id);
+  });
+  await maybeGiveWelcomeCredits(db, senderId, now);
+  return { status: 'received' };
 }
 
 /** Add a book to a member's Wish List. Place in line is the date added (FAQ 242). */
@@ -340,7 +377,7 @@ export async function bookStatus(db, memberId, isbn) {
 }
 
 /** Order the first free copy of this book that isn't the member's own. */
-export async function orderByIsbn(db, memberId, isbn, now = new Date()) {
+export async function orderByIsbn(db, memberId, isbn, now = new Date(), { note = null } = {}) {
   const workId = await workForIsbn(db, isbn);
   if (!workId) throw new ClubError('copy_gone', 409);
   const free = await db.query(
@@ -350,5 +387,5 @@ export async function orderByIsbn(db, memberId, isbn, now = new Date()) {
        AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)
      ORDER BY pc.posted_at, pc.id LIMIT 1`, [workId, memberId]);
   if (!free.length) throw new ClubError('copy_gone', 409);
-  return requestCopy(db, memberId, num(free[0].id), now);
+  return requestCopy(db, memberId, num(free[0].id), now, null, { note });
 }

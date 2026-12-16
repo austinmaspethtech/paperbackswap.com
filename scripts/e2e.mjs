@@ -115,6 +115,7 @@ try {
   check('each copy can be ordered by itself', await page.isVisible('[data-holders] [data-copy]'));
   await page.click('[data-order]');
   check('ordering asks first', (await text('[data-msg]')).includes('Request To Kill a Mockingbird for 1 Book Credit'));
+  await page.fill('#req-note', 'Sample note: thank you!');
   await page.click('[data-yes]');
   await page.waitForSelector('text=Requested.');
   await page.waitForFunction(() => document.querySelector('[data-g="credits"]').textContent === '4');
@@ -161,6 +162,7 @@ try {
   await signOut();
   await signIn('sample-sender@example.test');
   await go('library-card/');
+  check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
   await page.waitForSelector('text=Print the Wrapper');
   check('sender sees the address after yes', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
@@ -249,6 +251,8 @@ try {
   await signIn('sample-reader@example.test');
   await go('help/');
   await page.waitForSelector('[data-mine]:not([hidden])');
+  await page.click('label[for="tr-two-copies"]');
+  check('troubleshooter answers the chosen problem', await page.isVisible('[data-trouble-answer="two-copies"]') && !(await page.isVisible('[data-trouble-answer="never-arrived"]')));
   check('member reads the staff reply on Help', (await text('[data-mine]')).includes('Sample: sorry about that.'));
 
   await go('history/');

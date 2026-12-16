@@ -97,7 +97,7 @@ export const TEMPLATES = {
 
   request_to_answer: ({ x }) => x.r && x.r.status === 'requested' && ({
     subject: `${x.r.requester} would like ${x.r.title}`,
-    lines: [`${from(x.r.requester, x.r.requesterPlace)} requested ${x.r.title} from your Bookshelf.`, 'Please let them know within 4 days whether you can mail it. If you can’t find it, that’s all right. Just say so and it goes to the next member.'],
+    lines: [`${from(x.r.requester, x.r.requesterPlace)} requested ${x.r.title} from your Bookshelf.`, ...(x.r.requesterNote ? [`Their note to you: “${x.r.requesterNote}”`] : []), 'Please let them know within 4 days whether you can mail it. If you can’t find it, that’s all right. Just say so and it goes to the next member.'],
     button: { label: 'Answer the request', path: '/library-card/' },
   }),
 
@@ -109,7 +109,7 @@ export const TEMPLATES = {
 
   book_mailed: ({ x }) => x.r && ({
     subject: `${x.r.title} is on its way`,
-    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.', 'When it arrives, one click on your Library Card lets the sender know.'],
+    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.', ...(x.r.mailNote ? [`${x.r.sender}’s note: “${x.r.mailNote}”`] : []), 'When it arrives, one click on your Library Card lets the sender know.'],
     button: { label: 'See your request', path: '/library-card/' },
   }),
 
@@ -129,6 +129,7 @@ export const TEMPLATES = {
     subject: `${x.r.title} arrived`,
     lines: data.problem
       ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Library Card. Someone from the team may be in touch.`]
+      : x.r.arrivedLate ? [`Good news: ${x.r.title} reached ${x.r.requester} after all, and they’ve marked it received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']
       : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.'],
     button: { label: 'See your Library Card', path: '/library-card/' },
   }),
@@ -152,8 +153,8 @@ export const TEMPLATES = {
   book_lost: ({ x, data }) => x.r && ({
     subject: `${x.r.title} hasn’t arrived`,
     lines: data.side === 'sender'
-      ? [`${x.r.title}, mailed to ${x.r.requester}, hasn’t been marked received, so the club has marked it lost in the mail.`, 'You keep your Book Credit for mailing it. Thank you.']
-      : [`${x.r.title} hasn’t arrived, so the club has marked it lost in the mail.`, 'Your Book Credit is back on your Library Card. If it turns up after all, please let us know on the Help page.'],
+      ? [`${x.r.title}, mailed to ${x.r.requester}, hasn’t been marked received, so the club has marked it lost in the mail and ${x.r.requester}’s Book Credit has gone back to them.`, `If it turns up, ${x.r.requester} can mark it received from My History, and you’ll earn your Book Credit then. Thank you for mailing it.`]
+      : [`${x.r.title} hasn’t arrived, so the club has marked it lost in the mail.`, 'Your Book Credit is back on your Library Card. If it turns up after all, mark it received from My History so the sender earns their credit.'],
     button: { label: 'See your Library Card', path: '/library-card/' },
   }),
 

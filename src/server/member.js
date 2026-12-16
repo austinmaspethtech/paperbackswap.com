@@ -15,7 +15,7 @@ const day = (d) => (d ? (typeof d === 'string' ? d.slice(0, 10) : new Date(d).to
 /** Requests to answer and mail (as sender) and books on the way (as requester). */
 export async function myRequests(db, memberId) {
   const rows = await db.query(
-    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held,
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held, r.requester_note, r.mail_note,
             w.title, w.author, e.isbn,
             rq.first_name AS rq_first, rq.nickname AS rq_nick, sd.first_name AS sd_first, sd.nickname AS sd_nick,
             rq.want_smoke_free, rq.want_pet_free, rq.condition_note, sd.home_smoke_free, sd.home_pet_free,
@@ -35,7 +35,7 @@ export async function myRequests(db, memberId) {
   const toSend = [];
   const toMe = [];
   for (const r of rows) {
-    const base = { id: num(r.id), status: r.status, title: r.title, author: r.author, isbn: r.isbn, requestedAt: iso(r.requested_at) };
+    const base = { id: num(r.id), status: r.status, title: r.title, author: r.author, isbn: r.isbn, requestedAt: iso(r.requested_at), requesterNote: r.requester_note, mailNote: r.mail_note };
     if (num(r.sender_id) === memberId) {
       toSend.push({
         ...base, to: name(r, 'rq'),

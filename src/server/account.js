@@ -1,7 +1,7 @@
 // My Account, Transaction History, book lists (Reminder List, TBR Pile, Books I've Read),
 // Giving, member reviews, and the public Top 100s and Honor Roll.
 import { ClubError, one, num } from './db.js';
-import { balances, membershipOf, offerCopy, availableCopies } from './club.js';
+import { balances, membershipOf, offerCopy, availableCopies, LATE_OK, LATE_DAYS } from './club.js';
 import { ensureWork } from './services.js';
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
@@ -112,6 +112,7 @@ const REASON = {
   opening_balance: 'Balance brought over',
   request_hold: 'Requested a book',
   request_return: 'Request closed, credit returned',
+  late_arrival: 'Book arrived after all',
   mailed_credit: 'Book you mailed arrived',
   swap_fee: 'Swap Fee',
   free_swap_used: 'Free Swap used',
@@ -126,7 +127,7 @@ const REASON = {
   welcome_back: 'Welcome back thank-you',
 };
 
-export async function history(db, memberId, { before = null, limit = 50 } = {}) {
+export async function history(db, memberId, { before = null, limit = 50, now = new Date() } = {}) {
   const lim = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const params = [memberId, lim];
   let cut = '';
@@ -140,7 +141,7 @@ export async function history(db, memberId, { before = null, limit = 50 } = {}) 
      LEFT JOIN works w ON w.id = e.work_id
      WHERE l.member_id = $1 ${cut} ORDER BY l.id DESC LIMIT $2`, params);
   const swaps = await db.query(
-    `SELECT r.id, r.status, r.requested_at, r.mailed_at, r.closed_at, w.title, w.author,
+    `SELECT r.id, r.status, r.requested_at, r.mailed_at, r.closed_at, r.accepted_at, r.arrived_late_at, r.credits_held, w.title, w.author,
             CASE WHEN r.sender_id = $1 THEN 'sent' ELSE 'received' END AS side
      FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.closed_at IS NOT NULL
@@ -148,7 +149,12 @@ export async function history(db, memberId, { before = null, limit = 50 } = {}) 
   return {
     entries: rows.map((l) => ({ id: num(l.id), kind: l.kind, amount: num(l.amount), what: REASON[l.reason] || l.reason, title: l.title || null, at: iso(l.created_at) })),
     more: rows.length === lim ? num(rows[rows.length - 1].id) : null,
-    swaps: swaps.map((s) => ({ id: num(s.id), side: s.side, status: s.status, title: s.title, author: s.author, requestedOn: day(s.requested_at), closedOn: day(s.closed_at) })),
+    swaps: swaps.map((s) => ({
+      id: num(s.id), side: s.side, status: s.status, title: s.title, author: s.author, requestedOn: day(s.requested_at), closedOn: day(s.closed_at),
+      arrivedLate: !!s.arrived_late_at, credits: s.credits_held,
+      // C25: the requester can still say it arrived (docs/questions.md 7).
+      canMarkArrived: s.side === 'received' && LATE_OK.includes(s.status) && !!s.accepted_at && now - new Date(s.closed_at) <= LATE_DAYS * 864e5,
+    })),
     totals: one(await db.query(
       `SELECT count(*) FILTER (WHERE sender_id = $1 AND status IN ('received', 'received_with_problem'))::int AS sent,
               count(*) FILTER (WHERE requester_id = $1 AND status IN ('received', 'received_with_problem'))::int AS received

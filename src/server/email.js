@@ -46,6 +46,7 @@ async function details(db, row, data) {
   if (data.requestId) {
     x.r = one(await db.query(
       `SELECT r.id, r.status, r.mail_by AS "mailBy", r.mailed_at AS "mailedAt", r.tracking, w.title,
+              r.requester_note AS "requesterNote", r.mail_note AS "mailNote", r.arrived_late_at AS "arrivedLate",
               ${nameOf('rq')} AS requester, ${nameOf('sd')} AS sender,
               CASE WHEN ra.city IS NOT NULL THEN ra.city || ', ' || ra.state END AS "requesterPlace",
               CASE WHEN sa.city IS NOT NULL THEN sa.city || ', ' || sa.state END AS "senderPlace"

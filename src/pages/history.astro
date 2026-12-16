@@ -23,7 +23,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   </div>
 </Base>
 <script>
-  import { me, api, esc, when } from '../lib/api.js';
+  import { me, api, esc, when, say } from '../lib/api.js';
   import { REASON } from '../lib/words.js';
   const $ = (s) => document.querySelector(s);
   const STATUS = {
@@ -43,7 +43,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const d = r.data;
     if (!before) {
       $('[data-totals]').textContent = `You’ve mailed ${d.totals.sent} book${d.totals.sent === 1 ? '' : 's'} and received ${d.totals.received}.`;
-      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}</li>`).join('') || '<li>No finished swaps yet.</li>';
+      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}${s.arrivedLate ? ' · arrived after all' : ''}${s.canMarkArrived ? `<br><button type="button" class="btn btn-plain" data-arrived="${s.id}" data-credits="${s.credits}" aria-label="It arrived after all: ${esc(s.title)}">It arrived after all</button>` : ''}</li>`).join('') || '<li>No finished swaps yet.</li>';
     }
     $('[data-ledger]').insertAdjacentHTML('beforeend', d.entries.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(REASON[e.what] || e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${change(e)}</td></tr>`).join('') || (before ? '' : '<tr><td colspan="4">Nothing yet.</td></tr>'));
     before = d.more;
@@ -55,5 +55,28 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-gate]').hidden = true;
     $('[data-member-area]').hidden = false;
     $('[data-more]').addEventListener('click', more);
+    // A book marked lost or canceled that turned up: the sender earns their credit (C25).
+    $('[data-swaps]').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-arrived]');
+      if (!b) return;
+      const n = Number(b.dataset.credits) || 1;
+      const li = b.closest('li');
+      li.querySelector('.confirm')?.remove();
+      li.insertAdjacentHTML('beforeend', `<div class="confirm"><p>Glad it found you. Marking it received uses ${n} of your Book Credit${n === 1 ? '' : 's'}, which goes to the member who mailed it.</p>
+        <p><button type="button" class="btn btn-primary" data-arrived-yes="${b.dataset.arrived}">Yes, it arrived</button> <button type="button" class="btn btn-plain" data-arrived-no>Not yet</button></p><p role="status" data-arrived-msg></p></div>`);
+      li.querySelector('[data-arrived-yes]').focus();
+    });
+    $('[data-swaps]').addEventListener('click', async (e) => {
+      if (e.target.closest('[data-arrived-no]')) { e.target.closest('.confirm').remove(); return; }
+      const y = e.target.closest('[data-arrived-yes]');
+      if (!y) return;
+      y.disabled = true;
+      const r = await api(`requests/${y.dataset.arrivedYes}/arrived`, { method: 'POST', body: {} });
+      if (!r.ok) { y.disabled = false; y.closest('.confirm').querySelector('[data-arrived-msg]').textContent = say(r); return; }
+      before = null;
+      $('[data-ledger]').innerHTML = '';
+      await more();
+      $('[data-totals]').insertAdjacentText('beforeend', ' Thank you: the sender has earned their Book Credit.');
+    });
   });
 </script>

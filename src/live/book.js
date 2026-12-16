@@ -89,6 +89,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     const who = st.holders[0]?.name || 'The member who has it';
     msg.dataset.keep = '1';
     msg.innerHTML = `<div class="confirm"><p>Request <em>${esc(title)}</em> for ${plural(cost, 'Book Credit')}? ${esc(who)} will be asked to mail it.</p>
+      <p><label for="req-note">A note for ${esc(who)} (optional)</label><br><textarea id="req-note" rows="2" maxlength="500" style="width:100%" placeholder="Say hello, or anything they should know"></textarea></p>
       <p><button type="button" class="btn btn-primary" data-yes>Yes, request it</button> <button type="button" class="btn btn-plain" data-no>Not yet</button></p></div>`;
     msg.querySelector('[data-yes]').focus();
   });
@@ -100,6 +101,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     if (!c) return;
     msg.dataset.keep = '1';
     msg.innerHTML = `<div class="confirm"><p>Request ${esc(c.name)}’s ${esc(FORMAT[c.format] || 'copy')} of <em>${esc(title)}</em> for ${plural(c.format === 'audio_cd' ? 2 : 1, 'Book Credit')}?</p>
+      <p><label for="req-note">A note for ${esc(c.name)} (optional)</label><br><textarea id="req-note" rows="2" maxlength="500" style="width:100%" placeholder="Say hello, or anything they should know"></textarea></p>
       <p><button type="button" class="btn btn-primary" data-yes-copy="${c.id}">Yes, request this copy</button> <button type="button" class="btn btn-plain" data-no>Not yet</button></p></div>`;
     msg.querySelector('[data-yes-copy]').focus();
     msg.scrollIntoView({ block: 'nearest' });
@@ -108,7 +110,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     const y = e.target.closest('[data-yes-copy]');
     if (!y) return;
     y.disabled = true;
-    const r = await api('requests', { method: 'POST', body: { copyId: Number(y.dataset.yesCopy) } });
+    const r = await api('requests', { method: 'POST', body: { copyId: Number(y.dataset.yesCopy), note: $('#req-note')?.value.trim() || undefined } });
     msg.innerHTML = r.ok ? `Requested. They have 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}library-card/index.html">See it on your Library Card</a>.` : esc(say(r));
     draw();
   });
@@ -119,7 +121,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     if (!e.target.closest('[data-yes]')) return;
     e.target.disabled = true;
     const who = st.holders[0]?.name || 'The member who has it';
-    const r = await api(`books/${isbn}/order`, { method: 'POST' });
+    const r = await api(`books/${isbn}/order`, { method: 'POST', body: { note: $('#req-note')?.value.trim() || undefined } });
     msg.innerHTML = r.ok ? `Requested. ${esc(who)} has 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}library-card/index.html">See it on your Library Card</a>.` : esc(say(r));
     draw();
   });

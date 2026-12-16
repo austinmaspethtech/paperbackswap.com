@@ -51,17 +51,20 @@ function note(toSend, toMe) {
 
 const R = () => document.documentElement.dataset.root;
 const msgLink = (x, who) => `<a href="${R()}messages/index.html?request=${x.id}&book=${encodeURIComponent(x.title)}&who=${encodeURIComponent(who)}">Send ${esc(who)} a message</a>`;
+const noteFrom = (who, text) => (text ? `<br><span class="tag">Note</span> ${esc(who)}: “${esc(text)}”` : '');
 const wants = (x) => (x.wants && (x.wants.wants.length || x.wants.note))
   ? `<br><span class="tag">Requestor Conditions</span> ${esc(x.to)} asks for books from ${esc(x.wants.wants.join(' and ') || 'any home')}${x.wants.note ? `: “${esc(x.wants.note)}”` : ''}. If your home doesn’t fit, it’s fine to say you can’t mail it.` : '';
 
 function senderItem(x) {
   if (x.status === 'requested') {
-    return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.${wants(x)}<br>
+    return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.${noteFrom(x.to, x.requesterNote)}${wants(x)}<br>
       ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')}</li>`;
   }
   if (x.status === 'accepted') {
     return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
+${noteFrom(x.to, x.requesterNote)}<br>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
+      <label for="mn-${x.id}">A note for ${esc(x.to)} (optional)</label><br><input id="mn-${x.id}" data-mail-note="${x.id}" maxlength="500" style="width:100%" /><br>
       ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
       <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
@@ -70,7 +73,7 @@ function senderItem(x) {
 
 function requesterItem(x) {
   if (x.status === 'mailed') {
-    return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Did it arrive? One click lets ${esc(x.from)} know, and they earn their Book Credit.<br>
+    return `<li>${title(x)}<br>${esc(x.from)} mailed it on ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}.${noteFrom(x.from, x.mailNote)}<br>Did it arrive? One click lets ${esc(x.from)} know, and they earn their Book Credit.<br>
       ${msgLink(x, x.from)}<br>${btn(x.id, 'received', 'Mark as received', x.title)} <button type="button" class="btn btn-plain" data-problem="${x.id}" aria-expanded="false" aria-label="It arrived with a problem: ${esc(x.title)}">It arrived with a problem</button>
       <div class="problem-form" data-problem-form="${x.id}" hidden>
         <fieldset><legend>What went wrong?</legend>
@@ -157,7 +160,10 @@ me().then(async (m) => {
     if (ASK[to] && !confirm(ASK[to](x))) return;
     b.disabled = true;
     const body = { to };
-    if (to === 'mailed') body.tracking = document.querySelector(`[data-trk="${id}"]`)?.value || undefined;
+    if (to === 'mailed') {
+      body.tracking = document.querySelector(`[data-trk="${id}"]`)?.value || undefined;
+      body.note = document.querySelector(`[data-mail-note="${id}"]`)?.value.trim() || undefined;
+    }
     if (to === 'received_with_problem') {
       body.problem = document.querySelector(`input[name="pr-${id}"]:checked`)?.value || 'other';
       body.details = document.getElementById(`pd-${id}`)?.value || undefined;
