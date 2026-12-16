@@ -252,12 +252,16 @@ me().then(async (m) => {
   $('[data-sample-reset]').addEventListener('click', async (e) => {
     if (!confirm('Clear all swaps between Sample members and make a fresh set? Anything testers did with Sample swaps starts over.')) return;
     e.target.disabled = true;
-    tell('Resetting the Sample swaps…');
+    const started = Date.now();
+    const tick = () => tell(`Resetting the Sample swaps… ${Math.round((Date.now() - started) / 1000)} seconds so far (it takes about 20).`);
+    tick();
+    const timer = setInterval(tick, 1000);
     const r = await api('admin/sample-reset', { method: 'POST', body: {} });
+    clearInterval(timer);
     e.target.disabled = false;
     if (r.ok && r.data.reset) {
       const m = r.data.made;
-      tell(`Fresh Sample swaps are ready: ${m.onTheWay} on the way (${m.wished} from Wish Lists), ${m.toMail} to mail, ${m.waiting} waiting for an answer, ${m.received} received.`);
+      tell(`Fresh Sample swaps are ready: ${m.onTheWay} on the way (${m.wished} from Wish Lists), ${m.toMail} to mail, ${m.waiting} waiting for an answer, ${m.received} received, ${m.openWishes || 0} open wishes nobody can grant yet. Added to the staff log below.`);
     } else tell(r.ok ? (r.data.reason === 'sample_removed' ? 'The Sample data has been removed for the real import, so there is nothing to reset.' : 'There are no Sample members to reset.') : say(r));
     await ticketsAndLog();
   });

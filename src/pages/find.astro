@@ -26,6 +26,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
   <section class="panel notice" data-special-wish hidden aria-labelledby="sw-h">
     <h2 id="sw-h">Grant a Special Wish</h2>
     <p>These are the books members have waited longest for, and nobody has a copy to send yet. If one is sitting on your shelf, post it: it goes straight to the member who has waited longest, and you earn a Book Credit when it arrives.</p>
+    <p data-sw-empty hidden><strong>No long-waiting wishes right now.</strong> Every wished-for book has a copy on someone’s shelf. Check back soon.</p>
   </section>
   <section class="panel" data-saved hidden aria-labelledby="saved-h">
     <h2 id="saved-h">Your saved searches</h2>
@@ -100,7 +101,9 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
         moreWrap.hidden = !r.data.more;
         const n = ul.children.length;
         count.textContent = n ? `${n}${r.data.more ? '+' : ''} book${n === 1 ? '' : 's'}${sort === 'new' ? ' posted lately' : sort === 'longwait' ? ' members have waited longest for' : ''}.` : '';
-        none.hidden = n > 0;
+        const swEmpty = sort === 'longwait' && n === 0;
+        document.querySelector('[data-sw-empty]').hidden = !swEmpty;
+        none.hidden = n > 0 || swEmpty;
         return;
       }
     }

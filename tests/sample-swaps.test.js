@@ -40,6 +40,19 @@ describe('Sample swaps', () => {
     }
   });
 
+  it('leaves open wishes nobody can grant yet: one wished by three, some Unique', async () => {
+    for (let i = 0; i < 8; i++) await h.work(`Sample Long Wait ${i}`);
+    const out = await resetSampleSwaps(h.db, NOW);
+    expect(out.made.openWishes).toBeGreaterThanOrEqual(8);
+    const { uniqueWishes } = await import('../src/server/wish-check.js');
+    const u = await uniqueWishes(h.db);
+    expect(u.books.length).toBeGreaterThan(0);
+    const [top] = await h.db.query(`SELECT count(*)::int AS n FROM wishes GROUP BY work_id ORDER BY 1 DESC LIMIT 1`);
+    expect(top.n).toBeGreaterThanOrEqual(3);
+    const again = await resetSampleSwaps(h.db, NOW); // no duplicate wishes on a replay
+    expect(again.reset).toBe(true);
+  });
+
   it('replays cleanly: same swaps again, starting numbers back, tester changes undone', async () => {
     await resetSampleSwaps(h.db, NOW);
     const [r] = await h.db.query(`SELECT id FROM requests WHERE requester_id = $1 AND status = 'mailed' LIMIT 1`, [rosa()]);

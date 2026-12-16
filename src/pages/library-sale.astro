@@ -61,7 +61,10 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const r = await api('wish-check', { method: 'POST', body: { isbns: fresh } });
     if (!r.ok) { fresh.forEach((i) => seen.delete(i)); $('[data-msg]').textContent = r.offline ? 'The helper works on the live test site.' : say(r); return; }
     $('[data-msg]').textContent = '';
-    $('[data-results]').insertAdjacentHTML('afterbegin', r.data.map(resultItem).join(''));
+    // A book checked again replaces its old line instead of adding a second one.
+    const list = $('[data-results]');
+    for (const b of r.data) list.querySelector(`li[data-isbn="${CSS.escape(b.isbn)}"]`)?.remove();
+    list.insertAdjacentHTML('afterbegin', r.data.map((b) => resultItem(b).replace('<li', `<li data-isbn="${esc(b.isbn)}"`)).join(''));
     if (r.data.some((b) => b.worthIt)) navigator.vibrate?.([60, 40, 60]);
   }
 

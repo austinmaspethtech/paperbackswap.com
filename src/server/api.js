@@ -222,7 +222,7 @@ const ROUTES = [
   ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
     const out = await resetSampleSwaps(c.db, c.now);
     if (out.reset) await c.db.query(`INSERT INTO staff_actions (staff_id, action, target, note) VALUES ($1, 'sample_reset', 'sample swaps', $2)`,
-      [c.me.id, `Reset Sample swaps: ${out.made.onTheWay} on the way, ${out.made.toMail} to mail, ${out.made.waiting} waiting, ${out.made.received} received`]);
+      [c.me.id, `Reset Sample swaps: ${out.made.onTheWay} on the way, ${out.made.toMail} to mail, ${out.made.waiting} waiting, ${out.made.received} received, ${out.made.openWishes} open wishes`]);
     return json(out);
   }],
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],

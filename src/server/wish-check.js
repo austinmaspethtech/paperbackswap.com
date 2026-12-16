@@ -6,7 +6,7 @@ import { toIsbn13 } from './metadata.js';
 
 export const UNIQUE_MAX = 2; // "only one or a few members"
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
-const AVAILABLE = `pc.removed_at IS NULL
+export const AVAILABLE = `pc.removed_at IS NULL
   AND EXISTS (SELECT 1 FROM members s WHERE s.id = pc.member_id AND s.status = 'active' AND NOT s.vacation_hold AND NOT s.shelf_hold)
   AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))`;
 

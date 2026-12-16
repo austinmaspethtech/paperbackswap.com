@@ -32,6 +32,7 @@ describe('old paperbackswap.com links', () => {
     expect(go('/press_media/press_media_detail.php?id=x')).toEqual({ to: '/press/', status: 301 });
     expect(go('/testimonials/index.php')).toEqual({ to: '/press/#members', status: 301 });
     expect(go('/videos/index.php')).toEqual({ to: '/press/#tv', status: 301 });
+    expect(go('/videos/')).toBeNull();
     expect(go('/press/')).toBeNull();
   });
 });

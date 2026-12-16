@@ -41,7 +41,8 @@ export function legacyRedirect(url) {
   }
   if (lower === '/press.php') return { to: '/press/#reporters', status: 301 };
   if (lower.startsWith('/testimonials/')) return { to: '/press/#members', status: 301 };
-  if (lower.startsWith('/videos/')) return { to: '/press/#tv', status: 301 };
+  // Only the old site's .php video pages; /videos/ itself is the new Member Videos page.
+  if (lower.startsWith('/videos/') && lower.endsWith('.php')) return { to: '/press/#tv', status: 301 };
 
   // Old searches keep their words: ?keywords=, ?k=, ?q=, ?s=
   if (/search|browse/.test(lower)) {

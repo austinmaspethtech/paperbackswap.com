@@ -8,6 +8,7 @@
 import { requestCopy, moveRequestTo, balances } from './club.js';
 import { sampleRemoved } from './sample-removal.js';
 import { num } from './db.js';
+import { AVAILABLE } from './wish-check.js';
 
 /** The Sample testers and their starting numbers. scripts/seed-sample.mjs creates them. */
 export const SAMPLE_MEMBERS = [
@@ -120,7 +121,7 @@ export async function resetSampleSwaps(db, now = new Date()) {
     }
     return null;
   };
-  const made = { onTheWay: 0, toMail: 0, waiting: 0, received: 0, wished: 0 };
+  const made = { onTheWay: 0, toMail: 0, waiting: 0, received: 0, wished: 0, openWishes: 0 };
 
   // One swap: a fresh Sample copy on the sender's shelf, requested, then moved along to `stage`.
   async function swap(requester, sender, stage, { wished = false, greatJob = false } = {}) {
@@ -160,6 +161,29 @@ export async function resetSampleSwaps(db, now = new Date()) {
     // Books I send (the partner asked for them).
     for (let k = 0; k < s.toMail; k++) if (await swap(partner(k), me, 'toMail')) made.toMail++;
     for (let k = 0; k < s.toAnswer; k++) if (await swap(partner(k + 1), me, 'requested')) made.waiting++;
+  }
+
+  // Open wishes nobody can grant yet, so Most wished for, Grant a Special Wish and Unique Wishes
+  // have something to show: one book three members want, two that two want, the rest one each.
+  const lonely = (await db.query(
+    `SELECT w.id FROM works w
+      WHERE NOT EXISTS (SELECT 1 FROM editions e JOIN posted_copies pc ON pc.isbn = e.isbn WHERE e.work_id = w.id AND ${AVAILABLE})
+      ORDER BY w.title DESC, w.id LIMIT 8`)).map((r) => num(r.id));
+  const ids = team.map((m) => byEmail.get(m.email));
+  const shape = [3, 2, 2, 1, 1, 1, 1, 1];
+  let who = 0;
+  for (const [n, workId] of lonely.entries()) {
+    let given = 0;
+    // Never a book the member already has a Sample swap for.
+    for (let tries = 0; tries < ids.length && given < shape[n]; tries++) {
+      const id = ids[who++ % ids.length];
+      if (had.get(id)?.has(workId)) continue;
+      const [w] = await db.query(
+        `INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, $3) ON CONFLICT (member_id, work_id) DO NOTHING RETURNING id`,
+        [id, workId, daysAgo(now, 400 - n * 30 - given * 7)]);
+      given++;
+      if (w) made.openWishes++;
+    }
   }
 
   for (const m of team) await setBalances(db, byEmail.get(m.email), m);
