@@ -35,3 +35,10 @@ The export holds real member data. It goes from Daniel to Austin directly, never
 - Re-creates open requests, which then follow the new rules (the old balances already had the requester's credit taken off).
 - Keeps old password hashes as `legacy`. Members sign in by emailed code until the hash type is known.
 - A la Carte members have no membership row, as in the new system.
+
+## Rehearsal on invented data (launch list C17)
+- `node scripts/make-fake-export.mjs /tmp/fake-export` writes an invented export in the guessed layout at the old club's size (100K members, 558K books, 600K Bookshelf copies, 800K wishes, 20K open requests, 200K reviews), all Sample and @example.test, with a few planted broken rows. `SCALE=0.1` for a tenth.
+- `node scripts/rehearse-import.mjs /tmp/fake-export` imports it into an in-memory Postgres, runs the nightly ledger check and confirms no emails were queued.
+- Dec 16 result at full size: 3.6 minutes on in-memory Postgres (Neon will be faster), 100,000 balances checked, 0 differences, ledger check balanced, 0 emails, and each planted bad row reported as skipped.
+- Found and fixed: the balance check ran one query per member; it is now one comparison.
+- When Daniel's real files arrive, adjust `ALIASES` in `src/server/importer.js`, then rehearse on a private staging database with `scripts/import-legacy.mjs` (no `--commit`).

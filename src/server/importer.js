@@ -235,12 +235,20 @@ export async function importAll(db, files, { dryRun = true, now = new Date() } =
       await insertMany(t, 'reviews', ['work_id', 'member_id', 'rating', 'body', 'created_at'], [...revs.values()]);
       report.counts.reviews = revs.size;
 
-      // Reconciliation: every member's new balance must equal the old one exactly.
-      for (const [id, want] of expected) {
-        const b = one(await t.query(`SELECT credits, free_swaps, money_cents FROM member_balances WHERE member_id = $1`, [id]));
-        const got = { credits: num(b.credits), freeSwaps: num(b.free_swaps), moneyCents: num(b.money_cents) };
-        report.reconciliation.checked++;
-        for (const k of Object.keys(want)) if (want[k] !== got[k] && report.reconciliation.differences.length < 500) report.reconciliation.differences.push({ memberId: id, field: k, expected: want[k], got: got[k] });
+      // Reconciliation: every member's new balance must equal the old one exactly. One set-based
+      // comparison (a per-member loop took minutes at 100K members; see scripts/rehearse-import.mjs).
+      await t.query(`CREATE TEMP TABLE import_expected (member_id bigint PRIMARY KEY, credits bigint, free_swaps bigint, money_cents bigint) ON COMMIT DROP`);
+      await insertMany(t, 'import_expected', ['member_id', 'credits', 'free_swaps', 'money_cents'], [...expected].map(([id, w]) => [id, w.credits, w.freeSwaps, w.moneyCents]));
+      report.reconciliation.checked = expected.size;
+      const diffs = await t.query(`
+        SELECT e.member_id, e.credits AS e_credits, b.credits AS g_credits, e.free_swaps AS e_free, b.free_swaps AS g_free, e.money_cents AS e_money, b.money_cents AS g_money
+        FROM import_expected e JOIN member_balances b ON b.member_id = e.member_id
+        WHERE e.credits <> b.credits OR e.free_swaps <> b.free_swaps OR e.money_cents <> b.money_cents
+        ORDER BY e.member_id LIMIT 500`);
+      for (const d of diffs) {
+        for (const [field, a, b] of [['credits', d.e_credits, d.g_credits], ['freeSwaps', d.e_free, d.g_free], ['moneyCents', d.e_money, d.g_money]]) {
+          if (num(a) !== num(b) && report.reconciliation.differences.length < 500) report.reconciliation.differences.push({ memberId: num(d.member_id), field, expected: num(a), got: num(b) });
+        }
       }
       if (dryRun) throw new DryRun();
     });
