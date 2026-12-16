@@ -67,6 +67,8 @@ export const STAMPS = [
   { id: 'top_wished_5', group: 'Special deliveries', name: 'Super Swapper', stat: 'topWished', at: 5, says: 'Mail 5 books from the club’s 10 most-wished, each one received.' },
   { id: 'long_wish_1', group: 'Special deliveries', name: 'Long-Awaited Wish', stat: 'longWishes', at: 1, says: 'Mail a book someone had waited a year or more for.' },
   { id: 'long_wish_5', group: 'Special deliveries', name: 'Keeper of Wishes', stat: 'longWishes', at: 5, says: 'Mail 5 books that someone had waited a year or more for.' },
+  { id: 'unique_wish_1', group: 'Special deliveries', name: 'Unique Wish', stat: 'uniqueWishes', at: 1, says: 'Mail a book only one or two members were wishing for, and have it arrive.' },
+  { id: 'unique_wish_10', group: 'Special deliveries', name: 'Finder of Rare Wishes', stat: 'uniqueWishes', at: 10, says: 'Fill 10 Unique Wishes. The Library Sale Helper shows which books they are.' },
   { id: 'first_post', group: 'Special deliveries', name: 'First Post', stat: 'firstPosts', at: 1, says: 'Be the first member ever to post a book on the new site, then mail it.' },
   { id: 'great_job_10', group: 'Special deliveries', name: 'Beautifully Wrapped', stat: 'greatJob', at: 10, says: '10 members said you did an extra great job with their book.' },
   { id: 'kudos_10', group: 'The club', name: 'Tip of the Hat', stat: 'kudos', at: 10, says: '10 established members tipped their hat to you.' },

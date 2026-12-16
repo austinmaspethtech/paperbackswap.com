@@ -312,7 +312,7 @@ export const TEMPLATES = {
 
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** Builds the plain-text and HTML bodies. Colors and font from design.md (yellow frame, blue button, Trebuchet). */
+/** Builds the plain-text and HTML bodies. Colors and font from design.md (steel-blue header, light-blue frame, Trebuchet; no yellow). */
 export function renderEmail(t, { site, unsubscribeUrl, choicesUrl, test }) {
   const button = t.button ? { label: t.button.label, url: site.replace(/\/$/, '') + t.button.path } : null;
   const footer = [
@@ -322,10 +322,10 @@ export function renderEmail(t, { site, unsubscribeUrl, choicesUrl, test }) {
   const testNote = test ? ['[Test site: this email came from the new PaperBackSwap test site.]', ''] : [];
   const text = [...testNote, ...t.lines, '', ...(button ? [`${button.label}: ${button.url}`, ''] : []), ...SIGN_OFF, '', '--', ...footer].join('\n');
   const p = (s) => `<p style="margin:0 0 14px;font-size:18px;line-height:1.5;color:#000">${escHtml(s)}</p>`;
-  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#FFFFCC">
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#F9FAFB">
 <div style="max-width:600px;margin:0 auto;padding:16px;font-family:'Trebuchet MS',Arial,sans-serif">
-<div style="background:#FFCC33;border-radius:8px 8px 0 0;padding:12px 18px;font-size:20px;font-weight:bold;color:#000">PaperBackSwap</div>
-<div style="background:#FFFFFF;border:3px solid #FFCC33;border-top:0;border-radius:0 0 8px 8px;padding:20px 18px">
+<div style="background:#336699;border-radius:8px 8px 0 0;padding:12px 18px;font-size:20px;font-weight:bold;color:#FFFFFF">PaperBackSwap</div>
+<div style="background:#FFFFFF;border:2px solid #99CCFF;border-top:0;border-radius:0 0 8px 8px;padding:20px 18px">
 ${test ? `<p style="margin:0 0 14px;font-size:15px;color:#595959">Test site: this email came from the new PaperBackSwap test site.</p>` : ''}
 ${t.lines.map(p).join('\n')}
 ${button ? `<p style="margin:22px 0"><a href="${escHtml(button.url)}" style="background:#0066CC;color:#FFFFFF;text-decoration:none;font-size:18px;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">${escHtml(button.label)}</a></p>` : ''}

@@ -116,4 +116,4 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
   - Gatherings are in public places only. Venues with street numbers are refused, and only signed-in members see gatherings.
   - Videos are the member's own YouTube videos. They are embedded with youtube-nocookie and load only when the member presses play.
   - Book Clubs are forums by interest. [Austin]
-
+- **No yellow anywhere** on the site or in emails. Banners, tips, panels, the Member Card edge, map highlights and the Wish Granted confetti use the current site's blues instead. This supersedes "yellow as an accent" above and design.md v1.1's yellow frames. [Austin, Dec 16]

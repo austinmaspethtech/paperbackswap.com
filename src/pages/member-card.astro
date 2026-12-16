@@ -120,7 +120,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       : 'Nothing to mail today. Happy reading.';
     document.querySelector('[data-tomail]').innerHTML = s.toMail.length ? s.toMail.map((t, i) => `<li><strong><em>${by[t.slug].title}</em></strong> to ${t.to}, requested ${t.requestedOn}. <button class="btn btn-primary" data-mailed="${i}">Mailed</button></li>`).join('') : '<li>Nothing to mail right now.</li>';
     document.querySelector('[data-ontheway]').innerHTML = s.onTheWay.length ? s.onTheWay.map((t, i) => `<li><strong><em>${by[t.slug].title}</em></strong> from ${t.from}. Did it arrive? One click lets the sender know, and they earn their credit. <button class="btn btn-primary" data-received="${i}">Mark as received</button></li>`).join('') : '<li>Nothing on the way yet.</li>';
-    document.querySelectorAll('[data-col]').forEach((th) => th.style.background = th.dataset.col === s.membership ? 'var(--brand-yellow-soft)' : '');
+    document.querySelectorAll('[data-col]').forEach((th) => th.style.background = th.dataset.col === s.membership ? 'var(--accent-soft)' : '');
   }
   if (!isLive()) render(); // the real site draws the signed-in member's card instead
   document.addEventListener('click', (e) => {
