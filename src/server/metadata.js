@@ -153,7 +153,9 @@ function shape(r) {
 export async function reviewsFor(db, workId, limit = 20) {
   const r = one(await db.query(`SELECT ratings, average FROM work_ratings WHERE work_id = $1`, [workId]));
   const list = await db.query(
-    `SELECT r.rating, r.body, r.created_at, coalesce(m.nickname, m.first_name) AS by FROM reviews r JOIN members m ON m.id = r.member_id
+    `SELECT r.id, r.rating, r.body, r.created_at, coalesce(m.nickname, m.first_name) AS by,
+            (SELECT count(*)::int FROM review_helpful h WHERE h.review_id = r.id) AS helpful
+     FROM reviews r JOIN members m ON m.id = r.member_id
      WHERE r.work_id = $1 AND NOT r.hidden ORDER BY r.created_at DESC LIMIT $2`, [workId, limit]);
-  return { ratings: r ? Number(r.ratings) : 0, average: r ? Number(r.average) : null, reviews: list.map((x) => ({ rating: x.rating, body: x.body, by: x.by, on: new Date(x.created_at).toISOString().slice(0, 10) })) };
+  return { ratings: r ? Number(r.ratings) : 0, average: r ? Number(r.average) : null, reviews: list.map((x) => ({ id: Number(x.id), rating: x.rating, body: x.body, by: x.by, helpful: x.helpful, on: new Date(x.created_at).toISOString().slice(0, 10) })) };
 }

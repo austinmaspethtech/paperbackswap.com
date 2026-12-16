@@ -30,6 +30,14 @@ const [w] = await db.query(`INSERT INTO works (title, author) VALUES ('To Kill a
 await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ('9780061120084', $1, 'paperback')`, [w.id]);
 await h.post(sam, '9780061120084');
 await db.query(`INSERT INTO causes (slug, name, description) VALUES ('sample', 'Sample: School libraries', 'Sample cause.')`);
+// Stamps and the Honor Roll: both members have been in the club a while; Sam is on the Honor Roll,
+// has a review on the book and a forum topic that Rosa can mark helpful and thank.
+await db.query(`UPDATE members SET joined_on = '2020-01-01' WHERE id IN ($1, $2)`, [rosa, sam]);
+await db.query(`UPDATE members SET honor_roll = true WHERE id = $1`, [sam]);
+await db.query(`INSERT INTO reviews (work_id, member_id, rating, body) VALUES ($1, $2, 5, $3)`, [w.id, sam,
+  'Sample review: I read this every few years and it gets better each time. Scout’s voice is the heart of it, and the courtroom chapters still hold up. A good one to pass along.']);
+const [topicRow] = await db.query(`INSERT INTO forum_topics (forum_id, member_id, title) SELECT id, $1, 'Sample: what are you reading?' FROM forums WHERE slug = 'reading' RETURNING id`, [sam]);
+await db.query(`INSERT INTO forum_posts (topic_id, member_id, body) VALUES ($1, $2, 'Sample: I just started a long mystery series. Any favorites?')`, [topicRow.id, sam]);
 
 // ---------- Server ----------
 const mailer = outboxMailer(db);
@@ -220,6 +228,30 @@ try {
   await page.waitForSelector('[data-member-area]:not([hidden])');
   check('history lists the request', (await text('[data-ledger]')).includes('Requested a book'));
 
+  // Stamps, Helpful and Thank you, the Honor Roll and spotlights (Rosa's swap is finished now).
+  await go('book/to-kill-a-mockingbird/');
+  await page.waitForSelector('[data-helpful]');
+  await page.click('[data-helpful]');
+  await page.waitForSelector('[data-helpful][aria-pressed="true"]');
+  check('marks a review helpful', (await text('[data-review-list]')).includes('1 member found this helpful'));
+  await go(`community/?topic=${topicRow.id}`);
+  await page.waitForSelector('[data-thank]');
+  await page.click('[data-thank]');
+  await page.waitForSelector('[data-thank][aria-pressed="true"]');
+  check('thanks a forum post', (await text('[data-forum-body]')).includes('1 member says thank you'));
+  await go('stamps/');
+  await page.waitForSelector('[data-worm]:not([hidden])');
+  check('Stamps page shows the member’s own Bookworm', (await text('[data-worm]')).includes('Little Bookworm') && (await text('[data-stamp-id="received_1"]')).includes('Earned'));
+  await go('library-card/');
+  await page.waitForFunction(() => document.querySelectorAll('[data-stamps] li').length > 0);
+  check('Library Card shows Stamps', (await text('[data-stamps]')).toLowerCase().includes('first book received'));
+  await go('honor-roll/');
+  await page.waitForFunction(() => document.querySelector('[data-list="mailed"]').textContent.includes('SampleSam'));
+  check('Honor Roll lists the members who chose it', !(await text('[data-lists]')).includes('SampleRosa'));
+  await go('');
+  await page.waitForFunction(() => document.querySelector('[data-spotlights]').textContent.includes('Member of the Week'));
+  check('home shows this week at the club', (await text('[data-spotlights]')).includes('SampleSam'));
+
   await go('nope/deeper/');
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
@@ -227,7 +259,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

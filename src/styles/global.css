@@ -161,3 +161,20 @@ fieldset { min-width: 0; max-width: 100%; }
 fieldset label { overflow-wrap: anywhere; }
 input, select, textarea { max-width: 100%; box-sizing: border-box; }
 .nav a:focus-visible { outline: 3px solid var(--brand-yellow); outline-offset: -5px; box-shadow: inset 0 0 0 5px var(--ink); }
+
+/* Stamps, the Bookworm and the Honor Roll */
+.bookworm { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.bookworm-pic svg { max-width: 100%; height: auto; }
+.stamp-list { list-style: none; padding: 0; margin: 0; }
+.stamp-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.stamp-list li:not(.earned) .stamp { border-style: dashed; transform: none; background: var(--page-bg); }
+.earned-tag { color: var(--link); font-weight: bold; }
+.worm-stages { list-style: none; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.worm-stages li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
+.tabs button[aria-pressed="true"] { background: var(--brand-blue); color: var(--on-blue); }
+.spot-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.spot h3 { margin-top: 0; }
+.spot .kind { font-weight: bold; color: var(--link); text-transform: uppercase; font-size: var(--fs-fine); margin: 0; }
+.mark-btn { min-height: 44px; }
+.spot-grid .panel { margin-bottom: 0; }

@@ -5,6 +5,7 @@ import { ClubError, one, num } from './db.js';
 import { DEADLINES } from '../lib/rules.js';
 import { offerCopy, placeInLine, workForIsbn } from './club.js';
 import { lookupBook, toIsbn13 } from './metadata.js';
+import { maybeGiveWelcomeCredits } from './rewards.js';
 
 const name = (r, p) => r[`${p}_nick`] || r[`${p}_first`];
 const iso = (d) => (d ? new Date(d).toISOString() : null);
@@ -127,7 +128,8 @@ export async function postBook(db, memberId, raw, { note = null, format = 'paper
   const waiting = one(await db.query(`SELECT count(*)::int AS n FROM wishes WHERE work_id = $1 AND member_id <> $2`, [workId, memberId])).n;
   const offered = await offerCopy(db, num(c.id), now);
   await sendReminders(db, workId, memberId, isbn);
-  return { copyId: num(c.id), title: w.title, waiting, offered: offered.done === 'offered' || offered.done === 'auto_requested' };
+  const welcome = await maybeGiveWelcomeCredits(db, memberId, now);
+  return { copyId: num(c.id), title: w.title, waiting, offered: offered.done === 'offered' || offered.done === 'auto_requested', ...(welcome.given ? { welcomeCredits: welcome.credits } : {}) };
 }
 
 /** Take a copy off the shelf (not while someone's request for it is open). */

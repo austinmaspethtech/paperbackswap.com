@@ -1,6 +1,7 @@
 // Discussion Forums on the live site. Anyone can read; Standard and Limited members can post.
 // Views: the list of forums, one forum's topics (?forum=slug), or one topic (?topic=id).
 import { me, api, say, esc, when } from '../lib/api.js';
+const thanksLine = (n) => (n ? `${n} ${n === 1 ? 'member says' : 'members say'} thank you` : '');
 
 const $ = (s) => document.querySelector(s);
 const box = () => $('[data-live-forums]');
@@ -34,7 +35,8 @@ async function show() {
           <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
-            : ''}</p>` : ''}</li>`).join('')}</ol>
+            : `<button type="button" class="btn btn-plain mark-btn" data-thank="${x.id}" aria-pressed="${!!x.thanked}" aria-label="Thank ${esc(x.by)} for post #${x.id}">${x.thanked ? '✓ Thanked' : 'Thank you'}</button>`}
+            <span class="muted" data-thanks-n="${x.id}">${thanksLine(x.thanks)}</span></p>` : (x.thanks ? `<p class="muted">${thanksLine(x.thanks)}</p>` : '')}</li>`).join('')}</ol>
         ${t.locked ? '<p>This topic is closed to new replies.</p>' : member ? `<form data-reply-live><p><label for="rbody">Your reply</label><br><textarea id="rbody" rows="4" style="width:100%" maxlength="5000" required></textarea></p><p><button class="btn btn-primary">Post reply</button></p></form>` : signInLine()}`;
     }
   } else if (p.get('forum')) {
@@ -82,6 +84,17 @@ show().then((ok) => {
     const edit = e.target.closest('[data-edit]');
     const rm = e.target.closest('[data-remove-post]');
     const save = e.target.closest('[data-save-edit]');
+    const thank = e.target.closest('[data-thank]');
+    if (thank) {
+      const on = thank.getAttribute('aria-pressed') !== 'true';
+      const r = await api(`posts/${thank.dataset.thank}/thanks`, { method: 'POST', body: { on } });
+      if (!r.ok) { if (msg) msg.textContent = say(r); return; }
+      thank.setAttribute('aria-pressed', String(on));
+      thank.textContent = on ? '✓ Thanked' : 'Thank you';
+      const n = box().querySelector(`[data-thanks-n="${thank.dataset.thank}"]`);
+      if (n) n.textContent = thanksLine(r.data.thanks);
+      return;
+    }
     if (quote) {
       const li = quote.closest('[data-post]');
       const who = li.querySelector('strong').textContent;

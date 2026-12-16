@@ -1,6 +1,7 @@
 // My Library Card on the real site: requests to answer and mail, books mailed and on the way.
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
+import { bookwormSvg } from '../lib/bookworm.js';
 
 const $ = (s) => document.querySelector(s);
 const btn = (id, to, label, book, cls = 'btn-primary') =>
@@ -92,7 +93,20 @@ async function render(m) {
   $('[data-name]').textContent = m.member.nickname || m.member.firstName;
   const level = MEMBERSHIPS[m.member.level]?.label || 'Member';
   $('[data-meta]').textContent = [`${level} member`, m.member.joinedOn && `member since ${new Date(m.member.joinedOn + 'T12:00:00').getFullYear()}`, m.member.vacation && 'on Vacation Hold'].filter(Boolean).join(' · ');
-  $('[data-stamps]').innerHTML = '';
+  api('stamps').then((st) => {
+    if (!st.ok) { $('[data-stamps]').innerHTML = ''; return; }
+    const d = st.data;
+    $('[data-stamps]').innerHTML = d.stamps.map((x) => `<li class="stamp">${esc(x.name)}</li>`).join('');
+    $('[data-card-worm-pic]').innerHTML = bookwormSvg(d.bookworm.stage, 150);
+    $('[data-card-worm-name]').textContent = d.bookworm.name;
+    $('[data-card-worm-line]').textContent = `${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} so far.${d.bookworm.nextName ? ` ${d.bookworm.toGrow} more to grow into a ${d.bookworm.nextName}.` : ''}`;
+    const w = d.welcome;
+    const wl = $('[data-card-welcome]');
+    if (w?.eligible && !w.given) {
+      wl.hidden = false;
+      wl.textContent = `Your ${w.credits} Welcome Credits are set aside. ${w.steps.filter((x) => !x.done).map((x) => x.text + (x.of ? ` (${x.have} of ${x.of} so far)` : '')).join(', and ')}, and they’re added to your balance.`;
+    }
+  });
   $('[data-note]').textContent = note(toSend, toMe);
   $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
   $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';

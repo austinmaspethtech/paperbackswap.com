@@ -78,7 +78,14 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 
 - Stripe review (Dec 16, after Austin asked for Payments, Connect and Tax): **Connect is not used.** Members never pay each other money (swaps are credits, Box-O-Books is box for box) and the PBS Market sells PBS's own stock, so there is nobody to pay out to; Connect would add identity checks and fees for no gain. Revisit only if members ever sell to each other for cash. **Stripe Tax is built but off** (`STRIPE_TAX`) until PBS's accountant says which sales owe sales tax. Checkout and refunds use idempotency keys; expired sessions close the payment; a paid session whose amount doesn't match is not credited. [Builder]
 
+- **Member rewards** (Dec 16, Austin asked for them; details in `docs/features/stamps-and-honor-roll.md`): Stamps, the Bookworm, the Honor Roll by week/month/year/all time, Member of the Week, Book of the Day/Week/Month, Hot Topic and Review of the Week, Helpful marks on reviews and Thank you on forum posts. Recognition only: no points, no cash value, counted fresh from real activity so moderation removes what spam earned. Marks count only from members 30+ days in with a finished swap. Member-facing words follow the voice guide (Stamps, Honor Roll; never points, leaderboard, unlock). [Builder, for Austin]
+- **The new-member bonus becomes Welcome Credits**: 2 Book Credits set aside and shown at joining, added once the member has posted 10 books AND their first mailed book is marked received (no problem) by a member 30+ days in, at a different address. Once per member, once per home. Replaces "2 credits at 10 books posted". Liese to confirm (questions.md #32). [Austin asked for a sign-up reward tied to really mailing; Builder chose the rules]
+- **Member of the Week earns 1 Book Credit**, only when staff choose them, once a week. The only other credit reward. [Builder]
+- Migration numbers 200–249 belong to the rewards work. [Builder]
+
 ## Placeholders in use, not confirmed by Austin
 - Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)
 - Swap Fees are not refunded when a request is canceled. (unconfirmed, see docs/questions.md #24)
+- The new-member bonus is 2 Welcome Credits, set aside at joining and added once the member has posted 10 books and their first mailed book has arrived without a problem (once per home). This replaces paying at 10 books posted, so the bonus can't be farmed by posting books never mailed. [Builder, from the rewards design; Dec 16]
+- Threads B (sign-in and joining), C (payments, postage, email) and the rewards thread (Stamps, Honor Roll) are merged into `rebuild-test-site`. Migration ranges: below 100 main, 100–149 sign-in, 150–199 payments, 200+ rewards. [Builder]

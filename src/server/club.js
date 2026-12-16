@@ -4,6 +4,7 @@
 import { openRequest, moveRequest, overdue } from '../lib/ledger.js';
 import { DEADLINES, MEMBERSHIPS } from '../lib/rules.js';
 import { ClubError, one, num } from './db.js';
+import { maybeGiveWelcomeCredits } from './rewards.js';
 
 const OPEN = ['requested', 'accepted', 'mailed'];
 const OPEN_SQL = `('requested', 'accepted', 'mailed')`; // inlined: a fixed list, never member input
@@ -96,12 +97,14 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
 export async function moveRequestTo(db, actor, requestId, to, now = new Date(), extra = {}) {
   const role = ACTOR[to];
   if (!role) throw new ClubError('bad_status');
+  let senderId = null;
   const freed = await db.tx(async (t) => {
     const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
     if (!r) throw new ClubError('not_found', 404);
     const req = { id: num(r.id), requesterId: num(r.requester_id), senderId: num(r.sender_id), creditsHeld: r.credits_held, status: r.status };
     const allowed = actor === 'system' ? role === 'system' : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
     if (!allowed) throw new ClubError('not_yours', 403);
+    senderId = req.senderId;
     let plan;
     try { plan = moveRequest(req, to); } catch { throw new ClubError('bad_status', 409); }
 
@@ -131,6 +134,8 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     return null;
   });
   if (freed) await offerCopy(db, freed, now);
+  // A book arrived: the sender may now have earned their Welcome Credits.
+  if (to === 'received' && senderId) await maybeGiveWelcomeCredits(db, senderId, now);
   return { status: to };
 }
 

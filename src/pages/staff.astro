@@ -91,6 +91,28 @@ import Base from '../layouts/Base.astro';
     </section>
 
     <section class="panel">
+      <h2>Spotlights</h2>
+      <p class="muted">What the home page shows this week. Anything you don’t choose is worked out from club activity. Choosing a Member of the Week gives them 1 Book Credit, once a week.</p>
+      <ul data-spots></ul>
+      <h3>Member of the Week suggestions</h3>
+      <p class="muted">Most active over the last 7 days, among members on the Honor Roll.</p>
+      <ul data-spot-suggest></ul>
+      <form data-spot-form style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p><label for="sp-kind">Spotlight</label><br /><select id="sp-kind">
+          <option value="member_week">Member of the Week (member number)</option>
+          <option value="book_day">Book of the Day (ISBN)</option>
+          <option value="book_week">Book of the Week (ISBN)</option>
+          <option value="book_month">Book of the Month (ISBN)</option>
+          <option value="topic_week">Hot Topic (topic number)</option>
+          <option value="review_week">Review of the Week (review number)</option>
+        </select></p>
+        <p><label for="sp-id">Member number, ISBN, topic or review number</label><br /><input id="sp-id" required style="width:14em" /></p>
+        <p style="flex:1;min-width:200px"><label for="sp-note">A line for the home page</label><br /><input id="sp-note" required minlength="3" maxlength="300" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Choose</button></p>
+      </form>
+    </section>
+
+    <section class="panel">
       <h2>Staff log</h2>
       <ul data-log></ul>
     </section>

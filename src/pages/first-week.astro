@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { NEW_MEMBER_BONUS } from '../lib/rules.js';
 ---
 <Base title="Your First Week">
   <h1>Your First Week</h1>
@@ -7,6 +8,11 @@ import Base from '../layouts/Base.astro';
   <div class="panel">
     <ul class="check" data-list></ul>
     <p data-progress></p>
+  </div>
+  <div class="panel" data-welcome>
+    <h2>Your Welcome Credits</h2>
+    <p data-welcome-text>Every new member has {NEW_MEMBER_BONUS.credits} Welcome Credits set aside on their Library Card. They’re added to your balance once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
+    <p class="muted">Why wait for a book to arrive? Every Book Credit in the club stands for a book a member really mailed. Waiting for your first one keeps it that way for everyone.</p>
   </div>
   <div class="panel" data-sample-only>
     <h2>A note from your Tour Guide <span class="sample">Sample</span></h2>
@@ -25,14 +31,15 @@ import Base from '../layouts/Base.astro';
     const n = items.filter((i) => i[1]).length;
     document.querySelector('[data-progress]').textContent = `${n} of ${items.length} done. There’s no rush.`;
   };
-  const post = `Post ${NEW_MEMBER_BONUS.postAtLeast} books to your Bookshelf (we’ll add ${NEW_MEMBER_BONUS.credits} Book Credits to start you off)`;
+  const post = `Post ${NEW_MEMBER_BONUS.postAtLeast} books to your Bookshelf`;
+  const mail = `Mail your first book (when it arrives, your ${NEW_MEMBER_BONUS.credits} Welcome Credits are added)`;
   if (!isLive()) {
     const s = getState();
     draw([
       [post, s.bookshelf.length >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
       ['Add 10 books to your Wish List', s.wishes.length >= 10, '/find/'],
       ['Say hello in the forums', !!s.saidHello, '/community/'],
-      ['Mail your first book', s.booksMailed > 0, '/library-card/'],
+      [mail, s.booksMailed > 0, '/library-card/'],
       ['Check your mailing address', false, '/account/'],
     ]);
   } else {
@@ -41,14 +48,19 @@ import Base from '../layouts/Base.astro';
         document.querySelector('[data-progress]').innerHTML = `<a href="${L('/sign-in/')}">Sign in</a> to see your own checklist.`;
         return;
       }
-      const [shelf, wishes, hist, acct] = await Promise.all([api('bookshelf'), api('wishes'), api('history'), api('account')]);
+      const [shelf, wishes, hist, acct, st] = await Promise.all([api('bookshelf'), api('wishes'), api('history'), api('account'), api('stamps')]);
       draw([
         [post, (shelf.data?.length || 0) >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
         ['Add 10 books to your Wish List', (wishes.data?.length || 0) >= 10, '/find/'],
-        ['Say hello in the forums', false, '/community/'],
-        ['Mail your first book', (hist.data?.totals?.sent || 0) > 0, '/library-card/'],
+        ['Say hello in the forums', !!st.data?.stats?.saidHello, '/community/'],
+        [mail, (hist.data?.totals?.sent || 0) > 0, '/library-card/'],
         ['Check your mailing address', !!acct.data?.address, '/account/'],
       ]);
+      const w = st.data?.welcome;
+      const box = document.querySelector('[data-welcome-text]');
+      if (!w || !w.eligible) document.querySelector('[data-welcome]').hidden = true;
+      else if (w.given) box.textContent = `Your ${w.credits} Welcome Credits are on your Library Card. Welcome to the club.`;
+      else box.textContent = `Your ${w.credits} Welcome Credits are set aside for you. ${w.steps.map((x) => (x.done ? '✓ ' : '○ ') + x.text + (x.of && !x.done ? ` (${x.have} of ${x.of} so far)` : '')).join('. ')}.`;
     });
   }
 </script>

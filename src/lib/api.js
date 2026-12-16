@@ -124,6 +124,9 @@ export const SAY = {
   type_close: 'Please type the word CLOSE to confirm.',
   swaps_open: 'You have swaps in progress. Please finish them first, so nobody is left waiting for a book.',
   balances_changed: 'Your balances changed a moment ago. Please look over what you’d leave behind once more.',
+  own_review: 'That’s your own review. Other members can mark it helpful.',
+  own_post: 'That’s your own post. Other members can thank you for it.',
+  not_on_honor_roll: 'That member hasn’t chosen to be on the Honor Roll, so they can’t be Member of the Week.',
 };
 export const say = (r) => SAY[r.data?.error] || SAY.server;
 

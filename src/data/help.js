@@ -7,7 +7,8 @@ const fee = `${Math.round(PRICES.swapFee * 100)}¢`;
 export const HELP = [
   ['Getting started', [
     ['How does PaperBackSwap work?', 'Post the books you’re done with. When a member requests one, you mail it and pay that postage. When it arrives you earn a Book Credit, and you can spend it on any book in the club, mailed to you free by its owner.', 'start join basics'],
-    ['What do I get for joining?', `Post at least ${NEW_MEMBER_BONUS.postAtLeast} books and we’ll add ${NEW_MEMBER_BONUS.credits} Book Credits to start you off. Your First Week page walks you through it.`, 'bonus new member credits'],
+    ['What do I get for joining?', `${NEW_MEMBER_BONUS.credits} Welcome Credits, set aside on your Library Card the day you join. They’re yours to spend once you’ve posted ${NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived. That way the club’s credits always stand for books really mailed. Your First Week page walks you through it.`, 'bonus new member welcome credits join'],
+    ['What are Stamps and the Bookworm?', 'Stamps go on your Library Card for the things that make the club work: mailing books, writing reviews other members find helpful, and being a good neighbor in the forums. Your Bookworm grows as you collect them. Stamps are for fun and thanks. They aren’t worth credits or money and can’t be traded.', 'stamps bookworm badges honor roll'],
     ['Who can join?', 'Readers in the United States, including APO, FPO and DPO military addresses.', 'join country military apo fpo'],
     ['What’s the Golden Book Rule?', 'Only post a book you’d be happy to get in your own mailbox: no missing pages, water damage, smoke smell or heavy marking.', 'condition rule'],
   ]],

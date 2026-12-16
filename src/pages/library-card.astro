@@ -3,6 +3,11 @@ import Base from '../layouts/Base.astro';
 import { books } from '../data/catalog.js';
 import { MEMBERSHIPS, DEADLINES } from '../lib/rules.js';
 import { rootFor, linkFrom } from '../lib/link.js';
+import { stampsFor, bookwormFor } from '../lib/rewards.js';
+import { SAMPLE_STAMP_STATS } from '../lib/sample.js';
+import { bookwormSvg } from '../lib/bookworm.js';
+const sampleStamps = stampsFor(SAMPLE_STAMP_STATS).earned;
+const sampleWorm = bookwormFor(sampleStamps.length);
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="My Library Card" current="/library-card/">
@@ -18,6 +23,19 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <div class="panel"><p class="muted">PBS Money</p><p class="hero-num" data-money></p></div>
     <div class="panel"><p class="muted">Wishes granted</p><p class="hero-num" data-granted></p></div>
   </div>
+
+  <section class="panel" aria-labelledby="worm-h">
+    <h2 id="worm-h">Your Bookworm <span class="sample" data-sample-only>Sample</span></h2>
+    <div class="bookworm">
+      <div class="bookworm-pic" data-card-worm-pic set:html={bookwormSvg(sampleWorm.stage, 150)}></div>
+      <div>
+        <p><strong data-card-worm-name>{sampleWorm.name}</strong></p>
+        <p data-card-worm-line>{sampleStamps.length} Stamps so far. {sampleWorm.toGrow} more to grow into a {sampleWorm.nextName}.</p>
+        <p data-card-welcome hidden></p>
+        <p><a href={L('/stamps/')}>See your Stamps</a> · <a href={L('/honor-roll/')}>Honor Roll</a></p>
+      </div>
+    </div>
+  </section>
 
   <section class="panel">
     <h2>A note from the Librarian</h2>
@@ -69,12 +87,15 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   import { MEMBERSHIPS } from '../lib/rules.js';
   import '../live/library-card.js';
   import { isLive } from '../lib/api.js';
+  import { stampsFor } from '../lib/rewards.js';
+  import { SAMPLE_STAMP_STATS } from '../lib/sample.js';
+  const SAMPLE_STAMP_NAMES = stampsFor(SAMPLE_STAMP_STATS).earned.map((x) => x.name);
   const books = JSON.parse(document.getElementById('catalog').textContent);
   const by = Object.fromEntries(books.map((b) => [b.slug, b]));
   function render() {
     const s = getState();
     document.querySelector('[data-meta]').textContent = `${s.town} · Member since ${s.since} · ${MEMBERSHIPS[s.membership].label}`;
-    document.querySelector('[data-stamps]').innerHTML = s.stamps.map((x) => `<li class="stamp">${x}</li>`).join('');
+    document.querySelector('[data-stamps]').innerHTML = SAMPLE_STAMP_NAMES.map((x) => `<li class="stamp">${x}</li>`).join('');
     document.querySelector('[data-credits]').textContent = s.credits;
     document.querySelector('[data-money]').textContent = `$${s.pbsMoney.toFixed(2)}`;
     document.querySelector('[data-granted]').textContent = s.wishesGranted;

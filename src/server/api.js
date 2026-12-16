@@ -2,7 +2,7 @@
 // Each route says who may use it: anyone ('public'), a signed-in member, or staff.
 import { ClubError, num } from './db.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState } from './auth.js';
-import { startJoin, finishJoin, maybeGiveNewMemberBonus, AGREEMENT } from './join.js';
+import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
@@ -15,6 +15,7 @@ import * as svc from './services.js';
 import * as acct from './account.js';
 import * as msg from './messages.js';
 import { KIOSK_ROUTES } from './kiosk-routes.js';
+import * as rw from './rewards.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
 export const API_HEADERS = {
@@ -123,9 +124,8 @@ const ROUTES = [
   ['POST', `/api/offers/${ID}`, 'member', async (c) => json(await answerOffer(c.db, c.me.id, num(c.m[1]), String(c.body.action), c.now))],
   ['GET', '/api/bookshelf', 'member', async (c) => json(await myShelf(c.db, c.me.id))],
   ['POST', '/api/bookshelf', 'member', async (c) => {
-    const out = await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now });
-    const bonus = await maybeGiveNewMemberBonus(c.db, c.me.id, c.now);
-    return json(bonus.given ? { ...out, bonusCredits: bonus.credits } : out);
+    // Welcome Credits are checked inside postBook (and when a mailed book arrives): src/server/rewards.js.
+    return json(await postBook(c.db, c.me.id, c.body.isbn, { note: c.body.note, format: c.body.format || 'paperback', lookup: { fetch: c.fetch, env: c.env }, now: c.now }));
   }],
   ['POST', `/api/bookshelf/${ID}/remove`, 'member', async (c) => json(await removeFromShelf(c.db, c.me.id, num(c.m[1]), c.now))],
 
@@ -184,6 +184,16 @@ const ROUTES = [
   ['GET', `/api/requests/${ID}/wrapper`, 'member', async (c) => json(await msg.wrapper(c.db, c.me.id, num(c.m[1])))],
   ['GET', '/api/top-100', 'public', async (c) => json(await acct.top100(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/honor-roll', 'public', async (c) => json(await acct.honorRoll(c.db), 200, { 'cache-control': 'public, max-age=600' })],
+  // Stamps, the Honor Roll, spotlights, Helpful and Thank you, Welcome Credits.
+  ['GET', '/api/stamps', 'member', async (c) => json(await rw.myStamps(c.db, c.me.id, c.now))],
+  ['GET', '/api/members/([A-Za-z0-9 ._%-]{2,90})/stamps', 'public', async (c) => json(await rw.memberStamps(c.db, decodeURIComponent(c.m[1]), c.now), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/honor-rolls', 'public', async (c) => json(await rw.honorRolls(c.db, c.url.searchParams.get('period') || 'month', c.now), 200, { 'cache-control': 'public, max-age=300' })],
+  ['GET', '/api/spotlights', 'public', async (c) => json(await rw.spotlights(c.db, c.now), 200, { 'cache-control': 'public, max-age=300' })],
+  ['POST', `/api/reviews/${ID}/helpful`, 'member', async (c) => json(await rw.markHelpful(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
+  ['GET', `/api/works/${ID}/my-helpful`, 'member', async (c) => json({ reviewIds: await rw.myHelpful(c.db, c.me.id, num(c.m[1])) })],
+  ['POST', `/api/posts/${ID}/thanks`, 'member', async (c) => json(await rw.thankPost(c.db, c.me.id, num(c.m[1]), c.body.on !== false, c.now))],
+  ['GET', '/api/admin/spotlights', 'staff', async (c) => json({ current: await rw.spotlights(c.db, c.now), suggestions: await rw.memberOfWeekSuggestions(c.db, c.now) })],
+  ['POST', '/api/admin/spotlights', 'staff', async (c) => json(await rw.chooseSpotlight(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
   // Kiosk, gift certificates, Printable Postage and email choices (src/server/kiosk-routes.js).
   ...KIOSK_ROUTES(json),

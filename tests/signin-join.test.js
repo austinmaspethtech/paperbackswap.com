@@ -5,7 +5,8 @@ import { freshDb } from './helpers/pgdb.js';
 import { outboxMailer } from '../src/server/mail.js';
 import { passwordSignIn, startReset, finishReset, changePassword, memberForSession, passwordState } from '../src/server/auth.js';
 import { hashPassword, verifyPassword, needsRehash, passwordProblem } from '../src/server/passwords.js';
-import { startJoin, finishJoin, maybeGiveNewMemberBonus } from '../src/server/join.js';
+import { startJoin, finishJoin } from '../src/server/join.js';
+import { postBook } from '../src/server/member.js';
 import { closingPreview, closeAccount } from '../src/server/closing.js';
 import { passesHumanCheck } from '../src/server/human.js';
 import { requestCopy } from '../src/server/club.js';
@@ -214,29 +215,13 @@ describe('joining', () => {
   });
 });
 
-describe('new-member bonus', () => {
-  it('pays 2 credits once, at 10 books on the shelf, only to members who joined on the new site', async () => {
-    const a = await h.member('a');
-    await h.db.query(`UPDATE members SET bonus_eligible = true WHERE id = $1`, [a]);
-    const old = await h.member('old'); // an imported member: not eligible
-    const { isbn } = await h.work();
-    for (let i = 0; i < 9; i++) { await h.post(a, isbn); await h.post(old, isbn); }
-    expect(await maybeGiveNewMemberBonus(h.db, a, T0)).toMatchObject({ given: false, posted: 9 });
-    await h.post(a, isbn); await h.post(old, isbn);
-    expect(await maybeGiveNewMemberBonus(h.db, a, T0)).toEqual({ given: true, credits: 2 });
-    expect(await maybeGiveNewMemberBonus(h.db, a, T0)).toEqual({ given: false });
-    expect(await maybeGiveNewMemberBonus(h.db, old, T0)).toEqual({ given: false });
-    expect((await h.credits(a)).credits).toBe(2);
-    expect((await h.credits(old)).credits).toBe(0);
-  });
-
-  it('does not count books taken down without being mailed', async () => {
+describe('new-member bonus (Welcome Credits)', () => {
+  it('is set aside at joining but not paid for posting 10 books alone (needs a first mailed book too; see rewards tests)', async () => {
     const a = await h.member('a');
     await h.db.query(`UPDATE members SET bonus_eligible = true WHERE id = $1`, [a]);
     const { isbn } = await h.work();
-    for (let i = 0; i < 10; i++) await h.post(a, isbn);
-    await h.db.query(`UPDATE posted_copies SET removed_at = now() WHERE id IN (SELECT id FROM posted_copies WHERE member_id = $1 LIMIT 1)`, [a]);
-    expect(await maybeGiveNewMemberBonus(h.db, a, T0)).toMatchObject({ given: false, posted: 9 });
+    for (let i = 0; i < 10; i++) await postBook(h.db, a, isbn, { now: T0 });
+    expect((await h.credits(a)).credits).toBe(0);
   });
 });
 

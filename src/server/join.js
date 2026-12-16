@@ -96,24 +96,4 @@ export async function finishJoin(db, mailer, email, code, body, now = new Date()
   return { ...out, level: f.level, payNext: f.level !== 'alacarte' };
 }
 
-/**
- * New-member bonus: a member who joined on the new site gets 2 Book Credits once they have 10 books
- * on their Bookshelf (books taken down without being mailed don't count). Paid at most once.
- * Safe to call after every posting; returns { given: true, credits } the time it pays.
- */
-export async function maybeGiveNewMemberBonus(db, memberId, now = new Date()) {
-  const m = one(await db.query(`SELECT bonus_eligible, bonus_given_at FROM members WHERE id = $1 AND status = 'active'`, [memberId]));
-  if (!m || !m.bonus_eligible || m.bonus_given_at) return { given: false };
-  const n = one(await db.query(
-    `SELECT count(*)::int AS n FROM posted_copies pc WHERE pc.member_id = $1
-       AND (pc.removed_at IS NULL OR EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('mailed', 'received', 'received_with_problem', 'lost')))`,
-    [memberId])).n;
-  if (n < NEW_MEMBER_BONUS.postAtLeast) return { given: false, posted: n };
-  return db.tx(async (t) => {
-    const got = await t.query(`UPDATE members SET bonus_given_at = $2 WHERE id = $1 AND bonus_given_at IS NULL RETURNING id`, [memberId, now]);
-    if (!got.length) return { given: false };
-    await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'credit', $2, 'new_member_bonus', $3)`,
-      [memberId, NEW_MEMBER_BONUS.credits, now]);
-    return { given: true, credits: NEW_MEMBER_BONUS.credits };
-  });
-}
+// The new-member bonus is now Welcome Credits: see maybeGiveWelcomeCredits in src/server/rewards.js.

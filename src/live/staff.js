@@ -26,6 +26,19 @@ const EFFECT = {
 };
 const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
+async function spots() {
+  const r = await api('admin/spotlights');
+  if (!r.ok) return;
+  const c = r.data.current;
+  const line = (k, v, text) => `<li><strong>${k}:</strong> ${v ? `${esc(text(v))} <span class="muted">${v.chosen ? 'chosen by staff' : 'worked out'}</span>` : '<span class="muted">nothing yet</span>'}</li>`;
+  $('[data-spots]').innerHTML = [
+    line('Member of the Week', c.memberOfWeek, (v) => v.nickname),
+    line('Book of the Day', c.bookOfDay, (v) => v.title), line('Book of the Week', c.bookOfWeek, (v) => v.title), line('Book of the Month', c.bookOfMonth, (v) => v.title),
+    line('Hot Topic', c.hotTopic, (v) => `${v.title} (topic ${v.topicId})`), line('Review of the Week', c.reviewOfWeek, (v) => `${v.by} on ${v.book?.title} (review ${v.reviewId})`),
+  ].join('');
+  $('[data-spot-suggest]').innerHTML = r.data.suggestions.map((m) => `<li><strong>${esc(m.nickname)}</strong> (member ${m.memberId}): ${m.mailed} mailed, ${m.received} received, ${m.reviews} reviews, ${m.helpful} helpful marks, ${m.thanks} thank yous <button type="button" class="btn btn-plain" data-pick-member="${m.memberId}" aria-label="Choose ${esc(m.nickname)}">Choose</button></li>`).join('') || '<li>No one on the Honor Roll has been active this week yet.</li>';
+}
+
 async function overview() {
   const r = await api('admin/overview');
   if (!r.ok) return;
@@ -162,6 +175,23 @@ me().then(async (m) => {
     const r = await api('admin/market/items', { method: 'POST', body: { title: $('#mi-title').value, author: $('#mi-author').value, isbn: $('#mi-isbn').value || undefined, kind: $('#mi-kind').value, priceCents: Math.round(Number($('#mi-price').value) * 100), stock: Number($('#mi-stock').value), blurb: $('#mi-blurb').value, note: $('#mi-note').value } });
     tell(r.ok ? 'Added to the Market and logged.' : say(r));
     if (r.ok) { e.target.reset(); await ticketsAndLog(); }
+  });
+  spots();
+  $('[data-spot-suggest]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick-member]');
+    if (!b) return;
+    $('#sp-kind').value = 'member_week';
+    $('#sp-id').value = b.dataset.pickMember;
+    $('#sp-note').focus();
+  });
+  $('[data-spot-form]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const kind = $('#sp-kind').value;
+    const raw = $('#sp-id').value.trim();
+    const body = { kind, note: $('#sp-note').value, ...(kind.startsWith('book_') ? { isbn: raw } : { id: Number(raw) }) };
+    const r = await api('admin/spotlights', { method: 'POST', body });
+    tell(r.ok ? `Chosen and logged.${r.data.credited ? ' 1 Book Credit added for Member of the Week.' : ''}` : say(r));
+    if (r.ok) { e.target.reset(); await spots(); await ticketsAndLog(); }
   });
   $('[data-moderate]').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -2,11 +2,13 @@
 import Base from '../layouts/Base.astro';
 import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
-import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_MEMBERS } from '../lib/sample.js';
+import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const justPosted = books.filter((b) => b.copies > 0).slice(0, 6);
 const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
+const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
+const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.bookOfWeek], ['Book of the Month', SP.bookOfMonth]];
 ---
 <Base title="Home" current="/">
   <section class="panel">
@@ -17,6 +19,39 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
       <input id="q-home" type="search" name="q" placeholder="What are you looking for?" style="flex:1;min-width:200px" />
       <button class="btn btn-primary" type="submit">Find a book</button>
     </form>
+  </section>
+
+  <section aria-labelledby="spot" class="spotlights">
+    <h2 id="spot">This week at the club <span class="sample" data-sample-only>Sample</span></h2>
+    <div class="spot-grid" data-sample-only>
+      <div class="panel spot">
+        <p class="kind">Member of the Week</p>
+        <h3>{SP.memberOfWeek.nickname}</h3>
+        <p>{SP.memberOfWeek.note}</p>
+        <p><a href={L('/honor-roll/')}>The Honor Roll</a></p>
+      </div>
+      {sampleBooks.map(([kind, x]) => (
+        <div class="panel spot">
+          <p class="kind">{kind}</p>
+          <h3><a href={L(`/book/${x.slug}/`)}><em>{bySlug[x.slug].title}</em></a></h3>
+          <p class="muted">by {bySlug[x.slug].author}</p>
+          <p>{x.note}</p>
+        </div>
+      ))}
+      <div class="panel spot">
+        <p class="kind">Hot Topic</p>
+        <h3><a href={L('/community/')}>{SP.hotTopic.title}</a></h3>
+        <p>{SP.hotTopic.note}</p>
+      </div>
+      <div class="panel spot">
+        <p class="kind">Review of the Week</p>
+        <h3><a href={L(`/book/${SP.reviewOfWeek.slug}/`)}><em>{bySlug[SP.reviewOfWeek.slug].title}</em></a></h3>
+        <blockquote>“{SP.reviewOfWeek.excerpt}”</blockquote>
+        <p class="muted">{SP.reviewOfWeek.by} · {SP.reviewOfWeek.helpful} members found this helpful</p>
+      </div>
+    </div>
+    <div class="spot-grid" data-live-only data-spotlights><p>Loading…</p></div>
+    <p><a href={L('/honor-roll/')}>Honor Roll</a> · <a href={L('/stamps/')}>Stamps and your Bookworm</a></p>
   </section>
 
   <section aria-labelledby="how">
@@ -54,12 +89,7 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
     </ul>
   </section>
 
-  <div class="grid grid-2" style="margin-top:24px">
-    <section class="panel" aria-labelledby="honor" data-sample-only>
-      <h2 id="honor">December Honor Roll <span class="sample">Sample</span></h2>
-      <p><strong>Member of the Month: {SAMPLE_MEMBERS[2].name}</strong> of {SAMPLE_MEMBERS[2].town}, in the club since {SAMPLE_MEMBERS[2].since}. She mailed 38 books this month, every one wrapped like a gift.</p>
-      <p><a href={L(`/community/`)}>See the whole Honor Roll</a></p>
-    </section>
+  <div style="margin-top:24px">
     <section class="panel" aria-labelledby="numbers">
       <h2 id="numbers">The club in numbers</h2>
       <ul>
@@ -89,6 +119,19 @@ const mostWished = [...books].sort((a, b) => b.wishers - a.wishers).slice(0, 6);
   } else {
     me().then((m) => { if (m) greet(m.member.nickname || m.member.firstName, m.glance); });
     const root = document.documentElement.dataset.root;
+    api('spotlights').then((r) => {
+      const box = document.querySelector('[data-spotlights]');
+      const d = r.ok ? r.data : {};
+      const card = (kind, inner) => `<div class="panel spot"><p class="kind">${kind}</p>${inner}</div>`;
+      const book = (kind, b) => b && card(kind, `<h3><a href="${root}book/index.html?isbn=${esc(b.isbn)}"><em>${esc(b.title)}</em></a></h3><p class="muted">by ${esc(b.author)}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}`);
+      const cards = [
+        d.memberOfWeek && card('Member of the Week', `<h3>${esc(d.memberOfWeek.nickname)}</h3>${d.memberOfWeek.note ? `<p>${esc(d.memberOfWeek.note)}</p>` : ''}`),
+        book('Book of the Day', d.bookOfDay), book('Book of the Week', d.bookOfWeek), book('Book of the Month', d.bookOfMonth),
+        d.hotTopic && card('Hot Topic', `<h3><a href="${root}community/index.html?topic=${d.hotTopic.topicId}">${esc(d.hotTopic.title)}</a></h3><p class="muted">${esc(d.hotTopic.forum)} · ${plural(d.hotTopic.replies, 'reply', 'replies')}</p>${d.hotTopic.note ? `<p>${esc(d.hotTopic.note)}</p>` : ''}`),
+        d.reviewOfWeek && card('Review of the Week', `<h3><a href="${root}book/index.html?isbn=${esc(d.reviewOfWeek.book?.isbn)}"><em>${esc(d.reviewOfWeek.book?.title)}</em></a></h3><blockquote>“${esc(d.reviewOfWeek.excerpt)}”</blockquote><p class="muted">${esc(d.reviewOfWeek.by)} · ${plural(d.reviewOfWeek.helpful, 'member')} found this helpful</p>`),
+      ].filter(Boolean);
+      box.innerHTML = cards.join('') || '<p>The club’s picks show here once members start swapping.</p>';
+    });
     api('top-100').then((r) => {
       const box = document.querySelector('[data-most-wished]');
       const list = r.ok ? r.data.wished.slice(0, 6) : [];

@@ -26,6 +26,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [At-a-glance strip](at-a-glance-strip.md): Built with sample data. (approved Dec 16)
 - [Text-size control](text-size-control.md): Built; remembered per browser. (approved Dec 16)
 - [Never cut off book titles](never-cut-off-titles.md): Built and checked. (approved Dec 16)
+- [Stamps, Bookworm, Honor Roll, spotlights and Welcome Credits](stamps-and-honor-roll.md): Built (Dec 16, rewards branch). (approved Dec 16)
 
 ## Proposed (from member feedback, not approved)
 - [New arrivals in my favorite genres](new-arrivals-in-favorite-genres.md)
