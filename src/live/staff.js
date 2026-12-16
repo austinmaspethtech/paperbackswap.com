@@ -73,7 +73,7 @@ async function overview() {
   const last = lc.ok && lc.data[0];
   if (last) {
     $('[data-ledger-check]').innerHTML = last.ok
-      ? `All balanced on ${esc(when(last.ranAt))}. ${esc(last.creditsTotal)} credits on Library Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
+      ? `All balanced on ${esc(when(last.ranAt))}. ${esc(last.creditsTotal)} credits on Member Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
       : `<strong>Needs a look (${esc(when(last.ranAt))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
   }
 }

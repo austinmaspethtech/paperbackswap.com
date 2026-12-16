@@ -193,7 +193,7 @@ describe('memberships', () => {
 });
 
 describe('gift certificates', () => {
-  it('emails a code to a friend, who redeems it once onto their Library Card', async () => {
+  it('emails a code to a friend, who redeems it once onto their Member Card', async () => {
     const buyer = await h.member('buyer');
     const friend = await h.member('friend');
     const id = await payByTestCard(buyer, { item: 'gift', gift: { kind: 'credits_5', toEmail: 'sample-friend@example.test', toName: 'Friend', fromName: 'Sample Buyer', note: 'Happy reading' } });

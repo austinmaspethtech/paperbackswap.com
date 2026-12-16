@@ -1,20 +1,44 @@
-/* The ONE theme file (design.md §4). No colors anywhere else. */
+/* The ONE theme file (design.md §4). No colors anywhere else.
+   Dec 16: the current paperbackswap.com palette (sampled from Austin's screenshot of its Press & Media page)
+   inside the grown-up classic direction: cool near-white pages, steel-blue headings, light-blue panels, yellow as an accent only. */
 :root {
   --brand-yellow: #FFCC33;
-  --brand-yellow-soft: #FEDC71;
-  --panel-cream: #FFFFCC;
-  --page-bg: #FFFFFF;
-  --surface-grey: #F4F4F4;
+  --brand-yellow-soft: #FCE9A8; /* Dec 16 grown-up classic: softer highlight */
+  --panel-cream: #FFFDF8; /* paper: the Member Card and Book Passport only */
+  --panel-bg: #FFFFFF;
+  --panel-blue: #E6F2FF; /* current site: feature panels */
+  --panel-border: #99CCFF; /* current site: panel edge */
+  --heading: #336699; /* current site: headings */
+  --page-bg: #F9FAFB; /* current site: soft near-white, not stark #FFF */
+  --surface-grey: #EEF0F1;
   --brand-blue: #0066CC;
   --brand-blue-dark: #005EBC; /* ~8% darker, gloss gradient end (nav + primary buttons only) */
   --brand-blue-edge: #3385D6; /* 1px lighter top edge on gloss */
   --brand-blue-light: #87ABFC; /* ink text only, never white */
-  --link: #004A94;
+  --link: #1A5B8F; /* current site: links */
   --link-visited: #551A8B; /* To be confirmed: Classic's visited color not sampled */
-  --ink: #000000;
-  --ink-soft: #333333;
-  --ink-muted: #595959;
-  --border: #CCCCCC;
+  --ink: #1F2937; /* current site: body text */
+  --ink-soft: #27313E;
+  --ink-muted: #555C67;
+  --border: #CDD0D3;
+  --border-strong: #8A9099;
+  --stamp-blue: #1F4E8C;   /* Book Passport inks */
+  --stamp-red: #8A2F2F;
+  --stamp-green: #2E5E3E;
+  --map-on: #FFCC33;
+  --map-off: #E6EAEE;
+  --map-on-ink: #1A1A1A;
+  /* The pin-and-string map: a paper map on a corkboard. Outgoing is red-orange, incoming is blue. */
+  --map-board: #E8DCC4;
+  --map-land: #FFFDF8;
+  --map-line: #A39882;
+  --map-visit: #FCE9A8;
+  --pin-sent: #C2410C;
+  --pin-got: #1D5FA8;
+  --pin-home: #1F2937;
+  --pin-plain: #6B5E48;
+  --header-bg: #FFFFFF;
+  --shadow: rgba(31, 41, 55, .06);
   --error: #CC0000;
   --on-blue: #FFFFFF;
 
@@ -34,3 +58,40 @@
 
 html[data-text-size="large"] { --text-scale: 1.2; }
 html[data-text-size="larger"] { --text-scale: 1.4; }
+
+/* Reading Lamp: a warm dark mode for evening reading, chosen next to the text size (remembered per browser). */
+html[data-lamp="on"] {
+  --page-bg: #1C1A16;
+  --panel-cream: #25221C;
+  --panel-bg: #25221C;
+  --panel-blue: #232B36;
+  --panel-border: #3E5670;
+  --heading: #9DBDF5;
+  --surface-grey: #2E2A22;
+  --brand-yellow-soft: #4A3F1C;
+  --brand-blue-light: #9DBDF5;
+  --link: #A9C8FF;
+  --link-visited: #D2B4F5;
+  --ink: #F4EDE0;
+  --ink-soft: #E8DFCF;
+  --ink-muted: #C2B7A3;
+  --border: #4A4336;
+  --border-strong: #6A604E;
+  --error: #FF9A8F;
+  --stamp-blue: #9DBDF5;
+  --stamp-red: #F0A29A;
+  --stamp-green: #9FD0AE;
+  --map-on: #C9A227;
+  --map-off: #3A352B;
+  --map-board: #2A251D;
+  --map-land: #3A352B;
+  --map-line: #6A604E;
+  --map-visit: #5A4C22;
+  --pin-sent: #FB923C;
+  --pin-got: #7DB3F0;
+  --pin-home: #F4EDE0;
+  --pin-plain: #C2B7A3;
+  --header-bg: #2A2418;
+  --shadow: rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}

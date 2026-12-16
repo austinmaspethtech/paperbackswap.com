@@ -33,13 +33,13 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 12. **Sample reviews.** The book pages show short invented reviews, labeled Sample. Are you comfortable with that for a private prototype, given the "no AI-written reviews" rule? (They're placeholder text, not a feature.) The alternative is a "reviews will appear here" note.
 13. **Book descriptions.** Answered Dec 16: descriptions come from Open Library, then Google Books (ISBNdb later), always credited, never AI-written. Still worth asking Daniel whether the old catalog has its own descriptions.
 14. **The Amazon decision.** Amazon is left out of the test, as instructed. When you decide where it belongs later, the homepage has a natural spot below "The club in numbers."
-15. **Menu.** The menu is Home, Find Books, My Wish List, My Library Card, Community, Help. The Bookshelf and Kiosk sit under My Library Card. Does that match how you want members to find posting?
+15. **Menu.** The menu is Home, Find Books, My Wish List, My Member Card, Community, Help. The Bookshelf and Kiosk sit under My Member Card. Does that match how you want members to find posting?
 16. **Dark mode.** Worth offering later, or not needed?
 
 ## Data
 17. **Book catalog export.** Still to come. Save it as `data/catalog.csv` (format in `data/CATALOG-FORMAT.md`) and the site switches over without code changes.
 18. **ISBNs in the sample catalog** were entered from memory. All 81 have valid check digits, but please run `node scripts/fetch-covers.mjs` on a computer with internet access. It stores the covers and lists any ISBN whose Open Library title doesn't match.
-19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Library Card or Honor Roll later.
+19. **Member activity export.** Not needed for the test (the Sample Member is invented). Only needed if you want real anonymized numbers on the Member Card or Honor Roll later.
 
 ## Added Dec 16, 2026 (rebuild)
 20. **Book Journal** ($8/year in the Kiosk): what does it include? The Kiosk shows it as "to be confirmed."
@@ -79,3 +79,8 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 
 46. **Books for Kids (Austin, Liese):** (a) Should members who mail children's books get anything back (a Stamp, a Book Credit), or is it pure giving? Built as pure giving with a thank-you email. (b) Is there a PBS hub address that can take boxes for schools, and who checks books before they go on? (c) Should PBS pay or help with postage (for example a free label from the Kiosk), or does the member pay, as built? (d) Does the old School Book Donation Program have a list of schools that should come over?
 47. **Nicknames (Liese):** members can change their nickname on My Account. Since it's also a sign-in name and how members know each other, should changes be limited (for example once a year, or staff only)? And old-site nicknames that break today's rules (symbols, too long): keep them as they are, as built, or ask those members to choose a new one?
+48. **Standing levels (Liese):** Friend of the Club 5 swaps / 3 people, Trusted Member 25 / 10, Senior Member 100 / 30 / 1 year, Distinguished Member 300 / 75 / 3 years ("people" = different established members who thanked you). Do these feel right? Should imported swap history count toward them (it does once imported)?
+49. **Thank-you credit and mugs (Liese, Austin):** 1 credit a year for Distinguished Members, at most 10 a month, given by staff. Mugs for members of 10+ years. Right numbers? Who mails the mugs, and what's the mug budget?
+50. **Home figures (Austin):** $82M, 656K+ and 10K+ came from the current site (Dec 16). After Daniel's import, should "Books available" and "Members" switch to live counts? How was $82M worked out, so it can be kept current?
+51. **The club map and old history (Daniel, D-list):** the old site's map counted states from past swaps. Can the export include the requester's state at the time of each past swap, so members' maps and state Stamps carry over?
+52. **Book Clubs (Liese):** six to start (Mystery, Romance, Classic Series, Historical Fiction, Science Fiction and Fantasy, Classics). Which others, and should each have a Tour Guide host?

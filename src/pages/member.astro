@@ -14,7 +14,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <div data-public hidden>
     <section class="panel">
       <h2>Stamps</h2>
-      <p data-worm></p>
+      <p data-standing-line></p>
       <ul class="stamps" data-stamps></ul>
     </section>
     <section class="panel">
@@ -55,7 +55,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (d.private) { $('[data-meta]').textContent = 'This member keeps their page private.'; return; }
     $('[data-meta]').textContent = [`Member since ${d.since}`, `${d.mailed} ${d.mailed === 1 ? 'book' : 'books'} mailed`, `${d.received} received`].join(' · ');
     if (d.own) $('[data-msg]').innerHTML = `This is how other members see your page. You can hide it on <a href="${R}account/index.html">My Account</a>.`;
-    $('[data-worm]').textContent = d.bookworm ? `${d.nickname}’s Bookworm is a ${d.bookworm.name}.` : '';
+    $('[data-standing-line]').textContent = d.standing ? `${d.nickname} is a ${d.standing} of the club, with ${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} in their Book Passport.` : '';
     $('[data-stamps]').innerHTML = d.stamps.map((s) => `<li class="stamp" title="${esc(s.says || '')}">${esc(s.name)}</li>`).join('') || '<li>No Stamps yet.</li>';
     $('[data-away]').hidden = !d.away;
     $('[data-shelf]').innerHTML = d.shelf.map((b) => `<li><a href="${R}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · ${FORMAT[b.format] || ''}</span></li>`).join('') || '<li>Nothing on their shelf right now.</li>';

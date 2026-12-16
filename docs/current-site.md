@@ -25,7 +25,7 @@ These are public site stats and may be shown on the test site as "sample figures
 ## Navigation today
 Top bar: **Search · My Account · Community · Help Center · Shop**, plus a site-wide search box (Title, Author, ISBN or Keyword). Each menu opens a long list. A footer repeats about 40 links.
 
-**For New PBS:** a short main menu (e.g. **Find Books · My Library Card · Community · Help**), a prominent search box, and everything else grouped under clear headings. "Shop" items go under My Library Card or a small "Kiosk" link.
+**For New PBS:** a short main menu (e.g. **Find Books · My Member Card · Community · Help**), a prominent search box, and everything else grouped under clear headings. "Shop" items go under My Member Card or a small "Kiosk" link.
 
 ## Feature inventory and decisions for the test site
 Decisions: **Build** (working with sample data) · **Sample** (design with invented content) · **Coming later** (labeled placeholder) · **Leave out** (not in the test).
@@ -67,7 +67,7 @@ Decisions: **Build** (working with sample data) · **Sample** (design with inven
 |---|---|---|
 | Wish List | Limit by membership (100 / 200 / 500); notifies when a copy is available | **Build** (add, remove, your place in line). |
 | Club Wish List ("Wanted Books") | Books members want that you might own; post and mail one to earn a credit right away | **Build** a simple "Books members are waiting for" section near Post Books. |
-| My Lists | TBR Pile, Books I've Read, Reminder list, Reviews, My Tags, Suggested to Me, FABIL (book recommendations) | **Build** TBR Pile and Books I've Read on the Library Card. Others Coming later. |
+| My Lists | TBR Pile, Books I've Read, Reminder list, Reviews, My Tags, Suggested to Me, FABIL (book recommendations) | **Build** TBR Pile and Books I've Read on the Member Card. Others Coming later. |
 | Book Lists | Member-made lists: Open (anyone adds), Friends, Closed; votes, watchers, comments; all public | **Sample** 3–4 lists on the homepage and a list page ("Where to start in Fantasy," "1001 Books to Read…"). Pick lists by hand; don't just show top votes. |
 | Goodreads/StoryGraph import | Doesn't exist | **Mock-up page only** (per CLAUDE.md). Imported "to-read" goes to Wish List or TBR Pile; "read" goes to Books I've Read. |
 
@@ -79,7 +79,7 @@ Decisions: **Build** (working with sample data) · **Sample** (design with inven
 | Golden Book Rule | Condition standard (see club-rules.md) | **Build** as a friendly checklist on the posting page. |
 | Vacation Hold | Pause your Bookshelf | **Coming later.** |
 
-### My Account → "My Library Card"
+### My Account → "My Member Card"
 | Feature today | What it does | Test site |
 |---|---|---|
 | Account summary | Credits, PBS Money, Free Swaps, Books Posted, Membership Level | **Build** with the Sample Member switcher. |
@@ -88,7 +88,7 @@ Decisions: **Build** (working with sample data) · **Sample** (design with inven
 | Transfer Credits | Move credits between your PBS, SwapaCD and SwapaDVD accounts | **Coming later.** |
 | Settings | Vacation hold, digest and wish-list emails, privacy, nickname profile, forum signature, newsletter, "I DO NOT WANT" email checkboxes, Requestor Conditions | **Sample** a simplified page: on/off switches; "Requestor Conditions" as checkboxes (smoke-free home, pet-free home) plus a short note field. |
 | Personal Messages, Friends | PMs between members; friends list; "Search Friends' Books" | **Coming later.** |
-| Maps | Map of all members; who mailed to you; who you mailed to | **Coming later.** (A future "where your books went" map for the Library Card.) |
+| Maps | Map of all members; who mailed to you; who you mailed to | **Coming later.** (A future "where your books went" map for the Member Card.) |
 
 ### Community
 | Feature today | What it does | Test site |

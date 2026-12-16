@@ -3,12 +3,12 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Print the Wrapper" current="/library-card/" bodyClass="wrapper-page">
+<Base title="Print the Wrapper" current="/member-card/" bodyClass="wrapper-page">
   <div class="no-print">
     <h1>Print the Wrapper</h1>
     <p class="lead">An address sheet for the book you’re mailing. Print it, fold it around the book (or tape it to the package), and you’re ready for the post office.</p>
     <p data-msg class="notice"></p>
-    <p><button type="button" class="btn btn-primary" data-print hidden>Print</button> <a href={L('/library-card/')}>Back to my Library Card</a></p>
+    <p><button type="button" class="btn btn-primary" data-print hidden>Print</button> <a href={L('/member-card/')}>Back to my Member Card</a></p>
   </div>
   <div class="wrapper-sheet" data-sheet hidden>
     <div class="wrapper-from"><strong>From</strong><br /><span data-from></span></div>
@@ -16,7 +16,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <p class="wrapper-class"><strong>MEDIA MAIL</strong> <span data-military></span></p>
     <hr />
     <p class="wrapper-book">PaperBackSwap request <span data-id></span>: <em data-title></em> <span data-author></span>. Mail by <span data-by></span>.</p>
-    <p class="wrapper-note">Thank you for swapping. Once it’s in the mail, click Mailed on your Library Card so the reader knows it’s coming.</p>
+    <p class="wrapper-note">Thank you for swapping. Once it’s in the mail, click Mailed on your Member Card so the reader knows it’s coming.</p>
   </div>
 </Base>
 <script>
@@ -26,7 +26,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const id = new URLSearchParams(location.search).get('request');
   me().then(async (m) => {
     if (!m) { $('[data-msg]').innerHTML = `Please <a href="${document.documentElement.dataset.root}sign-in/index.html">sign in</a> to print a Wrapper.`; return; }
-    if (!id) { $('[data-msg]').textContent = 'Open the Wrapper from a book you’re mailing on your Library Card.'; return; }
+    if (!id) { $('[data-msg]').textContent = 'Open the Wrapper from a book you’re mailing on your Member Card.'; return; }
     const r = await api(`requests/${id}/wrapper`);
     if (!r.ok) {
       $('[data-msg]').textContent = r.data.error === 'no_address' ? 'The reader hasn’t added a mailing address yet. Please ask the team on the Help page.' : r.data.error === 'bad_status' ? 'The Wrapper is ready once you’ve said “I can mail it.”' : say(r);

@@ -11,7 +11,7 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
   </div>
   <div class="panel" data-welcome>
     <h2>Your Welcome Credits</h2>
-    <p data-welcome-text>Every new member has {NEW_MEMBER_BONUS.credits} Welcome Credits set aside on their Library Card. They’re added to your balance once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
+    <p data-welcome-text>Every new member has {NEW_MEMBER_BONUS.credits} Welcome Credits set aside on their Member Card. They’re added to your balance once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
     <p class="muted">Why wait for a book to arrive? Every Book Credit in the club stands for a book a member really mailed. Waiting for your first one keeps it that way for everyone.</p>
   </div>
   <div class="panel" data-sample-only>
@@ -39,7 +39,7 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
       [post, s.bookshelf.length >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
       ['Add 10 books to your Wish List', s.wishes.length >= 10, '/find/'],
       ['Say hello in the forums', !!s.saidHello, '/community/'],
-      [mail, s.booksMailed > 0, '/library-card/'],
+      [mail, s.booksMailed > 0, '/member-card/'],
       ['Check your mailing address', false, '/account/'],
     ]);
   } else {
@@ -53,13 +53,13 @@ import { NEW_MEMBER_BONUS } from '../lib/rules.js';
         [post, (shelf.data?.length || 0) >= NEW_MEMBER_BONUS.postAtLeast, '/bookshelf/'],
         ['Add 10 books to your Wish List', (wishes.data?.length || 0) >= 10, '/find/'],
         ['Say hello in the forums', !!st.data?.stats?.saidHello, '/community/'],
-        [mail, (hist.data?.totals?.sent || 0) > 0, '/library-card/'],
+        [mail, (hist.data?.totals?.sent || 0) > 0, '/member-card/'],
         ['Check your mailing address', !!acct.data?.address, '/account/'],
       ]);
       const w = st.data?.welcome;
       const box = document.querySelector('[data-welcome-text]');
       if (!w || !w.eligible) document.querySelector('[data-welcome]').hidden = true;
-      else if (w.given) box.textContent = `Your ${w.credits} Welcome Credits are on your Library Card. Welcome to the club.`;
+      else if (w.given) box.textContent = `Your ${w.credits} Welcome Credits are on your Member Card. Welcome to the club.`;
       else box.textContent = `Your ${w.credits} Welcome Credits are set aside for you. ${w.steps.map((x) => (x.done ? '✓ ' : '○ ') + x.text + (x.of && !x.done ? ` (${x.have} of ${x.of} so far)` : '')).join('. ')}.`;
     });
   }

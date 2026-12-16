@@ -12,7 +12,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <h2>First, let’s finish your swaps</h2>
       <p>Members are counting on these, so your account can’t close until they’re done:</p>
       <ul data-blockers></ul>
-      <p><a href={L('/library-card/')}>Go to My Library Card</a></p>
+      <p><a href={L('/member-card/')}>Go to My Member Card</a></p>
     </section>
     <section class="panel">
       <h2>What you’d leave behind</h2>
@@ -29,7 +29,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
         <textarea id="reason" name="reason" maxlength="500" rows="3" style="width:100%"></textarea></p>
       <p><label for="confirm">To confirm, type the word CLOSE</label><br />
         <input id="confirm" name="confirm" autocomplete="off" required style="width:10em;text-transform:uppercase" /></p>
-      <p><button class="btn btn-primary" type="submit">Close my account</button> <a href={L('/library-card/')}>Keep my account</a></p>
+      <p><button class="btn btn-primary" type="submit">Close my account</button> <a href={L('/member-card/')}>Keep my account</a></p>
       <p data-msg aria-live="polite" role="status"></p>
     </form>
   </div>

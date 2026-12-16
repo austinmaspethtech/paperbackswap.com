@@ -301,7 +301,7 @@ async function sha256(s) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Redeem a gift certificate onto the signed-in member's Library Card. 10 tries an hour. */
+/** Redeem a gift certificate onto the signed-in member's Member Card. 10 tries an hour. */
 export async function redeemGift(db, memberId, code, now = new Date()) {
   const tries = one(await db.query(`SELECT count(*)::int AS n FROM gift_redeem_tries WHERE member_id = $1 AND tried_at > $2`, [memberId, new Date(now.getTime() - 3600e3)])).n;
   if (tries >= 10) throw new ClubError('too_many_tries', 429);

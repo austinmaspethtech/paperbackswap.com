@@ -1,8 +1,8 @@
-// Stamps, the Bookworm, the Honor Roll, spotlights and Welcome Credits. Sample data only.
+// Stamps, the Book Passport, standing, the Honor Roll, spotlights and Welcome Credits. Sample data only.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as rw from '../src/server/rewards.js';
-import { stampsFor, bookwormFor, weekStart, monthStart, dailyPick, welcomeSteps, yearsBetween, STAMPS, BOOKWORM } from '../src/lib/rewards.js';
+import { stampsFor, passportFor, standingFor, PLACES, weekStart, monthStart, dailyPick, welcomeSteps, yearsBetween, STAMPS } from '../src/lib/rewards.js';
 import { requestCopy, moveRequestTo } from '../src/server/club.js';
 import { postBook } from '../src/server/member.js';
 import { newTopic, reply, topic } from '../src/server/community.js';
@@ -33,17 +33,23 @@ async function swap(sender, reader, title = 'Sample Swap Book', end = 'received'
   return { requestId, workId, isbn };
 }
 
-describe('Stamp and Bookworm rules (pure)', () => {
+describe('Stamp, Book Passport and standing rules (pure)', () => {
   it('earns Stamps at each step and offers the next one in each line', () => {
     const { earned, next } = stampsFor({ mailed: 12, reviews: 0, years: 6 });
     expect(earned.map((s) => s.id)).toEqual(['mailed_1', 'mailed_10', 'years_1', 'years_5']);
     expect(next.find((s) => s.stat === 'mailed')).toMatchObject({ id: 'mailed_50', toGo: 38 });
     expect(next.find((s) => s.stat === 'reviews')).toMatchObject({ id: 'review_1', toGo: 1 });
   });
-  it('grows the Bookworm with Stamps', () => {
-    expect(bookwormFor(0).name).toBe('Bookworm Egg');
-    expect(bookwormFor(1)).toMatchObject({ stage: 2, nextName: 'Bookworm', toGrow: 4 });
-    expect(bookwormFor(99)).toMatchObject({ stage: BOOKWORM.length, nextName: null, toGrow: 0 });
+  it('fills Book Passport pages six Stamps at a time, each group issued at its own place', () => {
+    expect(passportFor(0)).toMatchObject({ stamps: 0, pages: 1 });
+    expect(passportFor(13)).toMatchObject({ stamps: 13, pages: 3, of: STAMPS.length });
+    for (const s of STAMPS) expect(PLACES[s.group]?.place).toBeTruthy();
+  });
+  it('earns standing from swaps and from how many different members said thanks', () => {
+    expect(standingFor({}).name).toBe('Member');
+    expect(standingFor({ swaps: 50, people: 2 }).name).toBe('Member');
+    expect(standingFor({ swaps: 30, people: 12 })).toMatchObject({ name: 'Trusted Member', next: { name: 'Senior Member', swaps: 70, people: 18, years: 1 } });
+    expect(standingFor({ swaps: 999, people: 999, years: 2 }).name).toBe('Senior Member');
     expect(new Set(STAMPS.map((s) => s.id)).size).toBe(STAMPS.length);
   });
   it('works out weeks, months, years in the club and a steady daily pick', () => {
@@ -80,7 +86,9 @@ describe('Stamps from real club activity', () => {
     const mine = await rw.myStamps(h.db, a, T0);
     expect(mine.stats.mailed).toBe(1);
     expect(mine.stamps.map((s) => s.id)).toContain('mailed_1');
-    expect(mine.bookworm.name).toBe('Little Bookworm');
+    expect(mine.passport).toMatchObject({ stamps: mine.stamps.length, pages: 1 });
+    expect(mine.stamps.every((x) => x.place && /^\d{4}-\d\d-\d\d$/.test(x.on || ''))).toBe(true);
+    expect(mine.standing.name).toBe('Member');
     const theirs = await rw.myStamps(h.db, b, T0);
     expect(theirs.stats).toMatchObject({ received: 1, reviews: 0 });
     await writeReview(h.db, b, workId, { rating: 5, body: LONG }, T0);
@@ -149,7 +157,7 @@ describe('Honor Roll', () => {
     expect(month.lists.find((l) => l.key === 'mailed').members).toEqual([{ nickname: 'SampleAnn', count: 2 }]);
     const all = await rw.honorRolls(h.db, 'all', T0);
     expect(all.lists.find((l) => l.key === 'mailed').members[0].count).toBe(3);
-    expect(all.bookworms[0]).toMatchObject({ nickname: 'SampleAnn' });
+    expect(all.passports[0]).toMatchObject({ nickname: 'SampleAnn' });
     expect((await rw.honorRolls(h.db, 'nonsense', T0)).period).toBe('month');
     await expect(rw.memberStamps(h.db, 'nobody')).rejects.toEqual(err('not_found'));
     expect((await rw.memberStamps(h.db, 'sampleann', T0)).stamps.length).toBeGreaterThan(0);

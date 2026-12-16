@@ -1,4 +1,4 @@
-// The thank-you note form, shown after a book arrives (Library Card and the Wish Granted page).
+// The thank-you note form, shown after a book arrives (Member Card and the Wish Granted page).
 import { api, say, esc } from '../lib/api.js';
 
 /** A short form to thank the member who mailed a book, shown right after it’s marked received. */

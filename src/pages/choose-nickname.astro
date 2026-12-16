@@ -24,7 +24,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const root = document.documentElement.dataset.root;
   const nextPath = () => {
     const next = new URLSearchParams(location.search).get('next');
-    return next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'library-card/index.html';
+    return next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'member-card/index.html';
   };
   me().then((m) => {
     if (m === null && isLive()) { location.href = root + 'sign-in/index.html?next=choose-nickname/'; return; }

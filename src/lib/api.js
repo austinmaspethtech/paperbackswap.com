@@ -33,7 +33,7 @@ export function me() {
 
 /**
  * Ask the server for fresh numbers and tell the page ('pbs:me' event with the member, or null).
- * The strip, Library Card totals and book pages listen for it.
+ * The strip, Member Card totals and book pages listen for it.
  */
 let refreshTimer;
 export function refreshMe() {
@@ -121,11 +121,11 @@ export const SAY = {
   bad_rating: 'Please choose 1 to 5 stars.',
   bad_request: 'Something in that form wasn’t quite right. Please check it and try again.',
   not_a_member: 'Your account isn’t active right now. Please ask the team on the Help page.',
-  no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Library Card.',
+  no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Member Card.',
   too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
   no_address: 'That member hasn’t added a mailing address yet.',
   which_member: 'More than one member’s nickname starts that way. Pick one from the list as you type.',
-  not_enough_to_give: 'That’s more than you have on your Library Card. Try a smaller amount.',
+  not_enough_to_give: 'That’s more than you have on your Member Card. Try a smaller amount.',
   // Sign-in, joining and closing an account
   bad_password: 'That email and password didn’t match. If you haven’t set a password on the new site yet, or your old one doesn’t work, use “Email me a code instead”.',
   use_code: 'That’s a lot of tries. For your safety, please sign in with an emailed code for now.',
@@ -158,6 +158,28 @@ export const SAY = {
   story_waiting: 'Thank you! Your last story is still with the team. You can send another once they’ve read it.',
   profile_incomplete: 'Please fill in a name, a role and a few words about them.',
   bad_year: 'Please pick a year from the list.',
+  own_kudos: 'That’s you! Tip your hat to another member.',
+  not_established: 'Once you’ve been in the club a month and finished a swap, you can tip your hat to other members.',
+  kudos_given: 'You’ve already tipped your hat to this member this year. Thank you!',
+  not_eligible: 'This member isn’t at that standing yet.',
+  monthly_cap: 'That’s as many thank-you credits as the club gives this month.',
+  already_given: 'Already done for this member.',
+  guestbook_once: 'Thank you for signing! You can sign again tomorrow.',
+  consent_needed: 'Please tick the box to confirm everyone in the photo agreed to share it.',
+  not_arrived_yet: 'You can add an “it arrived” photo once the book is marked received.',
+  swap_not_mailed: 'You can add a drop-off photo once the book is marked mailed.',
+  photo_needed: 'Please add at least one photo.',
+  bad_video: 'That doesn’t look like a YouTube video link. Try copying it from the Share button.',
+  title_needed: 'Please give your video a short title.',
+  own_video_only: 'Please share only videos you made yourself.',
+  videos_waiting: 'You have a few videos waiting for the team already. You can send more once they’ve had a look.',
+  already_sent: 'You’ve already sent that one. Thank you!',
+  public_place_only: 'Gatherings are for public places like libraries, cafés and bookstores, never a home.',
+  gathering_incomplete: 'Please fill in a name, the place, the city and the state.',
+  venue_name_only: 'Please give the name of the place (like “Main Street Library”) rather than a street address.',
+  gatherings_waiting: 'You have gatherings waiting for the team already.',
+  gathering_past: 'That gathering has already happened.',
+  gathering_not_yet: 'Photos can be added once the gathering has happened.',
   alt_needed: 'Please describe the picture in a few words, for members who can’t see it.',
   own_post: 'That’s your own post. Other members can thank you for it.',
   not_on_honor_roll: 'That member hasn’t chosen to be on the Honor Roll, so they can’t be Member of the Week.',

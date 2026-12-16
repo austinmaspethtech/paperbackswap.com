@@ -22,7 +22,7 @@ This is a private test copy. Every member, book copy and post here is invented a
 
 ### Swaps already in progress
 
-Every Sample member starts with swaps in every state, so there's always something to try on their Library Card:
+Every Sample member starts with swaps in every state, so there's always something to try on their Member Card:
 
 - **Books on the way to them** (mailed, ready to mark received). One of them was on their Wish List, so marking it received with no problem shows the **Wish Granted** page. Rosa has three.
 - **Books to mail** (they said yes; now they print a label and mark it mailed). Rosa has two.
@@ -37,15 +37,15 @@ Every Sample member starts with swaps in every state, so there's always somethin
 **1. Order a book (as Rosa)**
 - Open Find Books and pick a book with copies, like *To Kill a Mockingbird*. Click **Order This Book**.
 - Check that the Book Credits number in the yellow strip goes down by 1.
-- Open **My Library Card**. The book should be under "On the way to you", waiting for Sam or Shelby to say yes.
+- Open **My Member Card**. The book should be under "On the way to you", waiting for Sam or Shelby to say yes.
 
 **2. Answer and mail it (as Sam or Shelby)**
-- Sign out, then sign in as whoever has the book. Open **My Library Card**.
+- Sign out, then sign in as whoever has the book. Open **My Member Card**.
 - Under "Books to mail", click **I can mail it**. The mailing address should appear only now.
 - Click **Mailed**. A tracking number is optional.
 
 **3. Receive it (as Rosa)**
-- Sign back in as Rosa. On **My Library Card**, click **Mark as received**.
+- Sign back in as Rosa. On **My Member Card**, click **Mark as received**.
 - The sender should now have one more Book Credit.
 - Also try **It arrived with a problem**, and **Cancel my request** on another order.
 

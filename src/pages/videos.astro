@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Member Videos" current="/community/">
+  <section class="panel">
+    <h1>Member Videos</h1>
+    <p class="lead">Book hauls, shelf tours and reviews that members made and shared on YouTube. The team watches each one before it shows here.</p>
+    <p>Videos stay on YouTube and play only when you press play, so nothing loads from YouTube until you choose. <a href={L('/creators/')}>Meet the PBS Creators</a> · <a href={L('/album/')}>Photo Album</a></p>
+  </section>
+
+  <ul class="videos" data-sample-only>
+    <li class="panel video album-empty"><div class="video-box"><p class="muted">A member’s video shows here once the team has watched it.</p></div><p><strong>Your book haul video</strong> <span class="sample">Sample</span></p></li>
+  </ul>
+  <ul class="videos" data-live-only data-videos><li>Loading…</li></ul>
+
+  <details class="panel" data-live-only data-video-add hidden>
+    <summary><strong>Share your own video</strong></summary>
+    <form data-video-form>
+      <p><label for="v-url">The YouTube link</label><br /><input id="v-url" type="url" inputmode="url" required placeholder="https://www.youtube.com/watch?v=…" style="width:100%" /></p>
+      <p><label for="v-title">Title</label><br /><input id="v-title" maxlength="120" required style="width:100%" /></p>
+      <p><label for="v-kind">What kind of video?</label><br /><select id="v-kind"><option value="haul">A book haul</option><option value="review">A book review</option><option value="other">Something else about books</option></select></p>
+      <p><input type="checkbox" id="v-mine" required /> <label for="v-mine">I made this video, and it’s fine for the club to show it</label></p>
+      <p class="muted">Only your own videos, please, kept family-friendly. Sharing a book haul video earns the Mailbox Day Stamp.</p>
+      <p><button class="btn btn-primary" type="submit">Send my video</button> <span role="status" aria-live="polite" data-video-msg></span></p>
+    </form>
+  </details>
+  <p data-live-only data-video-signin hidden><a href={L('/sign-in/')}>Sign in</a> to share a video of your own.</p>
+</Base>
+<script>
+  import { isLive, me, say } from '../lib/api.js';
+  import { api, videoCard, wireVideos } from '../live/life.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const box = $('[data-videos]');
+    wireVideos(box);
+    const draw = async () => {
+      const r = await api('videos');
+      const list = r.ok ? r.data : [];
+      box.innerHTML = list.length ? list.map(videoCard).join('') : '<li>No member videos yet. Made one? Share it below.</li>';
+    };
+    draw();
+    me().then((m) => {
+      if (!m) { $('[data-video-signin]').hidden = false; return; }
+      $('[data-video-add]').hidden = false;
+      $('[data-video-form]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('videos', { method: 'POST', body: { url: $('#v-url').value, title: $('#v-title').value, kind: $('#v-kind').value, mine: $('#v-mine').checked } });
+        $('[data-video-msg]').textContent = r.ok ? 'Thank you. The team will watch it soon.' : say(r);
+        if (r.ok) e.target.reset();
+      });
+    });
+  }
+</script>

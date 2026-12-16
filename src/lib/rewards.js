@@ -1,10 +1,10 @@
-// Stamps, the Bookworm, the Honor Roll and spotlights, as pure rules. The server counts what
+// Stamps, the Book Passport, standing in the club, the Honor Roll and spotlights, as pure rules. The server counts what
 // members have done (src/server/rewards.js) and these functions decide what it earns.
 // See docs/features/stamps-and-honor-roll.md.
 import { NEW_MEMBER_BONUS } from './rules.js';
 //
 // The ground rules, so nothing here can leak credits or money:
-// - Stamps and the Bookworm are recognition only. They have no cash value, can't be bought,
+// - Stamps, the Book Passport and standing are recognition only. They have no cash value, can't be bought,
 //   traded or spent, and nothing is stored: they're counted fresh from what members did,
 //   so a post or review that staff hide stops counting straight away.
 // - Mailing counts only when the other member marks the book received.
@@ -62,17 +62,35 @@ export const STAMPS = [
   { id: 'years_5', group: 'The club', name: 'Five Years in the Club', stat: 'years', at: 5, says: 'A member for 5 years.' },
   { id: 'years_10', group: 'The club', name: 'Ten Years in the Club', stat: 'years', at: 10, says: 'A member for 10 years.' },
   { id: 'years_20', group: 'The club', name: 'Twenty Years in the Club', stat: 'years', at: 20, says: 'A member for 20 years.' },
+  // Special deliveries (Liese's review, Dec 16): the swaps that mean the most to someone.
+  { id: 'top_wished_1', group: 'Special deliveries', name: 'Most Wanted', stat: 'topWished', at: 1, says: 'Mail a book from the club’s 10 most-wished, and have it arrive.' },
+  { id: 'top_wished_5', group: 'Special deliveries', name: 'Super Swapper', stat: 'topWished', at: 5, says: 'Mail 5 books from the club’s 10 most-wished, each one received.' },
+  { id: 'long_wish_1', group: 'Special deliveries', name: 'Long-Awaited Wish', stat: 'longWishes', at: 1, says: 'Mail a book someone had waited a year or more for.' },
+  { id: 'long_wish_5', group: 'Special deliveries', name: 'Keeper of Wishes', stat: 'longWishes', at: 5, says: 'Mail 5 books that someone had waited a year or more for.' },
+  { id: 'first_post', group: 'Special deliveries', name: 'First Post', stat: 'firstPosts', at: 1, says: 'Be the first member ever to post a book on the new site, then mail it.' },
+  { id: 'great_job_10', group: 'Special deliveries', name: 'Beautifully Wrapped', stat: 'greatJob', at: 10, says: '10 members said you did an extra great job with their book.' },
+  { id: 'kudos_10', group: 'The club', name: 'Tip of the Hat', stat: 'kudos', at: 10, says: '10 established members tipped their hat to you.' },
+  // Across the map (Liese, Dec 16): members loved sending a book to every state, and getting one from each.
+  { id: 'states_sent_10', group: 'Across the map', name: 'Ten States Reached', stat: 'statesSent', at: 10, says: 'Books you mailed have arrived in 10 different states.' },
+  { id: 'states_sent_25', group: 'Across the map', name: 'Halfway Across the Map', stat: 'statesSent', at: 25, says: 'Books you mailed have arrived in 25 states.' },
+  { id: 'states_sent_50', group: 'Across the map', name: 'Coast to Coast', stat: 'statesSent', at: 50, says: 'Books you mailed have arrived in all 50 states.' },
+  { id: 'states_got_10', group: 'Across the map', name: 'Mail from Ten States', stat: 'statesReceived', at: 10, says: 'Books have come to you from 10 different states.' },
+  { id: 'states_got_25', group: 'Across the map', name: 'Twenty-Five States Sent Your Way', stat: 'statesReceived', at: 25, says: 'Books have come to you from 25 states.' },
+  { id: 'states_got_50', group: 'Across the map', name: 'From Every State', stat: 'statesReceived', at: 50, says: 'Books have come to you from all 50 states.' },
+  { id: 'states_beyond_1', group: 'Across the map', name: 'Beyond the Fifty', stat: 'statesBeyond', at: 1, says: 'Send a book to, or get one from, Washington, D.C., a U.S. territory or a military APO/FPO address.' },
+  { id: 'haul_1', group: 'The club', name: 'Mailbox Day', stat: 'hauls', at: 1, says: 'Share a Mailbox Day haul or a book video the team shows.' },
 ];
 
-/** The Bookworm grows with the number of Stamps. `from` is the fewest Stamps for each stage. */
-export const BOOKWORM = [
-  { stage: 1, from: 0, name: 'Bookworm Egg' },
-  { stage: 2, from: 1, name: 'Little Bookworm' },
-  { stage: 3, from: 5, name: 'Bookworm' },
-  { stage: 4, from: 10, name: 'Well-Read Bookworm' },
-  { stage: 5, from: 16, name: 'Grand Bookworm' },
-  { stage: 6, from: 22, name: 'Club Treasure' },
-];
+/** Where each group of Stamps is "issued" in the Book Passport, like the ports in a real passport. */
+export const PLACES = {
+  'Mailing books': { place: 'Post Office', shape: 'round', ink: 'blue' },
+  'Reading': { place: 'Reading Room', shape: 'rect', ink: 'green' },
+  'Reviews': { place: 'Review Desk', shape: 'oval', ink: 'red' },
+  'Forums': { place: 'Front Porch', shape: 'rect', ink: 'blue' },
+  'The club': { place: 'Club House', shape: 'round', ink: 'red' },
+  'Special deliveries': { place: 'Rare Books Room', shape: 'oval', ink: 'green' },
+  'Across the map': { place: 'Map Room', shape: 'rect', ink: 'red' },
+};
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -88,14 +106,39 @@ export function stampsFor(stats = {}) {
   return { earned, next };
 }
 
-/** The Bookworm stage for a number of Stamps, and how many more to grow. */
-export function bookwormFor(stampCount) {
+/** The Book Passport: six Stamps to a page. */
+export const PASSPORT = { perPage: 6 };
+export function passportFor(stampCount) {
   const c = Math.max(0, n(stampCount));
-  let cur = BOOKWORM[0];
-  for (const b of BOOKWORM) if (c >= b.from) cur = b;
-  const nxt = BOOKWORM.find((b) => b.from > c) || null;
-  return { ...cur, stamps: c, nextName: nxt ? nxt.name : null, toGrow: nxt ? nxt.from - c : 0 };
+  return { stamps: c, pages: Math.max(1, Math.ceil(c / PASSPORT.perPage)), of: STAMPS.length };
 }
+
+/**
+ * Standing in the club, earned from finished swaps and from appreciation: how many different established
+ * members thanked you (an "extra great job", a tip of the hat, a helpful review mark, a thank-you on a post).
+ * Counting people, not clicks, so one friend can't lift anyone; and swaps keep it tied to real mailing.
+ */
+export const STANDING = [
+  { id: 'member', name: 'Member', swaps: 0, people: 0, years: 0 },
+  { id: 'friend', name: 'Friend of the Club', swaps: 5, people: 3, years: 0 },
+  { id: 'trusted', name: 'Trusted Member', swaps: 25, people: 10, years: 0 },
+  { id: 'senior', name: 'Senior Member', swaps: 100, people: 30, years: 1 },
+  { id: 'distinguished', name: 'Distinguished Member', swaps: 300, people: 75, years: 3 },
+];
+export function standingFor({ swaps = 0, people = 0, years = 0 } = {}) {
+  let cur = STANDING[0];
+  for (const s of STANDING) if (n(swaps) >= s.swaps && n(people) >= s.people && n(years) >= s.years) cur = s;
+  const i = STANDING.indexOf(cur);
+  const next = STANDING[i + 1] || null;
+  return {
+    id: cur.id, name: cur.name, level: i,
+    next: next && { name: next.name, swaps: Math.max(0, next.swaps - n(swaps)), people: Math.max(0, next.people - n(people)), years: Math.max(0, next.years - n(years)) },
+  };
+}
+/** The thank-you Book Credit for top standing: staff give it, once a member a year, at most this many a month. */
+export const STANDING_THANKS = { credits: 1, minLevel: 'distinguished', perMonth: 10 };
+/** A long-time member on the mug list: years in the club (staff can turn the list on and off). */
+export const MUG = { years: 10 };
 
 /**
  * How Member of the Week suggestions are ranked for staff (never shown to members as a score).
@@ -146,7 +189,7 @@ export function dailyPick(list, now = new Date()) {
 // ---------- Welcome Credits (the new-member bonus, reworked Dec 16) ----------
 
 /**
- * A new member's Welcome Credits are set aside when they join and shown on their Library Card.
+ * A new member's Welcome Credits are set aside when they join and shown on their Member Card.
  * They're added to the balance once the member has shown they're a real, mailing member:
  * 10 books posted, and a first book mailed that the other member marked received
  * (not "with a problem"), sent to an established member at a different address.

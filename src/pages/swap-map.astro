@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { liveMapSvg } from '../lib/pinmap.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const sampleFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT', 'OH', 'arrived', 1], ['FL', 'WA', 'arrived', 2], ['GA', 'ME', 'mailed', 1], ['OR', 'TN', 'arrived', 1], ['IL', 'AZ', 'mailed', 1], ['PA', 'KS', 'arrived', 1]]
+  .map(([from, to, kind, books]) => ({ from, to, kind, books }));
+---
+<Base title="Live Swap Map" current="/community/">
+  <section class="panel">
+    <h1>The Live Swap Map</h1>
+    <p class="lead">Books crossing the country right now. Every string is a book on its way (solid red-orange) or one that just arrived (dashed blue), from one member’s state to another’s.</p>
+    <p class="muted">States only, and always a few hours behind, in whole hours, so nobody can be followed. Don’t want your swaps shown? Choose that on <a href={L('/account/')}>My Account</a>.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="map-h">
+    <h2 id="map-h">The last day of swapping <span class="sample" data-sample-only>Sample</span></h2>
+    <div class="map-tally"><p><span class="key key-sent" aria-hidden="true"></span> <strong data-live-mailed>9</strong> books on the way</p><p><span class="key key-got" aria-hidden="true"></span> <strong data-live-arrived>5</strong> books arrived</p></div>
+    <p data-live-only><label for="sm-hours">Show</label> <select id="sm-hours" data-hours><option value="24">the last day</option><option value="72">the last 3 days</option><option value="168">the last week</option></select></p>
+    <div class="map-frame" data-live-map set:html={liveMapSvg(sampleFlows)}></div>
+    <p class="muted" data-live-until></p>
+    <details class="map-list"><summary>Every string, written out</summary><ul data-live-list>
+      {sampleFlows.map((f) => <li>{f.from} to {f.to}: {f.books} {f.books === 1 ? 'book' : 'books'} {f.kind === 'mailed' ? 'on the way' : 'arrived'}</li>)}
+    </ul></details>
+  </section>
+
+  <section aria-labelledby="happy-h">
+    <h2 id="happy-h">Happy swaps</h2>
+    <p>“It arrived!” photos from readers, and “dropping it off” photos from senders, when both chose to share. Add yours from <a href={L('/history/')}>My History</a> or your <a href={L('/member-card/')}>Member Card</a>.</p>
+    <ul class="album" data-sample-only>
+      {['It arrived!', 'Dropping it off'].map((f) => <li class="album-photo album-empty"><figure><div class="frame" aria-hidden="true"></div><figcaption>{f} <span class="sample">Sample</span><br /><span class="muted">An empty frame. Members’ own photos go here.</span></figcaption></figure></li>)}
+    </ul>
+    <ul class="album" data-live-only data-happy><li>Loading…</li></ul>
+  </section>
+</Base>
+<script>
+  import { isLive, api, esc, plural } from '../lib/api.js';
+  import { liveMapSvg, placeLabel } from '../lib/pinmap.js';
+  if (isLive()) {
+    const $ = (s) => document.querySelector(s);
+    const root = document.documentElement.dataset.root;
+    const draw = async (hours) => {
+      const r = await api(`swap-map?hours=${hours}`);
+      if (!r.ok) return;
+      const d = r.data;
+      $('[data-live-mailed]').textContent = d.mailed;
+      $('[data-live-arrived]').textContent = d.arrived;
+      $('[data-live-map]').innerHTML = liveMapSvg(d.flows);
+      $('[data-live-until]').textContent = `Up to ${new Date(d.until).toLocaleString('en-US', { weekday: 'long', hour: 'numeric' })}.`;
+      $('[data-live-list]').innerHTML = d.flows.length
+        ? d.flows.map((f) => `<li>${esc(placeLabel(f.from))} to ${esc(placeLabel(f.to))}: ${plural(f.books, 'book')} ${f.kind === 'mailed' ? 'on the way' : 'arrived'}</li>`).join('')
+        : '<li>A quiet stretch. Strings show here as books are mailed.</li>';
+    };
+    draw(24);
+    $('[data-hours]').addEventListener('change', (e) => draw(e.target.value));
+    api('happy-swaps').then((r) => {
+      const list = r.ok ? r.data : [];
+      $('[data-happy]').innerHTML = list.length ? list.map((p) => `<li class="album-photo"><figure><img src="${root}api/photos/${p.id}" alt="${esc(p.alt || 'A happy swap')}" loading="lazy">
+        <figcaption><strong>${p.kind === 'arrived' ? 'It arrived!' : 'Dropping it off'}</strong> <a href="${root}book/index.html?isbn=${esc(p.isbn)}"><em>${esc(p.title)}</em></a>${p.caption ? `<br>${esc(p.caption)}` : ''}
+        <br><span class="muted">${esc(p.by)}${p.from && p.to ? ` · ${esc(placeLabel(p.from))} to ${esc(placeLabel(p.to))}` : ''}</span></figcaption></figure></li>`).join('')
+        : '<li>The first happy swap photo could be yours.</li>';
+    });
+  }
+</script>

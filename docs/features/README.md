@@ -8,7 +8,7 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [Book page](book-page.md): Built; ordering is simulated; reviews say "coming later".
 - [Wish List](wish-list.md): Place in line and limits built (sample); offers, auto-request and Reminder List not built.
 - [Wish Granted](wish-granted.md): Built as a page; triggered by a test button.
-- [My Library Card](library-card.md): Built with sample data.
+- [My Member Card](member-card.md): Built with sample data.
 - [My Bookshelf (posting books)](bookshelf.md): Built against the sample catalog; scanning and manual entry not built.
 - [Requests and mailing](requests-and-mailing.md): Rules and tests built in `src/lib/ledger.js`; no server yet.
 - [Book Credits, Free Swaps and PBS Money](credits-and-money.md): Logic and tests built; database not connected.
@@ -26,9 +26,10 @@ One file per feature. **Status** says how far it is. Files marked **Proposed** c
 - [At-a-glance strip](at-a-glance-strip.md): Built with sample data. (approved Dec 16)
 - [Text-size control](text-size-control.md): Built; remembered per browser. (approved Dec 16)
 - [Never cut off book titles](never-cut-off-titles.md): Built and checked. (approved Dec 16)
-- [Stamps, Bookworm, Honor Roll, spotlights and Welcome Credits](stamps-and-honor-roll.md): Built (Dec 16, rewards branch). (approved Dec 16)
+- [Stamps, Honor Roll, spotlights and Welcome Credits](stamps-and-honor-roll.md): Built (Dec 16, rewards branch). (approved Dec 16)
 - [Welcome back, reactions, smilies, photos and Member Blogs](community-fun.md): Built (Dec 16). (approved Dec 16)
 - [More feeling: copy travel, thank-you notes, Wish Granted, Club Stories, Our Story, Meet the Staff, seasons, Year in Books](more-feeling.md): Built (Dec 16). (Austin asked Dec 16)
+- [Club life: grown-up look, Book Passport, club map, photos, videos, Home figures](club-life.md): Built (Dec 16). (Austin and Liese, Dec 16)
 - [Press & Media, Featured in and What members are saying](press.md): Built (Dec 16). (Austin asked Dec 16)
 
 ## Proposed (from member feedback, not approved)

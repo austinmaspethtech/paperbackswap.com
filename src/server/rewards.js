@@ -1,16 +1,21 @@
-// Stamps, the Bookworm, the Honor Roll, spotlights, "Helpful" and "Thank you" marks, and Welcome
+// Stamps, the Book Passport, standing, the Honor Roll, spotlights, "Helpful" and "Thank you" marks, and Welcome
 // Credits. The rules are in src/lib/rewards.js; this file counts what members did.
 // Nothing about Stamps is stored: every count is read fresh, so staff hiding a post, a review
 // or settling a fake swap removes what it earned. See docs/features/stamps-and-honor-roll.md.
 import { ClubError, one, num } from './db.js';
 import { toIsbn13 } from './metadata.js';
+import { FIFTY, BEYOND } from '../lib/feeling.js';
 import {
   ESTABLISHED, MEANINGFUL_REVIEW_CHARS, COUNTED_POST_CHARS, COUNTED_POSTS_PER_DAY, MEMBER_OF_WEEK_CREDITS,
-  STAMPS, stampsFor, bookwormFor, weekActivity, yearsBetween, SPOTLIGHTS, dailyPick, weekStart, monthStart, dayStart,
+  STAMPS, stampsFor, passportFor, standingFor, PLACES, weekActivity, yearsBetween, SPOTLIGHTS, dailyPick, weekStart, monthStart, dayStart,
   WELCOME, welcomeSteps,
 } from '../lib/rewards.js';
 
 const DONE = `('received', 'received_with_problem')`; // fixed list, never member input
+// The club map: state codes are a fixed list from the code, never member input.
+const SQL_LIST = (xs) => `(${xs.map((x) => `'${x.replace(/[^A-Z]/g, '')}'`).join(', ')})`;
+const IN_FIFTY = SQL_LIST(FIFTY);
+const IN_BEYOND = SQL_LIST(BEYOND);
 const EPOCH = '1970-01-01T00:00:00Z';
 const nick = `coalesce(m.nickname, m.first_name)`;
 
@@ -44,7 +49,27 @@ async function counts(db, who, params, since = EPOCH) {
           WHERE p.member_id = m.id AND f.slug = 'hello' AND NOT p.hidden AND NOT t.hidden AND p.created_at >= $1) AS said_hello,
        (SELECT count(*) FROM donations d WHERE d.member_id = m.id AND d.created_at >= $1)::int AS gifts,
        (SELECT count(*) FROM spotlights s WHERE s.kind = 'member_week' AND s.member_id = m.id AND s.created_at >= $1)::int AS member_of_week,
-       (m.welcomed_back_at IS NOT NULL AND m.welcomed_back_at >= $1) AS welcomed_back
+       (m.welcomed_back_at IS NOT NULL AND m.welcomed_back_at >= $1) AS welcomed_back,
+       (SELECT count(*) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.top_wished AND r.closed_at >= $1)::int AS top_wished,
+       (SELECT count(*) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.wished_since IS NOT NULL
+          AND r.requested_at - r.wished_since >= interval '365 days' AND r.closed_at >= $1)::int AS long_wishes,
+       (SELECT count(*) FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+          WHERE pc.member_id = m.id AND pc.came_from IS NULL AND pc.posted_at >= $1
+            AND NOT EXISTS (SELECT 1 FROM posted_copies o JOIN editions oe ON oe.isbn = o.isbn WHERE oe.work_id = e.work_id AND (o.posted_at, o.id) < (pc.posted_at, pc.id))
+            AND EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.sender_id = m.id AND r.status IN ${DONE}))::int AS first_posts,
+       (SELECT count(*) FROM requests r JOIN members g ON g.id = r.requester_id WHERE r.sender_id = m.id AND r.great_job AND r.status IN ${DONE}
+          AND r.closed_at >= $1 AND ${established('g', 'r.closed_at')})::int AS great_job,
+       (SELECT count(*) FROM kudos k JOIN members g ON g.id = k.from_id WHERE k.to_id = m.id AND k.created_at >= $1 AND ${established('g', 'k.created_at')})::int AS kudos,
+       ((SELECT count(*) FROM hauls hl WHERE hl.member_id = m.id AND hl.created_at >= $1
+           AND EXISTS (SELECT 1 FROM photos ph WHERE ph.haul_id = hl.id AND ph.status = 'approved'))
+        + (SELECT count(*) FROM member_videos v WHERE v.member_id = m.id AND v.status = 'shown' AND v.created_at >= $1))::int AS hauls,
+       (SELECT count(DISTINCT r.ship_state) FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1 AND r.ship_state IN ${IN_FIFTY})::int AS states_sent,
+       (SELECT count(DISTINCT pc.home_state) FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+          WHERE r.requester_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1 AND pc.home_state IN ${IN_FIFTY})::int AS states_received,
+       (SELECT count(DISTINCT x.st) FROM (
+          SELECT r.ship_state AS st FROM requests r WHERE r.sender_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1
+          UNION SELECT pc.home_state FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = m.id AND r.status IN ${DONE} AND r.closed_at >= $1) x
+        WHERE x.st IN ${IN_BEYOND})::int AS states_beyond
      FROM members m WHERE ${who}`, [since, ...params]);
   return rows;
 }
@@ -53,22 +78,97 @@ const statsOf = (r, now) => ({
   mailed: r.mailed, received: r.received, wishesGranted: r.wishes_granted, reviews: r.reviews, helpful: r.helpful,
   thanks: r.thanks, posts: num(r.posts), saidHello: r.said_hello ? 1 : 0, gifts: r.gifts, memberOfWeek: r.member_of_week, welcomedBack: r.welcomed_back ? 1 : 0,
   years: yearsBetween(r.joined_on, now),
+  topWished: r.top_wished, longWishes: r.long_wishes, firstPosts: r.first_posts, greatJob: r.great_job, kudos: r.kudos, hauls: r.hauls,
+  statesSent: r.states_sent, statesReceived: r.states_received, statesBeyond: r.states_beyond,
 });
 
-const stampOut = (s) => ({ id: s.id, name: s.name, group: s.group, says: s.says });
+const stampOut = (s, on = null) => ({ id: s.id, name: s.name, group: s.group, says: s.says, place: PLACES[s.group]?.place, shape: PLACES[s.group]?.shape, ink: PLACES[s.group]?.ink, ...(on ? { on } : {}) });
 
-/** A member's own Stamps, Bookworm and Welcome Credits (for My Library Card and the Stamps page). */
+/**
+ * The day each earned Stamp was reached, for the dates in the Book Passport: the day of the Nth swap,
+ * review or mark. Read fresh like everything else; an approximate date is better than none.
+ */
+async function stampDates(db, memberId, joinedOn, earned) {
+  const need = {};
+  for (const s of earned) need[s.stat] = Math.max(need[s.stat] || 0, s.at);
+  const SQL = {
+    mailed: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} ORDER BY closed_at`,
+    received: `SELECT closed_at AS at FROM requests WHERE requester_id = $1 AND status IN ${DONE} ORDER BY closed_at`,
+    wishesGranted: `SELECT r.closed_at AS at FROM requests r WHERE r.requester_id = $1 AND r.status IN ${DONE} AND r.wished_since IS NOT NULL ORDER BY r.closed_at`,
+    reviews: `SELECT created_at AS at FROM reviews WHERE member_id = $1 AND NOT hidden AND char_length(coalesce(body, '')) >= ${Number(MEANINGFUL_REVIEW_CHARS)} ORDER BY created_at`,
+    helpful: `SELECT h.created_at AS at FROM review_helpful h JOIN reviews v ON v.id = h.review_id WHERE v.member_id = $1 AND h.member_id <> $1 ORDER BY h.created_at`,
+    thanks: `SELECT x.created_at AS at FROM post_thanks x JOIN forum_posts p ON p.id = x.post_id WHERE p.member_id = $1 AND x.member_id <> $1 ORDER BY x.created_at`,
+    posts: `SELECT created_at AS at FROM forum_posts WHERE member_id = $1 AND NOT hidden ORDER BY created_at`,
+    saidHello: `SELECT p.created_at AS at FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id WHERE p.member_id = $1 AND f.slug = 'hello' ORDER BY p.created_at`,
+    gifts: `SELECT created_at AS at FROM donations WHERE member_id = $1 ORDER BY created_at`,
+    memberOfWeek: `SELECT created_at AS at FROM spotlights WHERE kind = 'member_week' AND member_id = $1 ORDER BY created_at`,
+    welcomedBack: `SELECT welcomed_back_at AS at FROM members WHERE id = $1 AND welcomed_back_at IS NOT NULL`,
+    topWished: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND top_wished ORDER BY closed_at`,
+    longWishes: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND wished_since IS NOT NULL AND requested_at - wished_since >= interval '365 days' ORDER BY closed_at`,
+    firstPosts: `SELECT r.closed_at AS at FROM requests r WHERE r.sender_id = $1 AND r.status IN ${DONE} ORDER BY r.closed_at`,
+    greatJob: `SELECT closed_at AS at FROM requests WHERE sender_id = $1 AND great_job AND status IN ${DONE} ORDER BY closed_at`,
+    kudos: `SELECT created_at AS at FROM kudos WHERE to_id = $1 ORDER BY created_at`,
+    statesSent: `SELECT min(closed_at) AS at FROM requests WHERE sender_id = $1 AND status IN ${DONE} AND ship_state IN ${IN_FIFTY} GROUP BY ship_state ORDER BY 1`,
+    statesReceived: `SELECT min(r.closed_at) AS at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = $1 AND r.status IN ${DONE} AND pc.home_state IN ${IN_FIFTY} GROUP BY pc.home_state ORDER BY 1`,
+    statesBeyond: `SELECT min(at) AS at FROM (SELECT closed_at AS at, ship_state AS st FROM requests WHERE sender_id = $1 AND status IN ${DONE}
+                     UNION ALL SELECT r.closed_at, pc.home_state FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.requester_id = $1 AND r.status IN ${DONE}) x
+                   WHERE st IN ${IN_BEYOND} GROUP BY st ORDER BY 1`,
+    hauls: `SELECT created_at AS at FROM hauls WHERE member_id = $1 UNION ALL SELECT created_at FROM member_videos WHERE member_id = $1 AND status = 'shown' ORDER BY 1`,
+  };
+  const dates = {};
+  for (const [stat, upTo] of Object.entries(need)) {
+    if (stat === 'years') continue;
+    if (!SQL[stat]) continue;
+    const rows = await db.query(`${SQL[stat]} LIMIT ${Number(upTo)}`, [memberId]);
+    dates[stat] = rows.map((r) => r.at && new Date(r.at).toISOString().slice(0, 10));
+  }
+  return (s) => {
+    if (s.stat === 'years') {
+      if (!joinedOn) return null;
+      const j = new Date(joinedOn);
+      return new Date(Date.UTC(j.getUTCFullYear() + s.at, j.getUTCMonth(), j.getUTCDate())).toISOString().slice(0, 10);
+    }
+    const list = dates[s.stat] || [];
+    return list[Math.min(s.at, list.length) - 1] || null;
+  };
+}
+
+/**
+ * Standing in the club: finished swaps, years, and how many different established members have thanked
+ * this member in any way (extra great job, tip of the hat, helpful review, thank-you or reaction on a post).
+ */
+export async function standingOf(db, memberId, now = new Date()) {
+  const [r] = await db.query(
+    `WITH givers AS (
+       SELECT r.requester_id AS g, r.closed_at AS at FROM requests r WHERE r.sender_id = $1 AND r.great_job AND r.status IN ${DONE}
+       UNION ALL SELECT k.from_id, k.created_at FROM kudos k WHERE k.to_id = $1
+       UNION ALL SELECT h.member_id, h.created_at FROM review_helpful h JOIN reviews v ON v.id = h.review_id WHERE v.member_id = $1 AND NOT v.hidden
+       UNION ALL SELECT x.member_id, x.created_at FROM post_thanks x JOIN forum_posts p ON p.id = x.post_id WHERE p.member_id = $1 AND NOT p.hidden
+       UNION ALL SELECT re.member_id, re.created_at FROM reactions re JOIN forum_posts p ON re.kind = 'post' AND p.id = re.target_id WHERE p.member_id = $1 AND NOT p.hidden
+       UNION ALL SELECT re.member_id, re.created_at FROM reactions re JOIN reviews v ON re.kind = 'review' AND v.id = re.target_id WHERE v.member_id = $1 AND NOT v.hidden)
+     SELECT (SELECT count(DISTINCT gv.g) FROM givers gv JOIN members g ON g.id = gv.g WHERE gv.g <> $1 AND ${established('g', 'gv.at')})::int AS people,
+            (SELECT count(*) FROM requests r WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.status IN ${DONE})::int AS swaps,
+            (SELECT joined_on FROM members WHERE id = $1) AS joined_on`, [memberId]);
+  const facts = { swaps: r.swaps, people: r.people, years: yearsBetween(r.joined_on, now) };
+  return { ...standingFor(facts), ...facts };
+}
+
+/** A member's own Stamps, Book Passport, standing and Welcome Credits (for My Member Card and the Stamps page). */
 export async function myStamps(db, memberId, now = new Date()) {
   const [r] = await counts(db, `m.id = $2`, [memberId]);
   if (!r) throw new ClubError('not_found', 404);
   const stats = statsOf(r, now);
   const { earned, next } = stampsFor(stats);
   const hon = one(await db.query(`SELECT honor_roll, nickname FROM members WHERE id = $1`, [memberId]));
+  const dateOf = await stampDates(db, memberId, r.joined_on, earned);
   return {
     stats,
-    stamps: earned.map(stampOut),
+    nickname: hon?.nickname || null,
+    stamps: earned.map((s) => stampOut(s, dateOf(s))),
+    issued: r.joined_on ? new Date(r.joined_on).toISOString().slice(0, 10) : null,
+    standing: await standingOf(db, memberId, now),
     next: next.filter((s) => !['memberOfWeek', 'years', 'welcomedBack'].includes(s.stat)).slice(0, 4).map((s) => ({ ...stampOut(s), have: s.have, toGo: s.toGo })),
-    bookworm: bookwormFor(earned.length),
+    passport: passportFor(earned.length),
     welcome: await welcomeStatus(db, memberId),
     onHonorRoll: !!(hon?.honor_roll && hon?.nickname),
   };
@@ -79,7 +179,9 @@ export async function memberStamps(db, nickname, now = new Date()) {
   const rows = await counts(db, `lower(m.nickname) = lower($2) AND m.honor_roll AND m.status = 'active'`, [String(nickname || '').slice(0, 30)]);
   if (!rows.length) throw new ClubError('not_found', 404);
   const { earned } = stampsFor(statsOf(rows[0], now));
-  return { nickname: rows[0].nickname, since: rows[0].joined_on ? new Date(rows[0].joined_on).getUTCFullYear() : null, stamps: earned.map(stampOut), bookworm: bookwormFor(earned.length) };
+  const dateOf = await stampDates(db, num(rows[0].id), rows[0].joined_on, earned);
+  return { nickname: rows[0].nickname, since: rows[0].joined_on ? new Date(rows[0].joined_on).getUTCFullYear() : null, stamps: earned.map((s) => stampOut(s, dateOf(s))),
+    passport: passportFor(earned.length), standing: await standingOf(db, num(rows[0].id), now) };
 }
 
 // ---------- The Honor Roll ----------
@@ -103,14 +205,13 @@ export async function honorRolls(db, period = 'month', now = new Date(), limit =
     members: rows.filter((r) => num(r[key]) > 0).sort((a, b) => num(b[key]) - num(a[key]) || a.nickname.localeCompare(b.nickname))
       .slice(0, limit).map((r) => ({ nickname: r.nickname, count: num(r[key]) })),
   }));
-  // Most Stamps (all time, whatever the period): the biggest Bookworms.
-  let bookworms = [];
+  // Most Stamps (all time, whatever the period): the fullest Book Passports.
+  let passports = [];
   if (p === 'all') {
-    bookworms = rows.map((r) => ({ nickname: r.nickname, stamps: stampsFor(statsOf(r, now)).earned.length }))
-      .filter((x) => x.stamps > 0).sort((a, b) => b.stamps - a.stamps || a.nickname.localeCompare(b.nickname)).slice(0, limit)
-      .map((x) => ({ ...x, bookworm: bookwormFor(x.stamps).name }));
+    passports = rows.map((r) => ({ nickname: r.nickname, stamps: stampsFor(statsOf(r, now)).earned.length }))
+      .filter((x) => x.stamps > 0).sort((a, b) => b.stamps - a.stamps || a.nickname.localeCompare(b.nickname)).slice(0, limit);
   }
-  return { period: p, since: since.slice(0, 10), lists, bookworms };
+  return { period: p, since: since.slice(0, 10), lists, passports };
 }
 
 // ---------- Helpful and Thank you ----------
@@ -252,13 +353,17 @@ export async function spotlights(db, now = new Date()) {
        WHERE h.created_at >= $1 AND NOT v.hidden AND char_length(coalesce(v.body, '')) >= $2 GROUP BY h.review_id ORDER BY n DESC, h.review_id LIMIT 1`, [ago(7), MEANINGFUL_REVIEW_CHARS]));
     if (v) out.reviewOfWeek = await reviewOut(v.review_id, null, false);
   }
-  // Pictures staff added to a chosen spotlight, and Member of the Week's Bookworm.
+  // Pictures staff added to a chosen spotlight, and Member of the Week's Stamps and standing.
   const KEY = { member_week: 'memberOfWeek', book_day: 'bookOfDay', book_week: 'bookOfWeek', book_month: 'bookOfMonth', topic_week: 'hotTopic', review_week: 'reviewOfWeek' };
   for (const [kind, key] of Object.entries(KEY)) {
     if (out[key]?.chosen && chosen[kind]?.photo_id) out[key].photoId = num(chosen[kind].photo_id);
   }
   if (out.memberOfWeek) {
-    try { out.memberOfWeek.bookworm = (await memberStamps(db, out.memberOfWeek.nickname, now)).bookworm; } catch { /* not listed */ }
+    try {
+      const ms = await memberStamps(db, out.memberOfWeek.nickname, now);
+      out.memberOfWeek.stamps = ms.stamps.length;
+      out.memberOfWeek.standing = ms.standing.name;
+    } catch { /* not listed */ }
   }
   return out;
 }

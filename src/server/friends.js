@@ -76,7 +76,7 @@ export async function memberPage(db, nickname, viewerId = null, now = new Date()
   return {
     nickname: m.nickname, private: false, own, since: year(m.joined_on), mailed: counts.mailed, received: counts.received,
     away: m.vacation_hold || m.shelf_hold,
-    stamps: st ? st.stamps.map((s) => ({ name: s.name, says: s.says })) : [], bookworm: st?.bookworm || null,
+    stamps: st ? st.stamps.map((s) => ({ name: s.name, says: s.says })) : [], standing: st?.standing?.name || null, passportPages: st?.passport?.pages || 0,
     shelf: shelf.map((b) => ({ title: b.title, author: b.author, isbn: b.isbn, format: b.format })),
     isFriend: await isFriend(db, viewerId, m.id),
   };

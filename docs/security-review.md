@@ -34,7 +34,7 @@ No serious problems found. Two things must happen before launch (marked **Before
 
 ### Text from members (the old site stored script injections)
 - The server only returns JSON; no page is built from member text on the server.
-- Every page that puts member text into HTML runs it through `esc()` (`src/lib/api.js`). Checked: messages, forums, Library Card, Wish List, Staff Desk, Box-O-Books, Wrapper, Giving, lists, Top 100s, Find Books, book pages. Messages built for `confirm()` or `textContent` aren't HTML. **OK.**
+- Every page that puts member text into HTML runs it through `esc()` (`src/lib/api.js`). Checked: messages, forums, Member Card, Wish List, Staff Desk, Box-O-Books, Wrapper, Giving, lists, Top 100s, Find Books, book pages. Messages built for `confirm()` or `textContent` aren't HTML. **OK.**
 - The importer must treat old-site text as plain text too (it does: it stores it as-is and pages escape it on display).
 
 ### Security headers

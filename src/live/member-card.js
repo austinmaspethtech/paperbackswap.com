@@ -1,7 +1,8 @@
-// My Library Card on the real site: requests to answer and mail, books mailed and on the way.
+// My Member Card on the real site: requests to answer and mail, books mailed and on the way.
 import { me, api, say, esc, when, onMe, isLive } from '../lib/api.js';
 import { MEMBERSHIPS } from '../lib/rules.js';
-import { bookwormSvg } from '../lib/bookworm.js';
+import { stampHtml } from '../lib/passport.js';
+import { memberMapHtml, wirePinMap } from '../lib/pinmap.js';
 import { thanksForm, wireThanksForm } from './thanks.js';
 
 const $ = (s) => document.querySelector(s);
@@ -69,7 +70,7 @@ ${noteFrom(x.to, x.requesterNote)}<br>
       ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
       <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
-  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)}</li>`;
+  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)} · <a href="${R()}swap-photos/index.html?request=${x.id}">Add a “dropping it off” photo</a></li>`;
 }
 
 function requesterItem(x) {
@@ -109,15 +110,22 @@ async function render(m) {
     if (!st.ok) { $('[data-stamps]').innerHTML = ''; return; }
     const d = st.data;
     $('[data-stamps]').innerHTML = d.stamps.map((x) => `<li class="stamp">${esc(x.name)}</li>`).join('');
-    $('[data-card-worm-pic]').innerHTML = bookwormSvg(d.bookworm.stage, 150);
-    $('[data-card-worm-name]').textContent = d.bookworm.name;
-    $('[data-card-worm-line]').textContent = `${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} so far.${d.bookworm.nextName ? ` ${d.bookworm.toGrow} more to grow into a ${d.bookworm.nextName}.` : ''}`;
+    $('[data-card-standing]').innerHTML = `<span class="standing">${esc(d.standing.name)}</span>`;
+    const newest = [...d.stamps].sort((a, b) => String(a.on || '').localeCompare(String(b.on || ''))).slice(-4);
+    $('[data-card-pp]').innerHTML = newest.map(stampHtml).join('');
+    $('[data-card-pp-line]').textContent = d.stamps.length ? `${d.stamps.length} ${d.stamps.length === 1 ? 'Stamp' : 'Stamps'} so far. The newest:` : 'Your first Stamp comes with your first swap. Welcome to the club.';
     const w = d.welcome;
     const wl = $('[data-card-welcome]');
     if (w?.eligible && !w.given) {
       wl.hidden = false;
       wl.textContent = `Your ${w.credits} Welcome Credits are set aside. ${w.steps.filter((x) => !x.done).map((x) => x.text + (x.of ? ` (${x.have} of ${x.of} so far)` : '')).join(', and ')}, and they’re added to your balance.`;
     }
+  });
+  api('my-map').then((mp) => {
+    const box = $('[data-card-map]');
+    if (!mp.ok) { box.innerHTML = ''; return; }
+    box.innerHTML = memberMapHtml(mp.data, { root: R() });
+    wirePinMap(box, mp.data, { root: R() });
   });
   $('[data-note]').textContent = note(toSend, toMe);
   $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
@@ -171,7 +179,7 @@ function say2(text) {
 me().then(async (m) => {
   if (!m) {
     if (isLive()) {
-      $('[data-name]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see your Library Card.`;
+      $('[data-name]').innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see your Member Card.`;
       $('[data-sample-requests]').hidden = true;
       $('[data-note]').textContent = 'Your requests, the books you’re mailing and your balances show here once you sign in.';
     }

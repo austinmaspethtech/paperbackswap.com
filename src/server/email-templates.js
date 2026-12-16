@@ -84,62 +84,62 @@ export const TEMPLATES = {
     return {
       subject: 'Your PaperBackSwap account is closed',
       lines: ['Your account is closed, as you asked. Your books are off the shelves and nobody can request from you.',
-        ...(left.length ? [`You left ${left.join(', ')} on your Library Card.`] : []),
+        ...(left.length ? [`You left ${left.join(', ')} on your Member Card.`] : []),
         'Thank you for every book you passed along. If you change your mind, the team can open it again from the Help page.'],
     };
   },
 
   welcome: ({ x, data }) => ({
     subject: `Welcome to PaperBackSwap, ${data.nickname || x.firstName}`,
-    lines: [`We’re glad you’re here, ${data.nickname || x.firstName}.`, 'Post a few books you’re done with, and add the ones you’ve been looking for to your Wish List. When you post 10 books, we’ll add 2 Book Credits to your Library Card.'],
+    lines: [`We’re glad you’re here, ${data.nickname || x.firstName}.`, 'Post a few books you’re done with, and add the ones you’ve been looking for to your Wish List. When you post 10 books, we’ll add 2 Book Credits to your Member Card.'],
     button: { label: 'Post your first books', path: '/bookshelf/' },
   }),
 
   request_to_answer: ({ x }) => x.r && x.r.status === 'requested' && ({
     subject: `${x.r.requester} would like ${x.r.title}`,
     lines: [`${from(x.r.requester, x.r.requesterPlace)} requested ${x.r.title} from your Bookshelf.`, ...(x.r.requesterNote ? [`Their note to you: “${x.r.requesterNote}”`] : []), 'Please let them know within 4 days whether you can mail it. If you can’t find it, that’s all right. Just say so and it goes to the next member.'],
-    button: { label: 'Answer the request', path: '/library-card/' },
+    button: { label: 'Answer the request', path: '/member-card/' },
   }),
 
   please_mail: ({ x }) => x.r && x.r.status === 'accepted' && ({
     subject: `${x.r.requester} is waiting for ${x.r.title}`,
-    lines: [`${from(x.r.requester, x.r.requesterPlace)} is waiting for ${x.r.title}.`, `Please mail it by ${longDay(x.r.mailBy)}, then click Mailed on your Library Card so they know it’s coming.`],
+    lines: [`${from(x.r.requester, x.r.requesterPlace)} is waiting for ${x.r.title}.`, `Please mail it by ${longDay(x.r.mailBy)}, then click Mailed on your Member Card so they know it’s coming.`],
     button: { label: 'Print the Wrapper', path: `/wrapper/?request=${x.r.id}` },
   }),
 
   book_mailed: ({ x }) => x.r && ({
     subject: `${x.r.title} is on its way`,
-    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.', ...(x.r.mailNote ? [`${x.r.sender}’s note: “${x.r.mailNote}”`] : []), 'When it arrives, one click on your Library Card lets the sender know.'],
-    button: { label: 'See your request', path: '/library-card/' },
+    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.', ...(x.r.mailNote ? [`${x.r.sender}’s note: “${x.r.mailNote}”`] : []), 'When it arrives, one click on your Member Card lets the sender know.'],
+    button: { label: 'See your request', path: '/member-card/' },
   }),
 
   wish_granted: ({ x }) => x.r && ({
     subject: `Wish granted: ${x.r.title} is coming to you`,
     lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.'],
-    button: { label: 'See your request', path: '/library-card/' },
+    button: { label: 'See your request', path: '/member-card/' },
   }),
 
   did_it_arrive: ({ x }) => x.r && x.r.status === 'mailed' && ({
     subject: `Did ${x.r.title} arrive?`,
     lines: [`${x.r.sender} mailed ${x.r.title} on ${longDay(x.r.mailedAt)}.`, `One click lets ${x.r.sender} know it made it, and they earn their credit.`],
-    button: { label: 'Yes, it arrived', path: '/library-card/' },
+    button: { label: 'Yes, it arrived', path: '/member-card/' },
   }),
 
   book_received: ({ x, data }) => x.r && ({
     subject: `${x.r.title} arrived`,
     lines: [...(data.problem
-      ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Library Card. Someone from the team may be in touch.`]
-      : x.r.arrivedLate ? [`Good news: ${x.r.title} reached ${x.r.requester} after all, and they’ve marked it received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']
-      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.']),
+      ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Member Card. Someone from the team may be in touch.`]
+      : x.r.arrivedLate ? [`Good news: ${x.r.title} reached ${x.r.requester} after all, and they’ve marked it received. Your Book Credit is on your Member Card.`, 'Thank you for passing it on.']
+      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Member Card.`, 'Thank you for passing it on.']),
       ...(x.r.greatJob ? [`${x.r.requester} says you did an extra great job with this one. Thank you for taking such care.`] : []),
     ],
-    button: { label: 'See your Library Card', path: '/library-card/' },
+    button: { label: 'See your Member Card', path: '/member-card/' },
   }),
 
   thank_you_note: ({ x }) => x.r && ({
     subject: `${x.r.requester} left you a thank-you note`,
-    lines: [`${x.r.requester} wrote you a short note about ${x.r.title}, the book you mailed them.`, 'It’s waiting on your Library Card.'],
-    button: { label: 'Read your note', path: '/library-card/' },
+    lines: [`${x.r.requester} wrote you a short note about ${x.r.title}, the book you mailed them.`, 'It’s waiting on your Member Card.'],
+    button: { label: 'Read your note', path: '/member-card/' },
   }),
 
   request_canceled: ({ x, data }) => x.r && ({
@@ -147,7 +147,7 @@ export const TEMPLATES = {
     lines: [
       data.why === 'expired' ? `The sender didn’t answer in time, so your request for ${x.r.title} was canceled.`
         : `The sender couldn’t mail ${x.r.title}, so your request was canceled.`,
-      'Your Book Credit is back on your Library Card. Add the book to your Wish List and we’ll offer you the next copy.',
+      'Your Book Credit is back on your Member Card. Add the book to your Wish List and we’ll offer you the next copy.',
     ],
     button: { label: 'See your Wish List', path: '/wish-list/' },
   }),
@@ -162,8 +162,8 @@ export const TEMPLATES = {
     subject: `${x.r.title} hasn’t arrived`,
     lines: data.side === 'sender'
       ? [`${x.r.title}, mailed to ${x.r.requester}, hasn’t been marked received, so the club has marked it lost in the mail and ${x.r.requester}’s Book Credit has gone back to them.`, `If it turns up, ${x.r.requester} can mark it received from My History, and you’ll earn your Book Credit then. Thank you for mailing it.`]
-      : [`${x.r.title} hasn’t arrived, so the club has marked it lost in the mail.`, 'Your Book Credit is back on your Library Card. If it turns up after all, mark it received from My History so the sender earns their credit.'],
-    button: { label: 'See your Library Card', path: '/library-card/' },
+      : [`${x.r.title} hasn’t arrived, so the club has marked it lost in the mail.`, 'Your Book Credit is back on your Member Card. If it turns up after all, mark it received from My History so the sender earns their credit.'],
+    button: { label: 'See your Member Card', path: '/member-card/' },
   }),
 
   wish_offer: ({ x }) => x.offer && x.offer.status === 'open' && ({
@@ -300,13 +300,13 @@ export const TEMPLATES = {
   postage_refund: ({ x }) => x.label && ({
     subject: `Postage refund for ${x.label.title}`,
     lines: [`The unused label for ${x.label.title} was voided, and ${money(x.label.postage_cents + x.label.fee_cents)} is back in your PBS Money.`],
-    button: { label: 'See your Library Card', path: '/library-card/' },
+    button: { label: 'See your Member Card', path: '/member-card/' },
   }),
 
   daily_digest: ({ data }) => data.items?.length && ({
     subject: `Your PaperBackSwap Daily Digest: ${data.items[0]}`,
     lines: ['Good morning. Here’s what’s waiting for you today:', ...data.items.map((s) => `• ${s}`)],
-    button: { label: 'See your Library Card', path: '/library-card/' },
+    button: { label: 'See your Member Card', path: '/member-card/' },
   }),
 };
 

@@ -5,7 +5,7 @@ import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const fee = Math.round(PRICES.kioskFee * 100);
 ---
-<Base title="Kiosk" current="/library-card/">
+<Base title="Kiosk" current="/member-card/">
   <h1>Kiosk</h1>
   <p class="lead">Memberships, Book Credits and PBS Money. Pay by card or from your PBS Money.</p>
   <p class="muted">Each purchase has a {fee}¢ Kiosk fee. <span data-mode></span></p>
@@ -36,7 +36,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
 
     <section class="panel">
       <h2>PBS Money</h2>
-      <p>A balance on your Library Card for Swap Fees, Printable Postage (a {Math.round(PRICES.postagePrintingFee * 100)}¢ fee per label, plus the postage) and the PBS Market.</p>
+      <p>A balance on your Member Card for Swap Fees, Printable Postage (a {Math.round(PRICES.postagePrintingFee * 100)}¢ fee per label, plus the postage) and the PBS Market.</p>
       <p><label for="amt">How much?</label><br />
         <select id="amt">
           <option value="500">$5</option><option value="1000" selected>$10</option><option value="2000">$20</option><option value="2500">$25</option><option value="5000">$50</option><option value="10000">$100</option>
@@ -140,7 +140,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     if (!r.ok) { $('[data-confirm-msg]').textContent = ksay(r); return; }
     $('[data-confirm]').hidden = true; pending = null;
     if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + r.data.redirect.slice(1).replace(/^test-checkout\//, 'test-checkout/index.html') : r.data.redirect; return; }
-    tell('Done. It’s on your Library Card, and your receipt is below and in your email.');
+    tell('Done. It’s on your Member Card, and your receipt is below and in your email.');
     load();
   });
 
@@ -168,7 +168,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
   async function waitFor(id, tries = 0) {
     const r = await api(`kiosk/payments/${id}`);
     if (r.ok && r.data.status === 'canceled') { tell('That order was canceled, and nothing was charged.'); return; }
-    if (r.ok && r.data.status === 'paid') { tell(`Thank you. Paid in full: ${r.data.what}. It’s on your Library Card, and your receipt is below and in your email.`); load(); return; }
+    if (r.ok && r.data.status === 'paid') { tell(`Thank you. Paid in full: ${r.data.what}. It’s on your Member Card, and your receipt is below and in your email.`); load(); return; }
     if (tries < 10) { tell('Thank you. We’re waiting for the card payment to clear…'); setTimeout(() => waitFor(id, tries + 1), 1500); }
     else tell('Your payment hasn’t cleared yet. It will show up here once it does; there’s no need to pay again.');
   }

@@ -2,14 +2,14 @@
 import Base from '../layouts/Base.astro';
 import { books } from '../data/catalog.js';
 import { rootFor, linkFrom } from '../lib/link.js';
-import { usMapSvg } from '../lib/feeling.js';
+import { journeySvg } from '../lib/pinmap.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const sampleStates = ['MT', 'KS', 'OH'];
 ---
 <Base title="Wish Granted" bodyClass="granted-page">
   <div class="card granted-wrap" style="max-width:720px;margin:0 auto;text-align:center">
     <div class="ink" aria-hidden="true" data-ink></div>
-    <p class="muted" style="color:var(--ink)" data-sample-only>PaperBackSwap Library Card · Margaret E. <span class="sample">Sample</span></p>
+    <p class="muted" style="color:var(--ink)" data-sample-only>PaperBackSwap Member Card · Margaret E. <span class="sample">Sample</span></p>
     <p data-live-only data-g-loading>Loading…</p>
     <p data-g-stampline><span class="big-stamp grand" data-g-stamp>Wish Granted</span></p>
     <h1 data-title style="margin-top:24px">Your wish is on its way.</h1>
@@ -22,8 +22,8 @@ const sampleStates = ['MT', 'KS', 'OH'];
         <div>You’ll be home<strong>No. 4</strong>for this copy</div>
         <div>It has seen<strong>3 states</strong>Montana, Kansas and Ohio</div>
       </div>
-      <details class="travel" style="text-align:left"><summary>See where this copy has been</summary><Fragment set:html={usMapSvg(sampleStates)} /><p class="muted">States only, in the order it traveled.</p></details>
-      <p><a class="btn btn-primary" href={L(`/library-card/`)}>See your request</a></p>
+      <details class="travel" style="text-align:left"><summary>See where this copy has been</summary><div class="map-frame" set:html={journeySvg(sampleStates)}></div><p class="muted">States only, in the order it traveled.</p></details>
+      <p><a class="btn btn-primary" href={L(`/member-card/`)}>See your request</a></p>
     </div>
 
     <!-- The real site: one of the member's own requests (?request=id). -->
@@ -33,7 +33,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
       <div class="granted-facts" data-g-facts></div>
       <div data-g-map style="text-align:left"></div>
       <div data-g-thanks style="text-align:left"></div>
-      <p><a class="btn btn-primary" href={L(`/library-card/`)} data-g-card>See it on your Library Card</a></p>
+      <p><a class="btn btn-primary" href={L(`/member-card/`)} data-g-card>See it on your Member Card</a></p>
     </div>
   </div>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
@@ -41,7 +41,8 @@ const sampleStates = ['MT', 'KS', 'OH'];
 <script>
   import { getState, update } from '../lib/store.js';
   import { isLive, api, esc, when, me, say } from '../lib/api.js';
-  import { usMapSvg, statesSentence, stateName, waitPhrase } from '../lib/feeling.js';
+  import { statesSentence, stateName, waitPhrase } from '../lib/feeling.js';
+  import { journeySvg } from '../lib/pinmap.js';
   import { thanksForm, wireThanksForm } from '../live/thanks.js';
 
   // Little bits of paper flying out from the stamp (skipped when the member prefers less motion).
@@ -79,7 +80,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
       if (!r || !r.ok) {
         $('[data-g-stampline]').hidden = true;
         $('[data-title]').textContent = 'Your book';
-        $('[data-g-loading]').innerHTML = m ? esc(r ? say(r) : 'We couldn’t find that request.') + ` <a href="${document.documentElement.dataset.root}library-card/index.html">Back to your Library Card</a>`
+        $('[data-g-loading]').innerHTML = m ? esc(r ? say(r) : 'We couldn’t find that request.') + ` <a href="${document.documentElement.dataset.root}member-card/index.html">Back to your Member Card</a>`
           : `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to see this page.`;
         return;
       }
@@ -99,9 +100,10 @@ const sampleStates = ['MT', 'KS', 'OH'];
       if (g.states.length) facts.push(`It has seen<strong>${g.states.length} ${g.states.length === 1 ? 'state' : 'states'}</strong>${esc(statesSentence(g.states))}`);
       if (g.wished) facts.push(`On your Wish List since<strong>${esc(when(g.wishedSince))}</strong>`);
       $('[data-g-facts]').innerHTML = facts.map((f) => `<div>${f}</div>`).join('');
-      if (g.states.length > 1) $('[data-g-map]').innerHTML = `<details class="travel" open><summary>Where this copy has been</summary>${usMapSvg(g.states)}<p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`;
+      if (g.states.length > 1) $('[data-g-map]').innerHTML = `<details class="travel" open><summary>Where this copy has been</summary><div class="map-frame">${journeySvg(g.states)}</div><p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`;
       const t = $('[data-g-thanks]');
       if (g.canThank) { t.innerHTML = thanksForm(g.requestId, g.from); wireThanksForm(t); }
+      if (g.arrived) t.insertAdjacentHTML('beforeend', `<p><a href="${document.documentElement.dataset.root}swap-photos/index.html?request=${g.requestId}">Add an “it arrived!” photo</a></p>`);
       else if (g.thanked) t.innerHTML = `<p class="notice">You left ${esc(g.from)} a thank-you note. Thank you!</p>`;
       confetti();
     });

@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+import { BOOK_CLUBS } from '../lib/club-life.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Book Clubs" current="/community/">
+  <section class="panel">
+    <h1>Book Clubs</h1>
+    <p class="lead">Small groups for the books you love most, each with its own discussion. Join as many as you like, and leave any time.</p>
+    <p class="muted">Want a club that isn’t here? Suggest one in the <a href={L('/community/')}>Community</a> forums and the team will take a look.</p>
+  </section>
+  <ul class="club-list" data-sample-only>
+    {BOOK_CLUBS.map((c) => (
+      <li class="panel"><h2>{c.name}</h2><p>{c.blurb}</p><p class="muted">Members and topics show here once the club opens.</p></li>
+    ))}
+  </ul>
+  <ul class="club-list" data-live-only data-clubs><li>Loading…</li></ul>
+  <p role="status" aria-live="polite" data-club-msg></p>
+</Base>
+<script>
+  import { api, esc, isLive, me, say, plural } from '../lib/api.js';
+  if (isLive()) {
+    const root = document.documentElement.dataset.root;
+    const box = document.querySelector('[data-clubs]');
+    const msg = document.querySelector('[data-club-msg]');
+    let signedIn = false;
+    const draw = async () => {
+      const r = await api('book-clubs');
+      const list = r.ok ? r.data : [];
+      box.innerHTML = list.length ? list.map((c) => `<li class="panel"><h2>${esc(c.name)}</h2><p>${esc(c.blurb || '')}</p>
+        <p class="muted">${plural(c.members, 'member')} · ${plural(c.topics, 'topic')}</p>
+        <p><a class="btn btn-plain" href="${root}community/index.html?forum=${esc(c.slug)}">Read the discussion</a>
+        ${signedIn ? `<button type="button" class="btn ${c.joined ? 'btn-plain' : 'btn-primary'}" data-join="${esc(c.slug)}" data-on="${c.joined ? 'false' : 'true'}">${c.joined ? 'Leave this club' : 'Join this club'}<span class="skip">: ${esc(c.name)}</span></button>` : ''}</p></li>`).join('')
+        : '<li>The Book Clubs open soon.</li>';
+    };
+    me().then((m) => { signedIn = !!m; draw(); });
+    box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-join]');
+      if (!b) return;
+      const on = b.dataset.on === 'true';
+      const r = await api(`book-clubs/${b.dataset.join}/join`, { method: 'POST', body: { on } });
+      msg.textContent = r.ok ? (on ? 'Welcome to the club. Say hello in the discussion.' : 'You’ve left the club.') : say(r);
+      draw();
+    });
+  }
+</script>

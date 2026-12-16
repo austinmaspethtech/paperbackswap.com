@@ -2,7 +2,8 @@
 // Wish List, Reminder List / TBR Pile / Books I've Read, and member reviews.
 import { me, api, say, esc, when, onMe } from '../lib/api.js';
 import { smilies, reactionBar, wireReactions } from './fun.js';
-import { usMapSvg, statesSentence } from '../lib/feeling.js';
+import { statesSentence } from '../lib/feeling.js';
+import { journeySvg } from '../lib/pinmap.js';
 
 const $ = (s) => document.querySelector(s);
 const root = () => document.documentElement.dataset.root;
@@ -22,7 +23,7 @@ async function travel(ids) {
     at.innerHTML = many
       ? `This copy has traveled through ${t.states.length} states: ${esc(statesSentence(t.states))}, ${t.homes} homes in all.`
       : `This copy has been to ${t.homes} homes in the club, all in ${esc(statesSentence(t.states))}.`;
-    if (many) at.insertAdjacentHTML('afterend', `<details class="travel"><summary>See its journey on the map</summary>${usMapSvg(t.states)}<p class="muted">States only, in the order it traveled. We never show where a member lives.</p></details>`);
+    if (many) at.insertAdjacentHTML('afterend', `<details class="travel"><summary>See its journey on the map</summary><div class="map-frame">${journeySvg(t.states)}</div><p class="muted">A numbered pin for each stop, with string from one home to the next. States only, in the order it traveled. We never show where a member lives.</p></details>`);
   }
 }
 
@@ -85,7 +86,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     const r = await api(`books/${isbn}/status`);
     if (!r.ok || !r.data.known) return false;
     st = r.data;
-    $('[data-avail]').textContent = st.openRequest ? 'You’ve requested this one. Follow it on your Library Card.'
+    $('[data-avail]').textContent = st.openRequest ? 'You’ve requested this one. Follow it on your Member Card.'
       : st.copiesFree > 0 ? `${plural(st.copiesFree, 'copy', 'copies')} on members’ shelves right now.`
       : 'No copies right now. Add it to your Wish List and we’ll offer you the next one posted.';
     const w = $('[data-waiting]');
@@ -129,7 +130,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     if (!y) return;
     y.disabled = true;
     const r = await api('requests', { method: 'POST', body: { copyId: Number(y.dataset.yesCopy), note: $('#req-note')?.value.trim() || undefined } });
-    msg.innerHTML = r.ok ? `Requested. They have 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}library-card/index.html">See it on your Library Card</a>.` : esc(say(r));
+    msg.innerHTML = r.ok ? `Requested. They have 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}member-card/index.html">See it on your Member Card</a>.` : esc(say(r));
     draw();
   });
   msg.addEventListener('click', async (e) => {
@@ -140,7 +141,7 @@ export async function liveBook({ isbn, title, audio = false }) {
     e.target.disabled = true;
     const who = st.holders[0]?.name || 'The member who has it';
     const r = await api(`books/${isbn}/order`, { method: 'POST', body: { note: $('#req-note')?.value.trim() || undefined } });
-    msg.innerHTML = r.ok ? `Requested. ${esc(who)} has 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}library-card/index.html">See it on your Library Card</a>.` : esc(say(r));
+    msg.innerHTML = r.ok ? `Requested. ${esc(who)} has 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}member-card/index.html">See it on your Member Card</a>.` : esc(say(r));
     draw();
   });
 

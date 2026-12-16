@@ -18,7 +18,7 @@ export const REACTION_IDS = new Set(REACTIONS.map((r) => r.id));
  * nothing a member types is sent to an outside GIF service.
  */
 export const SMILIES = [
-  { id: 'wave', label: 'Bookworm waving' },
+  { id: 'wave', label: 'Waving hello' },
   { id: 'hug', label: 'Hugging a book' },
   { id: 'dance', label: 'Happy dance' },
   { id: 'lol', label: 'Laughing' },

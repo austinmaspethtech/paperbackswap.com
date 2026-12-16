@@ -94,7 +94,7 @@ async function signIn(email) {
   await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-sample-digits]')?.textContent || ''));
   const code = (await page.innerText('[data-sample-digits]')).trim();
   await page.fill('#code', code);
-  await Promise.all([page.waitForURL(/\/library-card\/(index\.html)?$/), page.click('[data-step=code] button[type=submit]')]);
+  await Promise.all([page.waitForURL(/\/(library|member)-card\/(index\.html)?$/), page.click('[data-step=code] button[type=submit]')]);
   await settle();
 }
 async function signOut() { await Promise.all([page.waitForURL(/\/index\.html$/), page.click('text=Sign out')]); await settle(); }
@@ -161,7 +161,7 @@ try {
 
   await signOut();
   await signIn('SampleSam'); // sign in by nickname (Liese's review)
-  await go('library-card/');
+  await go('member-card/');
   check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
   await page.waitForSelector('text=Print the Wrapper');
@@ -215,7 +215,7 @@ try {
   const [gm] = await db.query(`SELECT data FROM email_outbox WHERE template = 'gift_certificate'`);
   await page.fill('#code', (typeof gm.data === 'string' ? JSON.parse(gm.data) : gm.data).code);
   await page.click('[data-redeem] button');
-  await page.waitForSelector('text=on your Library Card');
+  await page.waitForSelector('text=on your Member Card');
   check('gift certificate is bought and redeemed', true);
 
   await go('email/');
@@ -233,7 +233,7 @@ try {
   await signIn('sample-reader@example.test');
   await page.waitForSelector('[data-g-wrap="unread"]:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('strip shows the new message', (await text('[data-glance]')).includes('1 new message'));
-  await go('library-card/');
+  await go('member-card/');
   await page.click('[data-arrived-step]');
   check('marking received asks how it arrived and offers a thank-you', await page.isVisible('[data-arrived-form] textarea[id^="ty-"]') && await page.isVisible('[data-arrived-form] input[id^="gj-"]'));
   await page.check('input[id^="bad-"]');
@@ -320,11 +320,11 @@ try {
   await page.waitForSelector('[data-my-community]:not([hidden])');
   check('Community lists friends and watched topics', (await text('[data-friends]')).includes('SampleSam') && (await text('[data-watched]')).includes('Sample: what are you reading?'));
   await go('stamps/');
-  await page.waitForSelector('[data-worm]:not([hidden])');
-  check('Stamps page shows the member’s own Bookworm', (await text('[data-worm]')).includes('Little Bookworm') && (await text('[data-stamp-id="received_1"]')).includes('Earned'));
-  await go('library-card/');
+  await page.waitForFunction(() => document.querySelector('[data-passport] .passport-cover')?.textContent.includes('SampleRosa'));
+  check('Stamps page shows the member’s own Book Passport', (await page.$$('[data-passport] .pstamp:not(.pstamp-empty)')).length > 0 && (await text('[data-stamp-id="received_1"]')).includes('Earned'));
+  await go('member-card/');
   await page.waitForFunction(() => document.querySelectorAll('[data-stamps] li').length > 0);
-  check('Library Card shows Stamps', (await text('[data-stamps]')).toLowerCase().includes('first book received'));
+  check('Member Card shows Stamps', (await text('[data-stamps]')).toLowerCase().includes('first book received'));
   await go('honor-roll/');
   await page.waitForFunction(() => document.querySelector('[data-list="mailed"]').textContent.includes('SampleSam'));
   check('Honor Roll lists the members who chose it', !(await text('[data-lists]')).includes('SampleRosa'));
@@ -332,12 +332,12 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-spotlights]').textContent.includes('Member of the Week'));
   check('home shows this week at the club', (await text('[data-spotlights]')).includes('SampleSam'));
 
-  // Sam reads Rosa's note on his Library Card, and shows her story on Home from the Staff Desk.
+  // Sam reads Rosa's note on his Member Card, and shows her story on Home from the Staff Desk.
   await signOut();
   await signIn('sample-sender@example.test');
-  await go('library-card/');
+  await go('member-card/');
   await page.waitForSelector('[data-thanks] .thanks-note');
-  check('the sender sees the thank-you note on their Library Card', (await text('[data-thanks]')).includes('Sample: thank you for mailing it!'));
+  check('the sender sees the thank-you note on their Member Card', (await text('[data-thanks]')).includes('Sample: thank you for mailing it!'));
   await go('staff/');
   await page.waitForSelector('[data-story="1"][data-status="shown"]');
   await page.click('[data-story="1"][data-status="shown"]');
@@ -356,6 +356,32 @@ try {
   await signOut();
   await signIn('sample-reader@example.test');
 
+  // Club life (Dec 16): the club map, page tips, the Guestbook, Book Clubs and the Home figures.
+  await go('member-card/');
+  await page.waitForFunction(() => document.querySelector('[data-card-map] .map-tally'));
+  check('Member Card shows the club map', (await text('[data-card-map]')).includes('of 50 states'));
+  await go('swap-map/');
+  await page.waitForFunction(() => document.querySelector('[data-live-list]')?.textContent.length > 0);
+  check('the Live Swap Map loads', !!(await page.$('[data-live-map] svg.pin-map')));
+  await go('find/');
+  const tip = await page.$('[data-tip]:not([hidden])');
+  if (tip) { await page.click('[data-tip-close]'); await go('find/'); }
+  check('a page tip closes and stays closed', !(await page.$('[data-tip]:not([hidden])')));
+  await go('community/');
+  await page.waitForSelector('[data-gb-form]:not([hidden])');
+  await page.fill('#gb-body', 'Sample: hello from the porch.');
+  await page.click('[data-gb-form] button');
+  await page.waitForFunction(() => document.querySelector('[data-guestbook]').textContent.includes('Sample: hello from the porch.'));
+  check('a member signs the Guestbook', true);
+  await go('book-clubs/');
+  await page.waitForSelector('[data-join="club-mysteries"]');
+  await page.click('[data-join="club-mysteries"]');
+  await page.waitForSelector('[data-join="club-mysteries"][data-on="false"]');
+  check('a member joins a Book Club', true);
+  await go('');
+  await page.waitForSelector('[data-odo-line]:not([hidden])');
+  check('Home shows the community figures and the counter', (await text('[data-power]')).includes('$82M'));
+
   await go('nope/deeper/');
   check('404 page works at any depth', (await page.getAttribute('nav a', 'href')).startsWith('/'));
 
@@ -363,7 +389,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam', 'our-story/', 'year-in-books/', `wish-granted/?request=${rq.id}`]) {
+  for (const path of ['', 'find/', 'member-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam', 'our-story/', 'year-in-books/', 'album/', 'videos/', 'creators/', 'book-clubs/', 'gatherings/', 'swap-map/', 'swap-photos/?request=1', `wish-granted/?request=${rq.id}`]) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)
@@ -375,7 +401,7 @@ try {
   // Same at the largest text size (A++), where long select options and fixed-width inputs used to stick out.
   await page.evaluate(() => localStorage.setItem('pbs-text-size', 'larger'));
   const wideBig = [];
-  for (const path of ['account/', 'giving/', 'messages/', 'find/', 'library-card/', 'wish-list/', 'help/', 'staff/']) {
+  for (const path of ['account/', 'giving/', 'messages/', 'find/', 'member-card/', 'wish-list/', 'help/', 'staff/']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) wideBig.push(path);
   }
@@ -425,7 +451,7 @@ try {
   await page.waitForSelector('[data-msg]:has-text("Another member")');
   check('a taken nickname is refused', true);
   await page.fill('#nick', 'SampleNewcomer');
-  await Promise.all([page.waitForURL(/\/library-card\//), page.click('[data-nick-form] button')]);
+  await Promise.all([page.waitForURL(/\/(library|member)-card\//), page.click('[data-nick-form] button')]);
   await settle();
   check('header shows the new nickname', (await text('[data-account]')).includes('SampleNewcomer'));
 } catch (e) {

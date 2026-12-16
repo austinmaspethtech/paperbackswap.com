@@ -70,9 +70,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       return;
     }
     if (data.welcomeBack) { msg.textContent = 'Welcome back. Taking you to see what came over from the old site…'; location.href = root + 'welcome-back/index.html'; return; }
-    msg.textContent = 'You’re signed in. Taking you to your Library Card…';
+    msg.textContent = 'You’re signed in. Taking you to your Member Card…';
     const next = new URLSearchParams(location.search).get('next');
-    location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'library-card/index.html';
+    location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'member-card/index.html';
   };
   const offerCode = (text) => { msg.textContent = `${text} You can sign in with an emailed code instead.`; };
 

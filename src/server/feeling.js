@@ -2,7 +2,7 @@
 // Club Stories, Meet the Staff, and Your Year in Books. See docs/features/more-feeling.md.
 import { ClubError, one, num } from './db.js';
 import { sendEmail } from './email.js';
-import { THANKS, STORIES, STAFF_PROFILE, cleanText, uniqueInOrder } from '../lib/feeling.js';
+import { THANKS, STORIES, STAFF_PROFILE, cleanText, uniqueInOrder, FIFTY } from '../lib/feeling.js';
 
 const RECEIVED = `('received', 'received_with_problem')`;
 const name = (alias = 'm') => `coalesce(${alias}.nickname, ${alias}.first_name)`;
@@ -56,7 +56,7 @@ export async function sendThanks(db, memberId, requestId, text, now = new Date()
   return { id: num(got[0].id) };
 }
 
-/** The notes other members left me, newest first, for my Library Card. */
+/** The notes other members left me, newest first, for my Member Card. */
 export async function myThanks(db, memberId, limit = 20) {
   const rows = await db.query(
     `SELECT n.id, n.body, n.created_at, n.read_at, ${name()} AS from_name, w.title
@@ -70,7 +70,7 @@ export async function myThanks(db, memberId, limit = 20) {
   };
 }
 
-/** Mark all my notes read (once I've seen them on my Library Card). */
+/** Mark all my notes read (once I've seen them on my Member Card). */
 export async function readThanks(db, memberId, now = new Date()) {
   await db.query(`UPDATE thank_notes SET read_at = $2 WHERE to_id = $1 AND read_at IS NULL`, [memberId, now]);
   return { unread: 0 };
@@ -261,4 +261,35 @@ export async function yearInBooks(db, memberId, year, now = new Date()) {
     longestWish: longest,
     posted: c.posted, reviews: c.reviews, posts: c.posts, thanks: c.thanks,
   };
+}
+
+/**
+ * The club map (Liese, Dec 16): every state a member's books have gone to, and every state books
+ * came to them from, with how many books. States only, never an address. All time.
+ */
+export async function clubMap(db, memberId) {
+  const sent = await db.query(
+    `SELECT trim(r.ship_state) AS st, w.title, pc.isbn, r.closed_at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+       JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE r.sender_id = $1 AND r.status IN ${RECEIVED} AND r.ship_state IS NOT NULL ORDER BY r.closed_at DESC LIMIT 2000`, [memberId]);
+  const got = await db.query(
+    `SELECT trim(pc.home_state) AS st, w.title, pc.isbn, r.closed_at FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id
+       JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE r.requester_id = $1 AND r.status IN ${RECEIVED} AND pc.home_state IS NOT NULL ORDER BY r.closed_at DESC LIMIT 2000`, [memberId]);
+  const home = one(await db.query(`SELECT trim(state) AS st FROM member_addresses WHERE member_id = $1`, [memberId]))?.st || null;
+  // By state, most books first; up to 20 newest books each (title and ISBN only, never who).
+  const group = (rows) => {
+    const by = new Map();
+    for (const r of rows) {
+      const st = String(r.st).toUpperCase();
+      if (!by.has(st)) by.set(st, { state: st, books: 0, list: [] });
+      const g = by.get(st);
+      g.books++;
+      if (g.list.length < 20) g.list.push({ title: r.title, isbn: r.isbn });
+    }
+    return [...by.values()].sort((a, b) => b.books - a.books || a.state.localeCompare(b.state));
+  };
+  const fifty = (list) => list.filter((x) => FIFTY.includes(x.state)).length;
+  const s = group(sent), g = group(got);
+  return { home: home ? home.toUpperCase() : null, sent: s, received: g, sentStates: fifty(s), receivedStates: fifty(g), of: FIFTY.length };
 }

@@ -1,4 +1,4 @@
-// What a member sees and does on My Library Card, My Wish List and My Bookshelf.
+// What a member sees and does on My Member Card, My Wish List and My Bookshelf.
 import { sendReminders } from './account.js';
 import { linkJourney, editionAlerts } from './editions.js';
 import { describeHome } from './messages.js';

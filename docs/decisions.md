@@ -32,7 +32,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Book covers and descriptions are looked up by ISBN: Open Library first, then Google Books, with an ISBNdb slot for later (paid key). Results are saved in the database and the source is credited on the page. [Austin, Dec 16]
 - Ratings and reviews are only our members' own: old ones are imported from Len's export, new ones are written on the site. No reviews are copied from other sites. [Austin, Dec 16]
 - Test mode only: Sample members (reserved `@example.test` addresses) see their sign-in code on the page, so the test site can be tried without real email. It switches off by itself when real email (Postmark) is connected. Real addresses never get this. [Builder]
-- Build out the rest of the site: Library Card, posting books, Wish List offers, Community, Help and staff tools. [Austin, Dec 16]
+- Build out the rest of the site: Member Card, posting books, Wish List offers, Community, Help and staff tools. [Austin, Dec 16]
 - Staff tools: staff are members with `is_staff`. Every staff change needs a reason and is written to `staff_actions`, which is never edited. Staff see a member's address only on that member's record. [Builder]
 - A sender sees the requester's mailing address only after saying "I can mail it". [Builder]
 - The member database export comes from Daniel (Len has left PBS). [Austin, Dec 16]
@@ -103,3 +103,17 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - The new-member bonus is 2 Welcome Credits, set aside at joining and added once the member has posted 10 books and their first mailed book has arrived without a problem (once per home). This replaces paying at 10 books posted, so the bonus can't be farmed by posting books never mailed. [Builder, from the rewards design; Dec 16]
 - Threads B (sign-in and joining), C (payments, postage, email) and the rewards thread (Stamps, Honor Roll) are merged into `rebuild-test-site`. Migration ranges: below 100 main, 100–149 sign-in, 150–199 payments, 200+ rewards. [Builder]
 - Cutover uses read-only mode plus a final full re-import, not a "changes since" import: the old site goes read-only, Daniel takes a final full export, and it is imported into a clean production database (a full-size rehearsal takes under 4 minutes). One import path is safer than two. Read-only mode is a Staff Desk switch (or the `READ_ONLY=yes` Cloudflare variable): pages show a banner, every change except signing in is refused, and the sweep pauses so no deadline passes while the club is paused. [Builder, launch list C18; Dec 16]
+- **Grown-up classic + Book Passport** (design.md 1.2 supersedes v1.1 where they differ): the classic logo, PBS blue and a refined adult look. "Library Card" becomes **Member Card** everywhere (/library-card/ redirects). The Bookworm is replaced by a **Book Passport** of dated Stamps issued at places. There is an optional page-tip helper, off for imported members and on for new ones. [Austin, after Liese's review]
+- **Colors match today's paperbackswap.com.** They were sampled from Austin's screenshot of its Press & Media page: page #F9FAFB, headings #336699, links #1A5B8F, text #1F2937, panels #E6F2FF with #99CCFF edges. Yellow is an accent only. [Austin]
+- Home shows "The power of our community": $82M member savings, 656K+ books available, 10K+ members. The source is Austin (Dec 16), from the current site. Staff can edit the figures on the Staff Desk until the import gives live counts. The current site's label "Members Online" is shown as "Members", because 10K+ is a membership figure, not a live count. [Austin; label: Builder]
+- **The club map** (Liese): the Member Card shows every state a member's books went to and came from, with counts. It shows states only. The state is kept as it was on the day of the request (requests.ship_state). There are state Stamps at 10, 25 and all 50 states for sending and for receiving, plus "Beyond the Fifty" for DC, territories or APO/FPO. [Liese, via Austin]
+- **Standing levels** (positive only, hard to farm): Member, Friend of the Club, Trusted Member, Senior Member and Distinguished Member. They count real swaps, years, and how many *different* established members said thank you. There are no stars and nothing negative. Kudos ("tip of the hat") are limited to once per member pair per year. [Liese's ask; thresholds: Builder, for Liese to confirm]
+- **Thank-you credit**: 1 Book Credit, given by hand by staff to Distinguished Members. It is once per member per year and at most 10 a month. Nothing is automatic. [Liese: "an occasional extra credit"]
+- **Mug list**: staff see long-time members (10+ years) due a PBS mug and mark it sent by hand. It is off until staff switch it on, and there is no automatic spending. [Liese]
+- **Community photos and videos**:
+  - The Photo Album, Mailbox Day hauls, Gatherings and Member Videos are all held for staff first.
+  - Photos need alt text, and a consent tick when people are shown. Photo metadata is stripped.
+  - Gatherings are in public places only. Venues with street numbers are refused, and only signed-in members see gatherings.
+  - Videos are the member's own YouTube videos. They are embedded with youtube-nocookie and load only when the member presses play.
+  - Book Clubs are forums by interest. [Austin]
+

@@ -163,6 +163,36 @@ import Base from '../layouts/Base.astro';
       </form>
     </section>
 
+    <section class="panel" aria-labelledby="life-h">
+      <h2 id="life-h">Club life</h2>
+      <p data-life-msg role="status" aria-live="polite"></p>
+      <h3>Thank-you credit for Distinguished Members</h3>
+      <p class="muted" data-st-line>Once a year per member, a small monthly limit. Given by hand, never automatic.</p>
+      <ul class="req-list" data-st-list></ul>
+      <h3>The mug list</h3>
+      <p class="muted">Long-time members due a PBS mug, mailed by hand. Nothing is bought or sent automatically.</p>
+      <p><button type="button" class="btn btn-plain" data-mug-toggle>Turn the mug list on</button></p>
+      <ul class="req-list" data-mug-list></ul>
+      <h3>Guestbook lines members reported</h3>
+      <ul class="req-list" data-gb-queue></ul>
+      <h3>Member Videos waiting</h3>
+      <p class="muted">Watch each one first. Only the member’s own videos, family-friendly, about books.</p>
+      <ul class="req-list" data-video-queue></ul>
+      <h3>Gatherings waiting</h3>
+      <p class="muted">Public places only. Refuse anything that looks like a home, or names a person’s address.</p>
+      <ul class="req-list" data-gathering-queue></ul>
+      <h3>Haul of the Week</h3>
+      <ul class="req-list" data-haul-pick></ul>
+      <h3>The power of our community (Home)</h3>
+      <p class="muted">Figures from Austin, Dec 16. Change them when the real counts move; leave a value empty to go back to the default.</p>
+      <form data-stat-form style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <p><label for="hs-id">Figure</label><br /><select id="hs-id" data-stat-ids></select></p>
+        <p><label for="hs-value">Shown as</label><br /><input id="hs-value" maxlength="20" style="width:8em" /></p>
+        <p style="flex:1;min-width:200px"><label for="hs-note">Where the number comes from</label><br /><input id="hs-note" required minlength="3" maxlength="200" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Save figure</button></p>
+      </form>
+    </section>
+
     <section class="panel">
       <h2>Welcome Back credit</h2>
       <p class="muted">Members from the old site with a paid membership get 1 Book Credit the first time they sign in. It ends 90 days after launch unless you set a different last day here. The Welcome Back Stamp never ends.</p>
@@ -209,6 +239,7 @@ import Base from '../layouts/Base.astro';
 <script>
   import '../live/staff.js';
   import '../live/staff-feeling.js';
+  import '../live/staff-life.js';
   import '../live/staff-kids.js';
   import '../live/staff-new-members.js';
 </script>

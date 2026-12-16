@@ -29,7 +29,7 @@ PaperBackSwap is the only one of these platforms that moves a physical book betw
 3. Real people, no algorithm.
 4. A flat, honest annual fee.
 5. The wish list as a promise: "we'll get this book to you."
-6. Membership as a library card: privileges tied to commitment.
+6. Membership as a member card: privileges tied to commitment.
 
 ## Adopt (ranked; ★ = in scope for the test site)
 | # | Adopt | Learned from |
@@ -37,7 +37,7 @@ PaperBackSwap is the only one of these platforms that moves a physical book betw
 | 1 ★ | To-read list import into the wish list, with a report of what didn't match (test site: page design only) | Hardcover, StoryGraph, BookPine |
 | 2 ★ | Guided first-week checklist | Pagebound, StoryGraph |
 | 3 ★ | Community on the front door (live threads, Hidden Gems, Honor Roll) | Pagebound, Fable, Goodreads |
-| 4 | Shareable Library Card year-in-review, built from data, not AI text | StoryGraph, Fable, Book Towers |
+| 4 | Shareable Member Card year-in-review, built from data, not AI text | StoryGraph, Fable, Book Towers |
 | 5 | Public "How we use AI" pledge | Pagebound, Italic Type |
 | 6 | Member-made, voted lists | Pagebound, Goodreads, Hardcover |
 | 7 | Spoiler-safe threads per popular title | Pagebound, StoryGraph, Fable |

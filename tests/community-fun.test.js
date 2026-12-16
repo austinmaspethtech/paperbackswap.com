@@ -168,7 +168,7 @@ describe('Photo metadata', () => {
 
 describe('Smilies and the Member Blogs forum', () => {
   it('turns known :codes: into pictures and leaves the rest alone', () => {
-    expect(withSmilies('Hello :wave: and :nope:', '/')).toBe('Hello <img class="smilie" src="/smilies/wave.svg" alt="Bookworm waving" title="Bookworm waving" width="40" height="40"> and :nope:');
+    expect(withSmilies('Hello :wave: and :nope:', '/')).toBe('Hello <img class="smilie" src="/smilies/wave.svg" alt="Waving hello" title="Waving hello" width="40" height="40"> and :nope:');
     for (const s of SMILIES) expect(existsSync(new URL(`../public/smilies/${s.id}.svg`, import.meta.url))).toBe(true);
     expect(REACTIONS.length).toBe(6);
   });

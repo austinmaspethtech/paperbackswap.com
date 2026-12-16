@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import { SAMPLE_HONOR } from '../lib/sample.js';
-import { bookwormFor } from '../lib/rewards.js';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const LISTS = [
@@ -15,7 +14,7 @@ const LISTS = [
 <Base title="Honor Roll" current="/community/">
   <h1>The Honor Roll</h1>
   <p class="lead">Thank you to the members who keep books moving, write the reviews we all rely on, and make the forums a friendly place.</p>
-  <p class="muted">Members choose to be listed on <a href={L('/account/')}>My Account</a>. Books count once they arrive. See <a href={L('/stamps/')}>Stamps and your Bookworm</a> for how it all works.</p>
+  <p class="muted">Members choose to be listed on <a href={L('/account/')}>My Account</a>. Books count once they arrive. See <a href={L('/stamps/')}>Stamps and your Book Passport</a> for how it all works.</p>
 
   <div class="tabs" role="group" aria-label="Which Honor Roll">
     <button type="button" class="btn btn-plain" data-period="week" aria-pressed="false">This week</button>
@@ -35,11 +34,11 @@ const LISTS = [
         </ol>
       </section>
     ))}
-    <section class="panel" data-list="bookworms">
-      <h2>The biggest Bookworms <span class="sample" data-sample-only>Sample</span></h2>
+    <section class="panel" data-list="passports">
+      <h2>The fullest Book Passports <span class="sample" data-sample-only>Sample</span></h2>
       <p class="muted">Most Stamps, all time.</p>
       <ol data-rows>
-        {SAMPLE_HONOR.bookworms.map(([n, c]) => <li><strong>{n}</strong> <span class="muted">{c} Stamps · {bookwormFor(c).name}</span></li>)}
+        {SAMPLE_HONOR.passports.map(([n, c]) => <li><strong>{n}</strong> <span class="muted">{c} Stamps</span></li>)}
       </ol>
     </section>
   </div>
@@ -58,9 +57,9 @@ const LISTS = [
       const box = document.querySelector(`[data-list="${l.key}"] [data-rows]`);
       if (box) box.innerHTML = l.members.map((m) => `<li><strong>${esc(m.nickname)}</strong> <span class="muted">${m.count} ${m.count === 1 ? esc(l.one) : esc(l.many)}</span></li>`).join('') || '<li>Nobody yet. It could be you.</li>';
     }
-    const worms = document.querySelector('[data-list="bookworms"]');
-    worms.hidden = period !== 'all';
-    if (period === 'all') worms.querySelector('[data-rows]').innerHTML = r.data.bookworms.map((m) => `<li><strong>${esc(m.nickname)}</strong> <span class="muted">${m.stamps} Stamps · ${esc(m.bookworm)}</span></li>`).join('') || '<li>Nobody yet.</li>';
+    const books = document.querySelector('[data-list="passports"]');
+    books.hidden = period !== 'all';
+    if (period === 'all') books.querySelector('[data-rows]').innerHTML = r.data.passports.map((m) => `<li><strong>${esc(m.nickname)}</strong> <span class="muted">${m.stamps} Stamps</span></li>`).join('') || '<li>Nobody yet.</li>';
     status.textContent = `Showing the Honor Roll for ${period === 'all' ? 'all time' : 'this ' + period}.`;
   }
   buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.period)));

@@ -1,8 +1,19 @@
 # design.md — New PaperBackSwap design language
 
-Version 1.1 · Dec 9, 2026 · Approved direction: Austin Pickering
+Version 1.2 · Dec 16, 2026 · Approved direction: Austin Pickering ("Grown-up classic", after Liese's review; colors to match today's paperbackswap.com)
+Version 1.1 · Dec 9, 2026
 (Saved Dec 16, 2026 from Austin's paste in the project thread. Logo files: ../brand/.)
 Supersedes: "The feel" item 4 ("Paper and ink… deep green… classic serif") in the overnight work order, and brand-notes.md "Design direction" palette/serif lines.
+
+## 0. What changed in 1.2 (Dec 16): wins over anything below where they differ
+- **Grown-up classic.** Liese found the bright yellow look "middle school". Members are adults. Keep the classic "Read, Swap, Save" logo and PBS blue, and make it refined and calm.
+- **Colors match today's paperbackswap.com.** Austin asked for the current site's colors. They were sampled from his screenshot of its Press & Media page (Dec 16): page #F9FAFB, headings #336699, links #1A5B8F, body text #1F2937, light-blue panels #E6F2FF with #99CCFF edges. The header is white with a steel-blue rule. Yellow (#FFCC33) is an accent only, used for the Wish Granted stamp, page tips, seasonal notes, the map's lit states and the Member Card's top edge. It is never the page frame.
+- **The Member Card** (was Library Card) and **the Book Passport** keep a warm paper look (#FFFDF8). Stamps are dated, place-like passport stamps in three inks (blue #1F4E8C, red #8A2F2F, green #2E5E3E), each issued at a place: Post Office, Reading Room, Review Desk, Front Porch, Club House, Rare Books Room and Map Room. The Bookworm is retired.
+- **Reading Lamp**: an optional warm dark mode beside the text-size control, remembered per browser.
+- **Line length** stays under 72 characters for body text. Body text stays 18px or more, and nothing members read is under 15px.
+- **Page tips**: an optional sticky note from the Tour Guides on key pages, closed with one click. It is off by default for members from the old site and on for new members, switched in My Account. It is not AI.
+- **Photos are real or empty.** Never use stock or invented photos as if they were members'. Use labeled empty frames until members' own photos arrive.
+- Tokens live in `src/styles/theme.css`. The table in section 4 is the v1.1 history.
 
 ## 1. The idea
 Early-2000s PaperBackSwap on the outside, a modern, calm, accessible system underneath. Nostalgia is the skin. Discipline is the skeleton.
@@ -11,14 +22,14 @@ Early-2000s PaperBackSwap on the outside, a modern, calm, accessible system unde
 One job and one hero element per screen. Hierarchy by type size and weight. The thing they came for is biggest. Generous space. No mascot, streaks or confetti.
 
 ## 3. What we own
-- Signature moment: **Wish Granted**. A blue ink stamp lands on the yellow Library Card, showing the wait, the sender's town and "owner #N". The only loud moment.
-- Owned object: **the Library Card**. Yellow card, blue border, rounded corners. Stamps are status only.
+- Signature moment: **Wish Granted**. A blue ink stamp lands on the yellow Member Card, showing the wait, the sender's town and "owner #N". The only loud moment.
+- Owned object: **the Member Card**. Yellow card, blue border, rounded corners. Stamps are status only.
 - Logo (Dec 16, Austin and Liese): the classic PaperBackSwap.com "Read, Swap, Save" logo, pbs-logo-classic.svg (header, on its own white label so the white book pages read on the yellow frame) and pbs-mark-classic.svg (favicon). Traced from the old site's logo; swap in the original vector file if PBS still has one. The newer yellow logos (pbs-logo-stacked.svg, pbs-logo-horizontal.svg) stay in public/brand for later use.
 
 ## 4. Color tokens (one theme file only)
 | Token | Hex | Use |
 |---|---|---|
-| brand-yellow | #FFCC33 | header, panel borders, Library Card, Wish Granted bg |
+| brand-yellow | #FFCC33 | header, panel borders, Member Card, Wish Granted bg |
 | brand-yellow-soft | #FEDC71 | hover/selected on yellow |
 | panel-cream | #FFFFCC | content panels |
 | page-bg | #FFFFFF | page |
