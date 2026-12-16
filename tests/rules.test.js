@@ -120,5 +120,8 @@ describe('ISBNs and search', () => {
     expect(searchBooks(books, '', { genre: 'Classics' }).length).toBe(2);
     expect(searchBooks(books, '', { genre: 'Literary Fiction', available: true }).every((b) => b.copies > 0)).toBe(true);
     expect(searchBooks(books, 'zzzz')).toEqual([]);
+    expect(searchBooks(books, 'to kill a mocking bird')[0].slug).toBe('to-kill-a-mockingbird');
+    expect(searchBooks(books, 'kill mock')[0].slug).toBe('to-kill-a-mockingbird');
+    expect(searchBooks(books, 'HOBB')[0].slug).toBe('the-hobbit');
   });
 });

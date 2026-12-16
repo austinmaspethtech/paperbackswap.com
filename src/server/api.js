@@ -7,6 +7,7 @@ import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, 
 import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from './member.js';
 import { forums, topics, topic, newTopic, reply, askTeam } from './community.js';
 import * as admin from './admin.js';
+import { searchBooks } from './search.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
@@ -45,6 +46,8 @@ const ROUTES = [
     return json(info, 200, info.error ? {} : { 'cache-control': 'public, max-age=86400' });
   }],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'public, max-age=300' })],
+
+  ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit') }), 200, { 'cache-control': 'public, max-age=60' })],
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],

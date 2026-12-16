@@ -128,16 +128,22 @@ export function isbnMessage(raw) {
   return null;
 }
 
-/** Simple search across title, author, genre and ISBN. */
+/**
+ * Forgiving search across title, author, genre and ISBN (the preview's copy of the server search):
+ * every typed word may be part of a word, in any order, and spaces don't matter ("mocking bird").
+ */
 export function searchBooks(list, q, filters = {}) {
-  const needle = String(q || '').trim().toLowerCase();
-  const digits = needle.replace(/[-\s]/g, '');
+  const text = String(q || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const words = text.split(' ').filter((w) => w.length > 1 || /\d/.test(w));
+  const squashed = text.replace(/ /g, '');
+  const digits = String(q || '').replace(/[-\s]/g, '').toLowerCase();
   return list.filter((b) => {
     if (filters.genre && b.genre !== filters.genre) return false;
     if (filters.format && b.format !== filters.format) return false;
     if (filters.available && !(b.copies > 0)) return false;
-    if (!needle) return true;
-    if (/^\d{9,13}x?$/.test(digits) && b.isbns.some((i) => i === digits)) return true;
-    return [b.title, b.author, b.genre].some((f) => f.toLowerCase().includes(needle));
+    if (!text) return true;
+    if (/^\d{9,13}x?$/.test(digits)) return b.isbns.some((i) => i === digits);
+    const hay = `${b.title} ${b.author} ${b.genre}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
+    return (words.length && words.every((w) => hay.includes(w))) || hay.replace(/ /g, '').includes(squashed);
   });
 }

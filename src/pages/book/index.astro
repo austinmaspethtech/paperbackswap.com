@@ -1,0 +1,86 @@
+---
+// Any book by ISBN (/book/?isbn=...), for books members post that aren't in the sample catalog pages.
+import Base from '../../layouts/Base.astro';
+import { rootFor, linkFrom } from '../../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Book" current="/find/">
+  <div class="grid grid-2">
+    <div style="max-width:260px"><div class="cover" aria-hidden="true"><span data-cover-title></span></div></div>
+    <div>
+      <h1 data-title>Looking it up…</h1>
+      <p class="lead" data-author></p>
+      <p class="muted" data-isbn></p>
+      <div class="panel">
+        <p data-avail></p>
+        <p data-cost class="muted"></p>
+        <p style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" data-order hidden>Order This Book</button>
+          <button class="btn btn-plain" data-wish hidden>+ Wish List</button>
+        </p>
+        <p data-msg aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+  <section class="panel" data-about hidden>
+    <h2>About this book</h2>
+    <p data-desc style="white-space:pre-line"></p>
+    <p class="muted" data-facts></p>
+    <p class="muted" data-credit></p>
+  </section>
+  <p><a href={L(`/find/`)}>Back to Find Books</a></p>
+</Base>
+<script>
+  import { me, api, say, esc } from '../../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const isbn = (new URLSearchParams(location.search).get('isbn') || '').replace(/[^0-9Xx]/g, '');
+  const msg = $('[data-msg]');
+  async function load() {
+    if (!isbn) { $('[data-title]').textContent = 'Which book?'; msg.textContent = 'Search for a book on Find Books.'; return; }
+    $('[data-isbn]').textContent = `ISBN ${isbn}`;
+    const cover = document.querySelector('.cover');
+    const img = document.createElement('img');
+    Object.assign(img, { src: `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    img.onerror = () => img.remove();
+    cover.append(img);
+    const [info, found] = await Promise.all([api(`books/${isbn}`), api(`search?q=${isbn}`)]);
+    if (info.offline) { $('[data-title]').textContent = 'Book details'; msg.textContent = 'Book details show on the live test site, not in this preview.'; return; }
+    const book = found.ok && found.data[0];
+    const title = book?.title || info.data?.title || 'Unknown title';
+    $('[data-title]').innerHTML = `<em>${esc(title)}</em>`;
+    $('[data-cover-title]').textContent = title;
+    document.title = `${title} · PaperBackSwap`;
+    $('[data-author]').textContent = book?.author || info.data?.authors ? `by ${book?.author || info.data.authors.replace(/; /g, ', ')}` : '';
+    if (info.ok && info.data.found) {
+      const d = info.data;
+      if (d.description) $('[data-desc]').textContent = d.description;
+      const facts = [d.publisher, d.published && `published ${d.published}`, d.pages && `${d.pages} pages`].filter(Boolean);
+      $('[data-facts]').textContent = facts.join(' · ');
+      if (d.descriptionCredit) $('[data-credit]').textContent = `Description from ${d.descriptionCredit}.`;
+      $('[data-about]').hidden = !(d.description || facts.length);
+    }
+    if (!book) { $('[data-avail]').textContent = 'No member has posted this book yet.'; return; }
+    $('[data-avail]').textContent = book.copies > 0 ? `${book.copies} ${book.copies > 1 ? 'copies' : 'copy'} on members’ shelves right now.` : 'No copies right now. Add it to your Wish List and we’ll let you know the moment one is posted.';
+    const m = await me();
+    if (!m) { msg.innerHTML = `<a href="${document.documentElement.dataset.root}sign-in/index.html">Sign in</a> to order this book or add it to your Wish List.`; return; }
+    const st = await api(`books/${isbn}/status`);
+    if (st.ok && st.data.known) {
+      $('[data-order]').hidden = !(st.data.copiesFree > 0) || !!st.data.openRequest;
+      if (st.data.openRequest) $('[data-avail]').textContent = 'You’ve already requested this one.';
+      if (st.data.onWishList) msg.textContent = `It’s on your Wish List. You’re #${st.data.place} in line.`;
+    }
+    $('[data-wish]').hidden = false;
+    $('[data-cost]').textContent = `Uses ${book.format === 'audio_cd' ? 2 : 1} Book Credit${book.format === 'audio_cd' ? 's' : ''}. You have ${m.glance.credits}.`;
+  }
+  $('[data-order]').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const r = await api(`books/${isbn}/order`, { method: 'POST' });
+    msg.textContent = r.ok ? 'Requested. The member who has it has 4 days to say yes, and we’ll tell you when it’s on its way.' : say(r);
+    if (!r.ok) e.target.disabled = false;
+  });
+  $('[data-wish]').addEventListener('click', async () => {
+    const r = await api(`books/${isbn}/wish`, { method: 'POST' });
+    msg.textContent = r.ok ? (r.data.place ? `On your Wish List. You’re #${r.data.place} in line.` : 'It’s on your Wish List.') : say(r);
+  });
+  load();
+</script>

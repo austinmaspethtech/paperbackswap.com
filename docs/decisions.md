@@ -36,6 +36,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Staff tools: staff are members with `is_staff`. Every staff change needs a reason and is written to `staff_actions`, which is never edited. Staff see a member's address only on that member's record. [Builder]
 - A sender sees the requester's mailing address only after saying "I can mail it". [Builder]
 - The member database export comes from Daniel (Len has left PBS). [Austin, Dec 16]
+- Search runs in Postgres with trigram indexes (pg_trgm), not a separate search service. It's forgiving by design: partial words, any order, spacing, typos. That replaces the old site's Sphinx. [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

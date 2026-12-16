@@ -1,0 +1,55 @@
+// Book search for Find Books. Forgiving on purpose: members type part of a title, an author's last
+// name, words in any order, "mocking bird" for "Mockingbird", or a small typo. An ISBN goes straight
+// to that book. Uses the trigram indexes from migration 005.
+import { num } from './db.js';
+import { toIsbn13 } from './metadata.js';
+
+export function normalize(q) {
+  const text = String(q || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 120);
+  const words = text.split(' ').filter((w) => w.length > 1 || /\d/.test(w)).slice(0, 8);
+  return { text, words, squashed: text.replace(/ /g, '') };
+}
+
+const likeEsc = (s) => s.replace(/[%_\\]/g, '\\$&');
+
+/**
+ * search(db, q, { available, limit }) -> [{ workId, isbn, title, author, genre, format, copies }]
+ * A book matches when every typed word appears in its title or author (partial words count),
+ * or the whole query matches with the spaces taken out, or it is a close spelling.
+ */
+export async function searchBooks(db, q, { available = false, limit = 24 } = {}) {
+  const lim = Math.min(Math.max(Number(limit) || 24, 1), 50);
+  const isbn = toIsbn13(String(q || '').replace(/[\s-]/g, ''));
+  const avail = available ? 'AND copies > 0' : '';
+  const base = `
+    SELECT w.id, w.title, w.author, w.genre,
+           (SELECT min(e.isbn) FROM editions e WHERE e.work_id = w.id) AS isbn,
+           (SELECT min(e.format::text) FROM editions e WHERE e.work_id = w.id) AS format,
+           (SELECT count(*)::int FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+             WHERE e.work_id = w.id AND pc.removed_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))) AS copies`;
+  let rows;
+  if (isbn) {
+    rows = await db.query(`SELECT * FROM (${base}, 1.0 AS score FROM works w WHERE w.id IN (SELECT work_id FROM editions WHERE isbn = $1)) x WHERE true ${avail} LIMIT 1`, [isbn]);
+  } else {
+    const { text, words, squashed } = normalize(q);
+    if (squashed.length < 2) return [];
+    const params = [text, `%${likeEsc(squashed)}%`];
+    const each = words.map((w) => { params.push(`%${likeEsc(w)}%`); return `w.search_text LIKE $${params.length}`; });
+    const allWords = each.length ? `(${each.join(' AND ')})` : 'false';
+    params.push(lim);
+    // Typo tolerance: a looser word-similarity cut-off than the default 0.6 ("tolkein" finds "Tolkien").
+    await db.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.3', false)`);
+    rows = await db.query(
+      `SELECT * FROM (
+         ${base},
+           (CASE WHEN lower(w.title) = $1 THEN 3 WHEN lower(w.title) LIKE $1 || '%' THEN 2 ELSE 0 END)
+           + word_similarity($1, w.search_text) AS score
+         FROM works w
+         WHERE ${allWords} OR w.search_squashed LIKE $2 OR (length($1) >= 4 AND $1 <% w.search_text)
+       ) x WHERE true ${avail}
+       ORDER BY score DESC, copies DESC, title
+       LIMIT $${params.length}`, params);
+  }
+  return rows.map((r) => ({ workId: num(r.id), isbn: r.isbn, title: r.title, author: r.author, genre: r.genre, format: r.format, copies: r.copies }));
+}

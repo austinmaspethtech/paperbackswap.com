@@ -1,13 +1,14 @@
 // A fresh in-memory Postgres (PGlite) with every migration applied, plus Sample data helpers.
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fromPglite } from '../../src/server/db.js';
 
 const dir = new URL('../../db/migrations/', import.meta.url);
 
 export async function freshDb() {
-  const pg = await PGlite.create({ extensions: { citext } });
+  const pg = await PGlite.create({ extensions: { citext, pg_trgm } });
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) await pg.exec(readFileSync(new URL(f, dir), 'utf8'));
   const db = fromPglite(pg);
   let isbnSeq = 0;
@@ -22,8 +23,8 @@ export async function freshDb() {
       }
       return id;
     },
-    async work(title = 'Sample Book', format = 'paperback') {
-      const [w] = await db.query(`INSERT INTO works (title, author) VALUES ($1, 'Sample Author') RETURNING id`, [title]);
+    async work(title = 'Sample Book', format = 'paperback', author = 'Sample Author') {
+      const [w] = await db.query(`INSERT INTO works (title, author) VALUES ($1, $2) RETURNING id`, [title, author]);
       const core = '979' + String(++isbnSeq).padStart(9, '0'); // 979-0 range: never a real book here
       const sum = [...core].reduce((t, d, i) => t + Number(d) * (i % 2 ? 3 : 1), 0);
       const isbn = core + ((10 - (sum % 10)) % 10);
