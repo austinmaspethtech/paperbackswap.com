@@ -32,7 +32,8 @@ async function show() {
     else {
       const t = r.data;
       html = `<p><a href="${here({ forum: t.forum.slug })}">${esc(t.forum.name)}</a></p><h2>${esc(t.title)}</h2>
-        <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong>${esc(x.by)}</strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
+        ${member ? `<p><button type="button" class="btn btn-plain" data-watch="${t.id}" aria-pressed="${!!t.watching}">${t.watching ? '✓ Watching this topic' : 'Watch this topic'}</button> <span class="muted">We’ll email you when someone replies.</span></p>` : ''}
+        <ol class="posts">${t.posts.map((x) => `<li class="panel" data-post="${x.id}"><p class="muted"><strong><a href="${document.documentElement.dataset.root}member/index.html?n=${encodeURIComponent(x.by)}" class="who">${esc(x.by)}</a></strong> · ${when(x.at, true)}${x.edited ? ` · edited ${when(x.edited, true)}` : ''} · post #${x.id}</p>
           <div data-post-body data-raw="${esc(x.body)}">${body(x.body)}</div>${photoStrip(x.photos)}${reactionBar('post', x.id, x.reactions, !!member, x.mine)}${x.signature ? `<p class="muted" style="border-top:1px solid var(--border);padding-top:4px">${esc(x.signature)}</p>` : ''}
           ${member ? `<p>${t.locked ? '' : `<button type="button" class="btn btn-plain" data-quote="${x.id}" aria-label="Quote ${esc(x.by)}’s post #${x.id}">Quote</button> `}${x.mine
             ? `<button type="button" class="btn btn-plain" data-edit="${x.id}" aria-label="Edit your post #${x.id}">Edit</button> <button type="button" class="btn btn-plain" data-remove-post="${x.id}" aria-label="Remove your post #${x.id}">Remove</button>`
@@ -89,6 +90,15 @@ show().then((ok) => {
     const rm = e.target.closest('[data-remove-post]');
     const save = e.target.closest('[data-save-edit]');
     const thank = e.target.closest('[data-thank]');
+    const watch = e.target.closest('[data-watch]');
+    if (watch) {
+      const on = watch.getAttribute('aria-pressed') !== 'true';
+      const r = await api(`topics/${watch.dataset.watch}/watch`, { method: 'POST', body: { on } });
+      if (!r.ok) { if (msg) msg.textContent = say(r); return; }
+      watch.setAttribute('aria-pressed', String(on));
+      watch.textContent = on ? '✓ Watching this topic' : 'Watch this topic';
+      return;
+    }
     if (thank) {
       const on = thank.getAttribute('aria-pressed') !== 'true';
       const r = await api(`posts/${thank.dataset.thank}/thanks`, { method: 'POST', body: { on } });
@@ -139,3 +149,21 @@ show().then((ok) => {
     if (r && !r.ok) msg.textContent = say(r);
   });
 });
+
+// My Friends and Topics I'm watching (C26), for signed-in members on the forums home.
+(async () => {
+  const panel = $('[data-my-community]');
+  if (!panel || new URLSearchParams(location.search).toString()) return;
+  const m = await me();
+  if (!m) return;
+  const R = document.documentElement.dataset.root;
+  const [f, w] = await Promise.all([api('friends'), api('watched-topics')]);
+  if (!f.ok) return;
+  panel.hidden = false;
+  const page = (n) => `${R}member/index.html?n=${encodeURIComponent(n)}`;
+  $('[data-friends]').innerHTML = f.data.map((x) => `<li><a href="${page(x.nickname)}"><strong>${esc(x.nickname)}</strong></a> <span class="muted">member since ${x.since}${x.onShelf != null ? ` · ${x.onShelf} ${x.onShelf === 1 ? 'book' : 'books'} on their shelf` : ''}</span>
+    ${x.justPosted.length ? `<br>Just posted: ${x.justPosted.map((b) => `<a href="${R}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a>`).join(', ')}` : ''}</li>`).join('')
+    || '<li>No friends added yet. Open a member’s page from the forums and choose “Add to my Friends”.</li>';
+  $('[data-watched]').innerHTML = (w.ok ? w.data : []).map((t) => `<li><a href="${here({ topic: t.topicId })}">${esc(t.title)}</a> <span class="muted">in ${esc(t.forum)} · ${when(t.lastPost, true)}</span>${t.unread ? ' <span class="tag">New replies</span>' : ''}</li>`).join('')
+    || '<li>You aren’t watching any topics. Topics you start are watched for you, and you can watch any topic from its page.</li>';
+})();

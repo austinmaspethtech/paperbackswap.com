@@ -7,6 +7,17 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 <Base title="Community" current="/community/">
   <h1>Community</h1>
   <p class="lead">This is where members talk books, play Games, and help each other out. Be kind, and you’ll fit right in.</p>
+  <details class="panel rules-box">
+    <summary><strong>Forum rules</strong>: the short version</summary>
+    <ul>
+      <li>You must be 18 or older to post.</li>
+      <li>Keep it friendly and clean: no vulgarity, name-calling or personal attacks.</li>
+      <li>No selling or advertising. Book swaps happen through the club, not in the forums.</li>
+      <li>Keep politics out of the book forums. It belongs only in a forum set up for it.</li>
+      <li>Never post anyone’s address, email or phone number, including your own.</li>
+    </ul>
+    <p class="muted">Posts that break the rules are removed, and the team may pause posting for repeat problems. See something wrong? Tell the team on the <a href={L('/help/')}>Help</a> page.</p>
+  </details>
   <section class="panel" data-live-forums hidden>
     <h2>Discussion Forums</h2>
     <div data-forum-body></div>
@@ -23,6 +34,10 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p data-msg aria-live="polite"></p>
     </form>
   </section>
+  <div class="grid grid-2" data-my-community hidden>
+    <section class="panel"><h2>My Friends</h2><ul class="req-list" data-friends></ul></section>
+    <section class="panel"><h2>Topics I’m watching</h2><ul class="req-list" data-watched></ul></section>
+  </div>
   <section class="panel">
     <h2>Honor Roll and Stamps</h2>
     <p>Every week and month we thank the members who mail the most books, write the most helpful reviews and lend a hand in the forums. Mark a review “Helpful” or a post “Thank you” and it counts toward that member’s Stamps.</p>

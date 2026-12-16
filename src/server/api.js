@@ -4,6 +4,7 @@ import { ClubError, num } from './db.js';
 import { recentChecks } from './ledger-check.js';
 import { homeSections } from './home.js';
 import * as ed from './editions.js';
+import * as fr from './friends.js';
 import * as browse from './browse.js';
 import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
@@ -113,6 +114,7 @@ const ROUTES = [
   ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
   ['GET', `/api/topics/${ID}`, 'public', async (c) => {
     const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
+    if (c.me) t.watching = await fr.sawTopic(c.db, c.me.id, num(c.m[1]), c.now);
     const ids = t.posts.map((p) => p.id);
     const [reactions, photos] = await Promise.all([fun.reactionsFor(c.db, 'post', ids, c.me?.id ?? null), fun.photosForPosts(c.db, ids, c.me)]);
     return json({ ...t, posts: t.posts.map((p) => ({ ...p, reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
@@ -120,8 +122,18 @@ const ROUTES = [
   ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
-  ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now))],
-  ['POST', `/api/topics/${ID}`, 'member', async (c) => json(await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
+  ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now).then(async (t) => { await fr.watchTopic(c.db, c.me.id, t.topicId, true, c.now); return t; }))],
+  ['POST', `/api/topics/${ID}`, 'member', async (c) => {
+    const r = await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now);
+    await fr.notifyWatchers(c.db, num(c.m[1]), c.me.id, c.now);
+    return json(r);
+  }],
+  ['POST', `/api/topics/${ID}/watch`, 'member', async (c) => json(await fr.watchTopic(c.db, c.me.id, num(c.m[1]), c.body?.on !== false, c.now))],
+  ['GET', '/api/watched-topics', 'member', async (c) => json(await fr.watchedTopics(c.db, c.me.id))],
+  ['GET', '/api/friends', 'member', async (c) => json(await fr.myFriends(c.db, c.me.id, c.now))],
+  ['POST', '/api/friends', 'member', async (c) => json(c.body?.on === false ? await fr.removeFriend(c.db, c.me.id, c.body.nickname) : await fr.addFriend(c.db, c.me.id, c.body?.nickname))],
+  ['GET', '/api/members/([A-Za-z0-9 ._%-]{2,90})/page', 'public', async (c) => json(await fr.memberPage(c.db, decodeURIComponent(c.m[1]), c.me?.id ?? null, c.now), 200, { 'cache-control': 'private, no-cache' })],
+  ['POST', '/api/account/profile', 'member', async (c) => json(await fr.setProfilePublic(c.db, c.me.id, c.body?.on === true))],
   ['GET', '/api/help/mine', 'member', async (c) => json(await myQuestions(c.db, c.me.id))],
   ['POST', '/api/help/ask', 'public', async (c) => json(await askTeam(c.db, c.me?.id || null, c.body, c.now))],
 

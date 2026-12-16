@@ -16,7 +16,7 @@ const MILITARY = new Set(['AA', 'AE', 'AP']);
 
 export async function account(db, memberId, now = new Date()) {
   const m = one(await db.query(
-    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, digest_email, offer_email, honor_roll
+    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, digest_email, offer_email, honor_roll, profile_public
      FROM members WHERE id = $1`, [memberId]));
   if (!m) throw new ClubError('not_found', 404);
   const a = one(await db.query(`SELECT line1, line2, city, state, zip, military FROM member_addresses WHERE member_id = $1`, [memberId]));
@@ -24,7 +24,7 @@ export async function account(db, memberId, now = new Date()) {
   return {
     email: m.email, firstName: m.first_name, lastName: m.last_name, nickname: m.nickname, joinedOn: day(m.joined_on),
     vacation: m.vacation_hold, vacationSince: iso(m.vacation_since), shelfHold: m.shelf_hold,
-    prefs: { digestEmail: m.digest_email, offerEmail: m.offer_email, honorRoll: m.honor_roll },
+    prefs: { digestEmail: m.digest_email, offerEmail: m.offer_email, honorRoll: m.honor_roll, profilePublic: m.profile_public },
     address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, zip: a.zip, military: a.military } : null,
     membership: { level: await membershipOf(db, memberId, now), endsOn: ms?.ends_on ? day(ms.ends_on) : null },
     balances: await balances(db, memberId),
@@ -63,9 +63,10 @@ export async function updateAddress(db, memberId, body = {}) {
 export async function setPrefs(db, memberId, body = {}) {
   const set = [];
   const params = [memberId];
-  for (const [key, col] of [['digestEmail', 'digest_email'], ['offerEmail', 'offer_email'], ['honorRoll', 'honor_roll']]) {
+  for (const [key, col] of [['digestEmail', 'digest_email'], ['offerEmail', 'offer_email'], ['honorRoll', 'honor_roll'], ['profilePublic', 'profile_public']]) {
     if (typeof body[key] === 'boolean') { params.push(body[key]); set.push(`${col} = $${params.length}`); }
   }
+  if (body.profilePublic === true && !one(await db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]))?.nickname) throw new ClubError('need_nickname');
   if (set.length) await db.query(`UPDATE members SET ${set.join(', ')} WHERE id = $1`, params);
   return { ok: true };
 }

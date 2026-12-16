@@ -61,6 +61,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><input type="checkbox" id="p-offerEmail" name="offerEmail" /> <label for="p-offerEmail">Email me when a book on my Wish List is offered to me (you have 48 hours to answer)</label></p>
       <p><input type="checkbox" id="p-digestEmail" name="digestEmail" /> <label for="p-digestEmail">Send me the Daily Digest: one email a day with anything waiting on me</label></p>
       <p><input type="checkbox" id="p-honorRoll" name="honorRoll" /> <label for="p-honorRoll">Show my nickname and Stamps on the Honor Roll, and let the team choose me as Member of the Week (needs a nickname)</label></p>
+      <p><input type="checkbox" id="p-profilePublic" name="profilePublic" /> <label for="p-profilePublic">Show my member page to other members: my nickname, the year I joined, my Stamps and the books on my Bookshelf (needs a nickname)</label></p>
       <p class="muted">Emails about your own swaps (a request to answer, a book on its way) always go out.</p>
       <p><button class="btn btn-primary" type="submit">Save my choices</button></p>
     </form>
@@ -91,7 +92,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('#a-first').value = a.firstName; $('#a-last').value = a.lastName; $('#a-nick').value = a.nickname || '';
     $('[data-email]').textContent = a.email;
     if (a.address) for (const k of ['line1', 'line2', 'city', 'state', 'zip']) $(`#a-${k}`).value = a.address[k] || '';
-    for (const k of ['offerEmail', 'digestEmail', 'honorRoll']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];
+    for (const k of ['offerEmail', 'digestEmail', 'honorRoll', 'profilePublic']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];
     $('[data-vac-status]').textContent = a.vacation ? `You’re on Vacation Hold${a.vacationSince ? ` since ${new Date(a.vacationSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}. Welcome back whenever you’re ready.` : 'You’re home and swapping.';
     $('[data-vacation]').textContent = a.vacation ? 'I’m back: end my Vacation Hold' : 'Start my Vacation Hold';
     const level = MEMBERSHIPS[a.membership.level]?.label || 'Member';
@@ -121,7 +122,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       $('#c-note').value = d.note || ''; $('#c-sig').value = d.signature || '';
     }
     form('[data-conditions]', 'account/conditions', (f) => ({ homeSmokeFree: tri(f.homeSmokeFree.value), homePetFree: tri(f.homePetFree.value), wantSmokeFree: f.wantSmokeFree.checked, wantPetFree: f.wantPetFree.checked, note: f.note.value, signature: f.signature.value }), () => 'Saved. Senders will see your conditions when you request.');
-    form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked }), () => 'Your choices are saved.');
+    form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked, profilePublic: f.profilePublic.checked }), () => 'Your choices are saved.');
     $('[data-vacation]').addEventListener('click', async () => {
       const on = !a.vacation;
       if (on && !confirm('Start your Vacation Hold? Nobody can request your books until you come back.')) return;

@@ -266,6 +266,10 @@ try {
   await page.waitForSelector('[data-helpful][aria-pressed="true"]');
   check('marks a review helpful', (await text('[data-review-list]')).includes('1 member found this helpful'));
   await go(`community/?topic=${topicRow.id}`);
+  await page.waitForSelector('[data-watch]');
+  await page.click('[data-watch]');
+  await page.waitForSelector('[data-watch][aria-pressed="true"]');
+  check('watches a topic', true);
   await page.waitForSelector('[data-thank]');
   await page.click('[data-thank]');
   await page.waitForSelector('[data-thank][aria-pressed="true"]');
@@ -282,6 +286,16 @@ try {
   await page.click('[data-reply-live] button.btn-primary');
   await page.waitForSelector('text=will show once the team has had a look');
   check('reply shows the smilie and the waiting photo', (await page.$$('img.smilie')).length > 0 && (await page.$$('.post-photos img')).length === 1);
+  // C26: Sam's member page (Sam chose to show it), adding Sam as a friend, and the Community panels.
+  await db.query(`UPDATE members SET profile_public = true WHERE id = $1`, [sam]);
+  await go('member/?n=SampleSam');
+  await page.waitForSelector('[data-public]:not([hidden])');
+  check('member page shows the shelf', (await text('[data-shelf]')).length > 0 && (await text('[data-meta]')).includes('Member since'));
+  await page.click('[data-friend]');
+  await page.waitForSelector('[data-friend][aria-pressed="true"]');
+  await go('community/');
+  await page.waitForSelector('[data-my-community]:not([hidden])');
+  check('Community lists friends and watched topics', (await text('[data-friends]')).includes('SampleSam') && (await text('[data-watched]')).includes('Sample: what are you reading?'));
   await go('stamps/');
   await page.waitForSelector('[data-worm]:not([hidden])');
   check('Stamps page shows the member’s own Bookworm', (await text('[data-worm]')).includes('Little Bookworm') && (await text('[data-stamp-id="received_1"]')).includes('Earned'));
@@ -302,7 +316,7 @@ try {
   // WCAG 1.4.10 reflow: everything fits 320px wide (a phone, or 400% zoom) without sideways scrolling.
   await page.setViewportSize({ width: 320, height: 800 });
   const wide = [];
-  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/']) {
+  for (const path of ['', 'find/', 'library-card/', 'wish-list/', 'account/', 'messages/', 'community/', 'help/', 'staff/', 'history/', 'giving/', 'kiosk/', 'gift/', 'postage/', 'email/', 'staff-money/', 'book/to-kill-a-mockingbird/', 'stamps/', 'honor-roll/', 'first-week/', 'welcome-back/', 'bookshelf/', 'top-100/', 'member/?n=SampleSam']) {
     await go(path);
     if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 320) {
       const who = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > 321 && e.offsetParent)

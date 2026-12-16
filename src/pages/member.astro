@@ -1,0 +1,65 @@
+---
+// A member's page (/member/?n=Nickname): nickname, member since, Stamps and Bookshelf. Launch list C26.
+// Shown only when the member chooses it on My Account. No real names or places, ever.
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Member" current="/community/">
+  <h1 data-name>Member</h1>
+  <p class="lead" data-meta></p>
+  <p data-sample-only class="notice">Member pages show on the live test site. <span class="sample">Sample</span></p>
+  <p data-msg role="status" aria-live="polite"></p>
+  <p data-friend-row hidden><button type="button" class="btn btn-plain" data-friend aria-pressed="false">Add to my Friends</button></p>
+  <div data-public hidden>
+    <section class="panel">
+      <h2>Stamps</h2>
+      <p data-worm></p>
+      <ul class="stamps" data-stamps></ul>
+    </section>
+    <section class="panel">
+      <h2>On their Bookshelf</h2>
+      <p class="muted" data-away hidden>Their shelf is paused for now, so these books can’t be requested until they’re back.</p>
+      <ul class="req-list" data-shelf></ul>
+    </section>
+  </div>
+  <p><a href={L('/community/')}>Back to Community</a></p>
+</Base>
+<script>
+  import { me, api, say, esc } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  const R = document.documentElement.dataset.root;
+  const FORMAT = { paperback: 'Paperback', hardcover: 'Hardcover', audio_cd: 'Audio book', other: 'Other' };
+  const nick = new URLSearchParams(location.search).get('n') || '';
+  async function load() {
+    if (!nick) { $('[data-name]').textContent = 'Which member?'; return; }
+    const [r, m] = await Promise.all([api(`members/${encodeURIComponent(nick)}/page`), me()]);
+    if (r.offline) return;
+    if (!r.ok) { $('[data-name]').textContent = 'Member not found'; $('[data-msg]').textContent = 'We couldn’t find a member with that nickname.'; return; }
+    const d = r.data;
+    $('[data-name]').textContent = d.nickname;
+    document.title = `${d.nickname} · PaperBackSwap`;
+    if (m && !d.own) {
+      const b = $('[data-friend]');
+      $('[data-friend-row]').hidden = false;
+      const show = (on) => { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '✓ On my Friends list' : 'Add to my Friends'; };
+      show(d.isFriend);
+      b.addEventListener('click', async () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        const x = await api('friends', { method: 'POST', body: { nickname: d.nickname, on } });
+        if (!x.ok) { $('[data-msg]').textContent = say(x); return; }
+        show(on);
+        $('[data-msg]').textContent = on ? `${d.nickname} is on your Friends list. Their new books show on the Community page.` : `${d.nickname} is off your Friends list.`;
+      });
+    }
+    if (d.private) { $('[data-meta]').textContent = 'This member keeps their page private.'; return; }
+    $('[data-meta]').textContent = [`Member since ${d.since}`, `${d.mailed} ${d.mailed === 1 ? 'book' : 'books'} mailed`, `${d.received} received`].join(' · ');
+    if (d.own) $('[data-msg]').innerHTML = `This is how other members see your page. You can hide it on <a href="${R}account/index.html">My Account</a>.`;
+    $('[data-worm]').textContent = d.bookworm ? `${d.nickname}’s Bookworm is a ${d.bookworm.name}.` : '';
+    $('[data-stamps]').innerHTML = d.stamps.map((s) => `<li class="stamp" title="${esc(s.says || '')}">${esc(s.name)}</li>`).join('') || '<li>No Stamps yet.</li>';
+    $('[data-away]').hidden = !d.away;
+    $('[data-shelf]').innerHTML = d.shelf.map((b) => `<li><a href="${R}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · ${FORMAT[b.format] || ''}</span></li>`).join('') || '<li>Nothing on their shelf right now.</li>';
+    $('[data-public]').hidden = false;
+  }
+  load();
+</script>

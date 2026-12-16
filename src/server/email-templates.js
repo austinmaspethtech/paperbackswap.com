@@ -17,14 +17,14 @@ export const CATEGORY = {
   wish_offer: 'offer_email',
   book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email',
   reminder_posted: 'reminder_email', saved_search_match: 'reminder_email', edition_posted: 'offer_email',
-  new_message: 'message_email',
+  new_message: 'message_email', topic_reply: 'message_email',
   daily_digest: 'digest_email',
 };
 export const CHOICES = {
   offer_email: 'Wish List offers (a copy is waiting for you for 48 hours)',
   swap_email: 'Swap updates: a book is on its way, did it arrive, your book arrived',
   reminder_email: 'Reminder List and saved-search alerts when someone posts a book you’re watching',
-  message_email: 'A note when another member sends you a personal message',
+  message_email: 'A note when another member sends you a personal message, or replies in a forum topic you watch',
   digest_email: 'The Daily Digest: one morning email with everything waiting for you',
 };
 
@@ -191,6 +191,13 @@ export const TEMPLATES = {
       'Copies go fast. If you’d like one, request it soon, or add it to your Wish List to keep your place in line.',
     ],
     button: { label: 'See my saved searches', path: '/find/?saved=1' },
+  }),
+
+  // C26: a reply in a topic the member watches (one email until they look again).
+  topic_reply: ({ data }) => ({
+    subject: `New reply: ${data.title}`,
+    lines: [`${data.by} replied in “${data.title}”, a topic you’re watching.`, 'We won’t email again about this topic until you’ve read it.'],
+    button: { label: 'Read the reply', path: `/community/?topic=${data.topicId}` },
   }),
 
   // C23: a wish limited to some editions, and another edition was posted.
