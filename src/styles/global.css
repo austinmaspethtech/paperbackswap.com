@@ -122,3 +122,6 @@ footer.site-foot a { color: var(--link); }
 
 /* Book titles are never cut off (member feedback, approved Dec 16) */
 h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
+
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
+.test-band .account { margin-left: auto; }

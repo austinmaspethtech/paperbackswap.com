@@ -248,3 +248,39 @@ export async function glance(db, memberId) {
   const offers = one(await db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE member_id = $1 AND status = 'open'`, [memberId])).n;
   return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers };
 }
+
+/** The work an ISBN belongs to, or null. */
+export async function workForIsbn(q, isbn) {
+  const r = one(await q.query(`SELECT work_id FROM editions WHERE isbn = $1`, [isbn]));
+  return r ? num(r.work_id) : null;
+}
+
+/** What a signed-in member sees on a book page: copies free now, their wish and place, open request. */
+export async function bookStatus(db, memberId, isbn) {
+  const workId = await workForIsbn(db, isbn);
+  if (!workId) return { known: false };
+  const mine = one(await db.query(`SELECT id FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, workId]));
+  const req = one(await db.query(
+    `SELECT r.id, r.status FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
+     WHERE r.requester_id = $1 AND e.work_id = $2 AND r.status IN ${OPEN_SQL} LIMIT 1`, [memberId, workId]));
+  const others = one(await db.query(
+    `SELECT count(*)::int AS n FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2
+       AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)`, [workId, memberId])).n;
+  return { known: true, workId, copiesFree: others, onWishList: !!mine, place: mine ? await placeInLine(db, memberId, workId) : null, openRequest: req ? { id: num(req.id), status: req.status } : null };
+}
+
+/** Order the first free copy of this book that isn't the member's own. */
+export async function orderByIsbn(db, memberId, isbn, now = new Date()) {
+  const workId = await workForIsbn(db, isbn);
+  if (!workId) throw new ClubError('copy_gone', 409);
+  const free = await db.query(
+    `SELECT pc.id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+     WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2
+       AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)
+     ORDER BY pc.posted_at, pc.id LIMIT 1`, [workId, memberId]);
+  if (!free.length) throw new ClubError('copy_gone', 409);
+  return requestCopy(db, memberId, num(free[0].id), now);
+}

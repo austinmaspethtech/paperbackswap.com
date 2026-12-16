@@ -78,7 +78,32 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     : cost.usesFreeSwap ? `Uses ${credits} and one Free Swap. You have ${s.credits} credits.`
     : cost.fee ? `Uses ${credits} and a 99¢ Swap Fee from your PBS Money. You have ${s.credits} credits.`
     : `Uses ${credits}. You have ${s.credits}.`;
+  // Signed in on the live site: real copies, real ordering, real Wish List. Otherwise the sample below.
+  import { me, api, say } from '../../lib/api.js';
+  let live = false;
+  const isbn = book.isbns[0];
+  const orderBtn = document.querySelector('[data-order]');
+  me().then(async (m) => {
+    if (!m) return;
+    const st = await api(`books/${isbn}/status`);
+    if (!st.ok || !st.data.known) return; // not in the club's catalog yet: keep the sample view
+    live = true;
+    const d = st.data;
+    const c = m.glance.credits;
+    avail.textContent = d.openRequest ? 'You’ve already requested this one.' : d.copiesFree > 0 ? `${d.copiesFree} ${d.copiesFree > 1 ? 'copies' : 'copy'} on members’ shelves right now.` : 'No copies right now. Add it to your Wish List and we’ll let you know the moment one is posted.';
+    costEl.textContent = `Uses ${book.format === 'Audio CD' ? 2 : 1} Book Credit${book.format === 'Audio CD' ? 's' : ''}. You have ${c}.`;
+    orderBtn.hidden = !(d.copiesFree > 0) || !!d.openRequest;
+    if (d.onWishList) msg.textContent = `It’s on your Wish List. You’re #${d.place} in line.`;
+  });
+  orderBtn?.addEventListener('click', async () => {
+    if (!live) return;
+    orderBtn.disabled = true;
+    const r = await api(`books/${isbn}/order`, { method: 'POST' });
+    msg.textContent = r.ok ? 'Requested. The member who has it has 4 days to say yes, and we’ll tell you when it’s on its way.' : say(r);
+    if (!r.ok) orderBtn.disabled = false;
+  });
   document.querySelector('[data-order]')?.addEventListener('click', () => {
+    if (live) return;
     if (!cost.allowed) {
       msg.textContent = cost.reason === 'credits' ? `You’ll need ${cost.credits} Book Credit${cost.credits > 1 ? 's' : ''} to request this one. The quickest way to earn one is to mail a book someone’s waiting for.` : cost.reason === 'money' ? 'You need 99¢ of PBS Money for the Swap Fee. Add some in the Kiosk.' : 'Join the club to order books.';
       return;
@@ -87,7 +112,13 @@ const holders = SAMPLE_MEMBERS.slice(0, Math.min(book.copies, 3));
     msg.textContent = 'Requested (test only). The member who has it has been asked to mail it. We’ll tell you when it’s on its way.';
     document.querySelector('[data-order]').disabled = true;
   });
-  document.querySelector('[data-wish]').addEventListener('click', () => {
+  document.querySelector('[data-wish]').addEventListener('click', async () => {
+    if (live) {
+      const r = await api(`books/${isbn}/wish`, { method: 'POST' });
+      msg.innerHTML = '';
+      msg.textContent = r.ok ? (r.data.place ? `On your Wish List. You’re #${r.data.place} in line.` : 'It’s on your Wish List, and a copy is being offered to you now. Check your Wish List.') : say(r);
+      return;
+    }
     const st = getState();
     if (st.wishes.some((w) => w.slug === book.slug)) { msg.textContent = 'It’s already on your Wish List.'; return; }
     if (!canAddWish(st.wishes.length, st.membership)) { msg.textContent = `Your Wish List is full (${MEMBERSHIPS[st.membership].wishLimit}). Remove one to make room.`; return; }

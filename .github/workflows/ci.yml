@@ -44,6 +44,10 @@ jobs:
       - name: Apply migrations
         if: steps.guard.outputs.skip != 'true'
         run: node scripts/migrate.mjs
+      # Test site only: invented Sample members and books. Remove this step before importing Len's export.
+      - name: Load sample data
+        if: steps.guard.outputs.skip != 'true'
+        run: node scripts/seed-sample.mjs
       - name: Database tests
         if: steps.guard.outputs.skip != 'true'
         run: npx vitest run tests/db.test.js

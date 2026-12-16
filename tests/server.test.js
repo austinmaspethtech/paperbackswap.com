@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import { outboxMailer } from '../src/server/mail.js';
 import { startSignIn, finishSignIn, memberForSession, signOut } from '../src/server/auth.js';
-import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, sweep, glance } from '../src/server/club.js';
+import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, sweep, glance, bookStatus, orderByIsbn } from '../src/server/club.js';
 import { handle } from '../src/server/api.js';
 
 const T0 = new Date('2026-12-10T15:00:00Z');
@@ -212,4 +212,30 @@ describe('API', () => {
     expect((await handle(post('/api/sign-in/start', { email: 'x@example.test' }, { origin: 'https://evil.example' }), ctx)).status).toBe(403);
     expect((await handle(new Request(site + '/api/me'), ctx)).status).toBe(401);
   });
+
+  it('shows Sample members their code in test mode, but never real addresses', async () => {
+    const a = await h.member('a');
+    await h.db.query(`INSERT INTO members (email, first_name, last_name) VALUES ('real.person@gmail.com', 'Real', 'Person')`);
+    const ctx = { db: h.db, mailer: outboxMailer(h.db), now: T0 };
+    const sample = await (await handle(post('/api/sign-in/start', { email: 'sample-a@example.test' }), ctx)).json();
+    expect(sample.testCode).toBe((await h.lastMail(a, 'sign_in_code')).code);
+    const real = await (await handle(post('/api/sign-in/start', { email: 'real.person@gmail.com' }), ctx)).json();
+    expect(real).toEqual({ sent: true });
+  });
 });
+
+describe('book page by ISBN', () => {
+  it('counts copies the member could order, orders the first one, and wishes by ISBN', async () => {
+    const reader = await h.member('reader', { credits: 2 });
+    const s = await h.member('s');
+    const { isbn } = await h.work();
+    await h.post(s, isbn);
+    await h.post(reader, isbn); // their own copy doesn't count
+    expect(await bookStatus(h.db, reader, isbn)).toMatchObject({ known: true, copiesFree: 1, onWishList: false, openRequest: null });
+    await orderByIsbn(h.db, reader, isbn, T0);
+    expect((await bookStatus(h.db, reader, isbn)).openRequest.status).toBe('requested');
+    await expect(orderByIsbn(h.db, reader, isbn, T0)).rejects.toEqual(err('copy_gone'));
+    expect(await bookStatus(h.db, reader, '9780000000000')).toEqual({ known: false });
+  });
+});
+

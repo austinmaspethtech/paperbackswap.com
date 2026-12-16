@@ -54,6 +54,8 @@ export async function startSignIn(db, mailer, email, now = new Date()) {
   await db.query(`INSERT INTO sign_in_codes (member_id, code_hash, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
     [m.id, await sha256(code), now, later(now, AUTH.codeMinutes * 60e3)]);
   await mailer.send({ memberId: num(m.id), template: 'sign_in_code', data: { code, minutes: AUTH.codeMinutes } });
+  // Test mode only: Sample members (reserved example.test addresses, never real people) see their code on screen.
+  if (mailer.mode === 'test-outbox' && addr.endsWith('@example.test')) return { sent: true, testCode: code };
   return { sent: true };
 }
 

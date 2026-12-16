@@ -2,7 +2,8 @@
 import { ClubError, num } from './db.js';
 import { AUTH, startSignIn, finishSignIn, memberForSession, signOut } from './auth.js';
 import { lookupBook, reviewsFor } from './metadata.js';
-import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance } from './club.js';
+import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn } from './club.js';
+import { toIsbn13 } from './metadata.js';
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...headers } });
@@ -17,6 +18,8 @@ async function body(req) {
   if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new ClubError('bad_request');
   try { return await req.json(); } catch { throw new ClubError('bad_request'); }
 }
+
+const isbnOr400 = (raw) => { const i = toIsbn13(raw); if (!i) throw new ClubError('bad_isbn'); return i; };
 
 /** handle(request, { db, mailer, env, fetch, now }) -> Response */
 export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globalThis.fetch, now = new Date() }) {
@@ -53,10 +56,22 @@ export async function handle(req, { db, mailer, env = {}, fetch: fetchFn = globa
 
     const me = await memberForSession(db, cookieToken(req), now);
     if (!me) throw new ClubError('sign_in', 401);
+    let m;
 
     if (path === '/api/me' && method === 'GET') return json({ member: me, glance: await glance(db, me.id) });
+    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/status$/);
+    if (m && method === 'GET') return json(await bookStatus(db, me.id, isbnOr400(m[1])));
+    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/order$/);
+    if (m && method === 'POST') return json(await orderByIsbn(db, me.id, isbnOr400(m[1]), now));
+    m = path.match(/^\/api\/books\/([0-9Xx-]{10,17})\/wish$/);
+    if (m && method === 'POST') {
+      const workId = await workForIsbn(db, isbnOr400(m[1]));
+      if (!workId) throw new ClubError('not_found', 404);
+      const r = await addWish(db, me.id, workId, now);
+      return json({ ...r, place: await placeInLine(db, me.id, workId) });
+    }
     if (path === '/api/wishes' && method === 'POST') return json(await addWish(db, me.id, num((await body(req)).workId), now));
-    let m = path.match(/^\/api\/wishes\/(\d+)\/place$/);
+    m = path.match(/^\/api\/wishes\/(\d+)\/place$/);
     if (m && method === 'GET') return json({ place: await placeInLine(db, me.id, num(m[1])) });
     if (path === '/api/requests' && method === 'POST') return json(await requestCopy(db, me.id, num((await body(req)).copyId), now));
     m = path.match(/^\/api\/requests\/(\d+)$/);

@@ -35,6 +35,7 @@ const nav = [
         <option value="alacarte">A la Carte</option>
         <option value="guest">Guest (not a member)</option>
       </select>
+      <span class="account" data-account><a href={L('/sign-in/')} data-signin>Sign in</a></span>
       <span class="text-size" role="group" aria-label="Text size">
         <span>Text size</span>
         <button type="button" data-size="normal" aria-pressed="true">A</button>
@@ -109,6 +110,25 @@ const nav = [
       set('received', String(st.onTheWay.length));
       glance.hidden = false;
     }
+    // Signed in on the live site? Then the strip shows real numbers and the band shows the member.
+    import { me, api } from '../lib/api.js';
+    me().then((m) => {
+      if (!m) return;
+      const acct = document.querySelector('[data-account]');
+      acct.textContent = `Signed in as ${m.member.nickname || m.member.firstName} · `;
+      const out = document.createElement('button');
+      out.type = 'button'; out.className = 'linkish'; out.textContent = 'Sign out';
+      out.addEventListener('click', async () => { await api('sign-out', { method: 'POST' }); location.reload(); });
+      acct.append(out);
+      const g = m.glance;
+      const set = (k, v) => { glance.querySelector(`[data-g="${k}"]`).textContent = v; };
+      set('credits', String(g.credits));
+      set('money', `$${(g.moneyCents / 100).toFixed(2)}`);
+      set('tomail', String(g.toMail));
+      set('received', String(g.toReceive));
+      glance.hidden = false;
+      document.documentElement.dataset.signedIn = 'true';
+    });
     // Text size, remembered in this browser.
     const sizeButtons = document.querySelectorAll('[data-size]');
     const applySize = (size) => {

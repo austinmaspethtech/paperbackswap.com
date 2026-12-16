@@ -31,6 +31,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Wish List offer rules follow the assumptions in docs/questions.md #25 until Liese confirms. [Builder, unconfirmed]
 - Book covers and descriptions are looked up by ISBN: Open Library first, then Google Books, with an ISBNdb slot for later (paid key). Results are saved in the database and the source is credited on the page. [Austin, Dec 16]
 - Ratings and reviews are only our members' own: old ones are imported from Len's export, new ones are written on the site. No reviews are copied from other sites. [Austin, Dec 16]
+- Test mode only: Sample members (reserved `@example.test` addresses) see their sign-in code on the page, so the test site can be tried without real email. It switches off by itself when real email (Postmark) is connected. Real addresses never get this. [Builder]
 - Neon (database) runs on Austin's personal account for now, not a PBS company account. It must move to a PBS-owned account before launch. [Austin]
 
 ## Placeholders in use, not confirmed by Austin

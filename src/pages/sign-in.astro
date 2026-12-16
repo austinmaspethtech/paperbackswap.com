@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Sign In">
+  <h1>Sign In</h1>
+  <p class="lead">Welcome back. We’ll email you a 6-digit code; no password needed.</p>
+  <div class="panel" style="max-width:520px">
+    <form data-step="email" novalidate>
+      <p><label for="email">Your email address</label><br />
+        <input id="email" name="email" type="email" autocomplete="email" required style="width:100%" /></p>
+      <p><button class="btn btn-primary" type="submit">Email me a code</button></p>
+    </form>
+    <form data-step="code" hidden novalidate>
+      <p data-sent></p>
+      <p><label for="code">6-digit code</label><br />
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="width:10em;letter-spacing:.2em" /></p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">Sign In</button>
+        <button class="btn btn-plain" type="button" data-again>Use a different email</button>
+      </p>
+    </form>
+    <p data-msg aria-live="polite" role="status"></p>
+  </div>
+  <p class="muted">Test site: emails aren’t sent yet. Sample members (addresses ending in example.test) see their code on this page.</p>
+  <p><a href={L('/help/')}>Trouble signing in? Visit Help.</a></p>
+</Base>
+<script>
+  import { api, say } from '../lib/api.js';
+  const emailForm = document.querySelector('[data-step="email"]');
+  const codeForm = document.querySelector('[data-step="code"]');
+  const msg = document.querySelector('[data-msg]');
+  const root = document.documentElement.dataset.root;
+  let email = '';
+  emailForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    email = emailForm.email.value.trim();
+    msg.textContent = 'Sending…';
+    const r = await api('sign-in/start', { method: 'POST', body: { email } });
+    if (r.offline) { msg.textContent = 'Signing in works on the live test site, not in this preview.'; return; }
+    if (!r.ok) { msg.textContent = say(r); return; }
+    emailForm.hidden = true;
+    codeForm.hidden = false;
+    codeForm.querySelector('[data-sent]').textContent = `If ${email} belongs to a member, a code is on its way. It works for 15 minutes.`;
+    msg.textContent = r.data.testCode ? `Sample member code: ${r.data.testCode}` : '';
+    codeForm.code.focus();
+  });
+  codeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('sign-in/finish', { method: 'POST', body: { email, code: codeForm.code.value } });
+    if (!r.ok) { msg.textContent = say(r); return; }
+    msg.textContent = 'You’re signed in. Taking you to your Library Card…';
+    const next = new URLSearchParams(location.search).get('next');
+    location.href = next && /^[a-z0-9/-]+$/i.test(next) ? root + next.replace(/^\//, '') : root + 'library-card/index.html';
+  });
+  document.querySelector('[data-again]').addEventListener('click', () => { codeForm.hidden = true; emailForm.hidden = false; msg.textContent = ''; emailForm.email.focus(); });
+</script>
