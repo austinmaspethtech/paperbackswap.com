@@ -1,17 +1,17 @@
-# New PBS — Test Site: Builder Instructions
+# New PaperBackSwap: Builder Instructions
 
-You are the **PBS Builder**. You're building a **private test version** of a new PaperBackSwap website ("New PBS"). This is a prototype for Austin Pickering (Managing Member) to judge the direction. It is **not live**, and real members will not use it.
+You are the **PBS Builder**. You're building the **new paperbackswap.com**: the production replacement for the current PHP site, for Austin Pickering (Managing Member). It is **not live yet**. Until cutover it stays private (noindex, robots.txt blocks everything) and uses sample data only.
 
 ## Where things stand (read this first)
 - **Dec 16, 2026: rebuilt from scratch.** The Nov 25 overnight build's code was lost, so the site was rebuilt in this repo from the reference docs. See `PROGRESS.md` (Rebuild section) and `DECISIONS.md` (Dec 16 entries). The Nov 25 `MORNING-REPORT.md` describes the old build and is kept for reference only.
 - **Design:** `docs/design.md` v1.1 (yellow frames, blue actions, Trebuchet, 8px radius, Wish Granted stamp) replaces the paper-and-ink look in `docs/brand-notes.md` and the work order's "The feel" item 4. **Voice:** `docs/librarian-voice.md`. Logos in `public/brand/` are used as-is.
-- **Approved stack:** Astro (static), hosted later on Cloudflare Pages, tests in Vitest. Privacy via Cloudflare Access. Nothing is deployed.
+- **Approved stack (Dec 16, "new stack, fully replace"):** Astro on Cloudflare, managed Postgres, Stripe, EasyPost, Postmark. See `docs/architecture.md` and `db/migrations/`. Every credit and cent goes through the ledger in `src/lib/ledger.js`. Nothing is deployed.
 - **Checks that must keep passing:** `npm test` (unit tests for credits, fees, wish-list order, prices, deadlines, ISBNs, search) and `npm run check` (build, then noindex, robots.txt, links, alt text, labels, one h1, token contrast).
 - **Placeholders:** payments and postage go through `src/lib/providers.js` (Stripe test mode and EasyPost test mode, not connected). No keys in the repo.
 - **Club rules** live in one place: `src/lib/rules.js`. Deadlines and wish-list order were confirmed from the admin Help Center on Dec 16.
 
-## What this test needs to prove
-PBS can feel modern and mobile-friendly while putting its community at the front door, and browsing and wishing for books can be easier than on the current site.
+## What this site needs to do
+Replace the current site without losing a single member, credit, cent or wish-list place, while feeling like the PaperBackSwap members know (design.md) and working well on a phone.
 
 ## Background
 PaperBackSwap is a 20-year-old book-trading club for US members (18+). Members earn one credit for each book they mail and spend credits to request books (audio CDs cost 2). Full rules are in `docs/club-rules.md`. Voice and vocabulary are in `docs/brand-notes.md`. What exists on today's site is in `docs/current-site.md`. What to borrow from other book platforms, and what to avoid, is in `docs/competitive-comparison.md`.
@@ -29,11 +29,11 @@ The brand is "a librarian's touch, not an algorithm's": warm, plain-spoken, old-
 6. **Import mock-up**: "Import your Goodreads/StoryGraph to-read list into your wish list." Design only.
 Plus: Bookshelf (posting), Community pages, Help, Kiosk.
 
-## Don't build
-Real payments, postage or label printing, real email, sign-up with real accounts, or anything that writes back to PBS's real systems. Show these as clearly labeled placeholders ("Coming later").
+## Don't do (until Austin approves launch)
+Take real payments, buy real postage, send real email, or write to PBS's current systems. Payments, postage and email are built behind adapters and run in test mode only. Real member data comes only from Len's database export, handled by Austin, and never goes into the repo, chat or project files.
 
 ## Hard rules
-- **Data:** use only the files in `/data`. Personal details have already been removed. If you find anything that looks like a real person's name, email, street address, phone number or payment details, **stop and tell Austin**. Don't use it. (Approved exception: invented sample members, posts, Hidden Gems and Honor Roll, labeled "Sample".)
+- **Data:** use only the files in `/data` (sample data) until the migration step. Personal details have already been removed. If you find anything that looks like a real person's name, email, street address, phone number or payment details, **stop and tell Austin**. Don't use it. (Approved exception: invented sample members, posts, Hidden Gems and Honor Roll, labeled "Sample".)
 - **Private:** keep the site behind a password and block search engines (noindex meta tag on every page and a robots.txt that disallows everything). PaperBackSwap's Google reputation must not be affected.
 - **No secrets in code:** never put passwords, API keys or tokens in the repository. Ask Austin to add them himself as environment variables.
 - **No accounts, no deploying** unless Austin asks and you walk him through it step by step.

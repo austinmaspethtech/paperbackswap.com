@@ -59,3 +59,6 @@ Home, Find Books (search plus genre, format and "available now"), 20 book pages,
 
 ## R4: Checks (done)
 `npm run check` builds and checks 32 pages: noindex, robots.txt, 490 internal links, alt text, labels, one h1 per page, and 14 theme color pairs for AA contrast. Not yet done: an automated axe scan and click-through browser checks (no browser available in this build environment), and testing with real older members.
+
+## B1: Production back end, step 1 (done, Dec 16)
+Austin chose to fully replace the old system. Added `docs/architecture.md` (stack, request lifecycle, ledger, cutover plan), the Postgres schema in `db/migrations/001_core.sql` (members, addresses kept separate, memberships, works and editions, Bookshelf copies, wishes, requests, and a ledger of every credit, Free Swap and cent), and `src/lib/ledger.js` with 15 tests: holding credits on request, paying the sender on receipt, returning credits on cancel, expiry or loss, Swap Fees and Free Swaps, deadlines, and a migration check that old and new balances match to the cent. 37 unit tests in all.

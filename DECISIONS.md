@@ -134,3 +134,9 @@ What we chose for the New PBS test site, and why. Newest at the bottom.
 - **Sample reviews were not recreated.** Book pages say "Member reviews will appear here."
 - **Payments and postage placeholders:** Stripe and EasyPost in test mode, behind `src/lib/providers.js`. Not connected; no accounts or keys.
 - **Footer line** is an original line, not a quotation.
+
+## 2026-12-16: Production, not a test site (Austin)
+- **New PBS replaces paperbackswap.com.** Austin chose "new stack, fully replace": Astro on Cloudflare, managed Postgres, Stripe, EasyPost, Postmark.
+- **A ledger, not stored balances.** Every credit, Free Swap and cent is an entry; balances are sums. Makes the $123K of member money auditable and the migration checkable.
+- **Home addresses in their own table**, so most queries never touch them.
+- **Swap Fees are not refunded when a request is canceled** (to be confirmed with Liese; added to QUESTIONS.md).

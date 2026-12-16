@@ -46,3 +46,4 @@ Source: Austin's research notes from the live site's Help pages and forums. Stat
 21. **Swap Fee still 49¢ in practice?** The admin Revenue report shows Swap Fees averaging 49¢ in the last 30 days, though the confirmed price is 99¢.
 22. **Founding year:** the site says "since 2004." The voice guide asks to confirm with Richard.
 23. **Mailing deadline conflict resolved:** the admin Help Center (FAQ 257) says 4 days to respond; the "5 days" pages date from the Covid-era relaxed deadlines that ended May 17, 2023.
+24. **Swap Fee refunds:** when a request is canceled or lost, is the 99¢ Swap Fee (or Free Swap) given back? The new ledger assumes not, for now.
