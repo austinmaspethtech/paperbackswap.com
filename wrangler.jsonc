@@ -1,7 +1,8 @@
 // Cloudflare Worker with static assets. /api/* runs worker/index.js; everything else is dist/.
 // No secrets here: DATABASE_URL is a Cloudflare secret that Austin adds.
 {
-  "name": "paperbackswap",
+  "name": "paperbackswap-com", // must match the Worker name in Cloudflare
+  "workers_dev": true, // keep the …workers.dev address on across deploys
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
