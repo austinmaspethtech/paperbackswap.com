@@ -46,6 +46,25 @@ describe('Welcome back', () => {
   });
 });
 
+describe('Welcome back end date', () => {
+  it('ends the credit 90 days after launch, or on the day staff set; the Stamp never ends', async () => {
+    const staff = await staffMember();
+    expect((await fun.welcomeBackWindow(h.db)).until).toBe(null);
+    await h.db.query(`INSERT INTO site_flags (name, set_at, note) VALUES ('sample_removed', '2027-01-01T12:00:00Z', 'Sample launch')`);
+    expect((await fun.welcomeBackWindow(h.db)).until).toBe('2027-04-01');
+    const late = await h.member('late', { level: 'standard' });
+    await h.db.query(`UPDATE members SET legacy_id = 2001 WHERE id = $1`, [late]);
+    expect(await fun.welcomeBack(h.db, late, new Date('2027-04-02T12:00:00Z'))).toEqual({ welcomeBack: true, credits: 0 });
+    await expect(fun.setWelcomeBackUntil(h.db, staff, '2027-05-01', '')).rejects.toEqual(err('note_needed'));
+    await expect(fun.setWelcomeBackUntil(h.db, staff, 'May 1', 'Sample note')).rejects.toEqual(err('bad_date'));
+    expect(await fun.setWelcomeBackUntil(h.db, staff, '2027-05-01', 'Sample: extended')).toMatchObject({ until: '2027-05-01', setByStaff: true });
+    const later = await h.member('later', { level: 'limited' });
+    await h.db.query(`UPDATE members SET legacy_id = 2002 WHERE id = $1`, [later]);
+    expect(await fun.welcomeBack(h.db, later, new Date('2027-04-20T12:00:00Z'))).toEqual({ welcomeBack: true, credits: 1 });
+    expect((await fun.setWelcomeBackUntil(h.db, staff, '', 'Sample: back to default')).until).toBe('2027-04-01');
+  });
+});
+
 describe('Reactions', () => {
   it('adds, counts and takes back reactions on posts and reviews', async () => {
     const a = await h.member('a');

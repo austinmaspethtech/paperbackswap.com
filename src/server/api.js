@@ -218,6 +218,8 @@ const ROUTES = [
     const f = await fun.photoFile(c.db, num(c.m[1]), c.me);
     return new Response(f.bytes, { headers: { 'content-type': f.mime, 'cache-control': f.public ? 'public, max-age=86400' : 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
   }],
+  ['GET', '/api/admin/welcome-back', 'staff', async (c) => json(await fun.welcomeBackWindow(c.db))],
+  ['POST', '/api/admin/welcome-back', 'staff', async (c) => json(await fun.setWelcomeBackUntil(c.db, c.me.id, c.body.until, c.body.note))],
   ['GET', '/api/admin/photos', 'staff', async (c) => json(await fun.photoQueue(c.db))],
   ['POST', `/api/admin/photos/${ID}`, 'staff', async (c) => json(await fun.reviewPhoto(c.db, c.me.id, num(c.m[1]), String(c.body.decision), c.body.note, c.now))],
   ['POST', '/api/admin/spotlights/photo', 'staff', async (c) => {

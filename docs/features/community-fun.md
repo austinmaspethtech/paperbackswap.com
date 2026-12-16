@@ -8,6 +8,7 @@
 - **The first time an imported member signs in** they go to `/welcome-back/`, which lists what came over and what's new. They get:
   - the **Welcome Back** Stamp (every imported member), and
   - **1 Book Credit** if the import shows a current **paid** membership (Standard or Limited). A la Carte and lapsed members get the Stamp only.
+- The credit ends **90 days after launch** (counted from the day the Sample data is cleared for the real import). Staff can set a different last day on the Staff Desk (logged). The Stamp never ends.
 - Once per account, enforced in the ledger (`welcome_back`, unique). It shows in My History as "Welcome back thank-you". The amount is one number (`WELCOME_BACK` in `src/lib/community-fun.js`).
 - Why it's safe: only accounts that already existed on the old site can get it, they can't be created on the new site, and the credit depends on paying status in the import. Cost: at most one credit per paying member, once.
 
