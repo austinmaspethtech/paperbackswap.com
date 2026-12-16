@@ -20,7 +20,10 @@ Each original link was checked from a browser (does the site still answer?) and 
 - **Testimonials:** shown in full with the name line as the old site showed it (Austin asked). The Home carousel shows only the ones under 450 characters, in full, never cut.
 - **"Featured in":** plain text names in one muted serif style, no trademark logos. Every name links to a story in `press.json`.
 
-## Needs a permission check before launch
+## Decided Dec 16 (Builder, under Austin's go-ahead to decide for him)
+Press contact is press@paperbackswap.com. Cover scans stay as the old site shows them. TV clips keep playing from the old site for now (hosting them is a later decision). Names stay as the old site already shows them publicly. The photo caption is still to come from Austin.
+
+## Background for the later hosting decision
 1. **The 4 magazine cover scans** (`public/press/*.jpg`): the magazines own them. The old page showed them for years; confirm PBS is comfortable continuing, or swap for text.
 2. **The 11 TV clips:** the stations own them. They still play from the old server (`paperbackswap.com/pub/press_media/videos/`). Before cutover, copy them to our own storage (Cloudflare R2) if PBS has the stations' OK, or link to the stations instead.
 3. **People named in the releases and testimonials:** the 2007 and 2006 releases name members (the contest winners and a member quote), and testimonials show first name, last initial, nickname and town. Austin asked for them as published on the old site; Liese may want to check with long-time members.
