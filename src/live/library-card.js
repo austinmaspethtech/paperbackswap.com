@@ -62,7 +62,7 @@ function senderItem(x) {
     return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
       ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
-      <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
+      <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
   return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)}</li>`;
 }

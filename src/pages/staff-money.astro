@@ -1,0 +1,105 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Staff Desk: Kiosk and email">
+  <h1>Staff Desk: Kiosk and email</h1>
+  <p class="lead">Payments and refunds, the email outbox, and addresses we can’t send to. <a href={L('/staff/')}>Back to the Staff Desk</a></p>
+  <p data-gate>Checking that you’re signed in as staff…</p>
+  <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+  <div data-staff hidden>
+    <section class="panel">
+      <h2>Connections</h2>
+      <ul data-providers></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Kiosk payments</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Receipt</th><th scope="col">Member</th><th scope="col">What</th><th scope="col">Total</th><th scope="col">How</th><th scope="col">Status</th><th scope="col">Refund</th></tr></thead>
+        <tbody data-payments></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>Email outbox</h2>
+      <p><label for="ostatus">Show</label>
+        <select id="ostatus"><option value="">Everything</option><option value="pending">Waiting to send</option><option value="held">Held (test mode)</option><option value="sent">Sent</option><option value="skipped">Skipped</option><option value="blocked">Blocked</option><option value="failed">Failed</option></select>
+        <button type="button" class="btn btn-plain" data-send-now>Send waiting email now</button></p>
+      <ul data-outbox></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Blocked addresses</h2>
+      <p class="muted">We stop emailing an address after a hard bounce or a spam complaint, so the club’s email keeps reaching everyone else.</p>
+      <ul data-blocked></ul>
+    </section>
+  </div>
+</Base>
+<script>
+  import { api, esc, when, say } from '../lib/api.js';
+  import { ksay, money } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; }
+  const MODE = {
+    'stripe-test': 'Stripe, test mode', 'stripe-live': 'Stripe, LIVE', 'refused-live-key': 'a live key is set but launch isn’t approved, so payments are off', misconfigured: 'switched on for launch but no key is set',
+    'easypost-test': 'EasyPost, test mode', 'easypost-live': 'EasyPost, LIVE', outbox: 'not connected; email is kept in the outbox', 'postmark-test': 'Postmark, test mode (only the test addresses get email)', 'postmark-live': 'Postmark, LIVE',
+  };
+
+  async function loadAll() {
+    const p = await api('admin/providers');
+    if (!p.ok) { $('[data-gate]').textContent = say(p); return; }
+    $('[data-gate]').hidden = true; $('[data-staff]').hidden = false;
+    const d = p.data;
+    $('[data-providers]').innerHTML = [
+      `Payments: ${d.payments === 'stand-in' ? 'not connected; a pretend test card stands in' : MODE[d.payments] || d.payments}`, `Postage: ${d.postage === 'stand-in' ? 'not connected; test labels only' : MODE[d.postage] || d.postage}`, `Email: ${MODE[d.email] || d.email}${d.emailTestAllow ? ` (${d.emailTestAllow} test addresses)` : ''}`,
+      `Label copies in Cloudflare R2: ${d.labelsBucket ? 'on' : 'off'}`,
+      `Webhooks: Stripe ${d.webhooks.stripe ? 'on' : 'off'}, EasyPost ${d.webhooks.easypost ? 'on' : 'off'}, Postmark ${d.webhooks.postmark ? 'on' : 'off'}`,
+    ].map((x) => `<li>${esc(x)}</li>`).join('');
+    await Promise.all([loadPayments(), loadOutbox(), loadBlocked()]);
+  }
+  async function loadPayments() {
+    const r = await api('admin/payments');
+    if (!r.ok) return;
+    $('[data-payments]').innerHTML = r.data.map((x) => `<tr><td>${x.id}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${{ card: 'Card', test_card: 'Test card', pbs_money: 'PBS Money' }[x.method]}</td><td>${esc(x.status)}${x.refundNote ? `: ${esc(x.refundNote)}` : ''}</td>
+      <td>${x.status === 'paid' ? `<label for="rn-${x.id}">Reason</label> <input id="rn-${x.id}" maxlength="500" /> <button type="button" class="btn btn-plain" data-refund="${x.id}">Refund</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No payments yet.</td></tr>';
+  }
+  async function loadOutbox() {
+    const s = $('#ostatus').value;
+    const r = await api('admin/email' + (s ? `?status=${s}` : ''));
+    if (!r.ok) return;
+    $('[data-outbox]').innerHTML = r.data.map((x) => `<li><strong>${esc(x.subject || x.template)}</strong> to ${esc(x.to || '(nobody)')}, ${when(x.createdAt, true)}. <span class="tag">${esc(x.status)}</span> ${x.reason ? `<span class="muted">${esc(x.reason)}</span>` : ''}
+      ${x.text ? `<details><summary>Read it</summary><pre style="white-space:pre-wrap">${esc(x.text)}</pre></details>` : ''}</li>`).join('') || '<li>Nothing here.</li>';
+  }
+  async function loadBlocked() {
+    const r = await api('admin/email/blocked');
+    if (!r.ok) return;
+    $('[data-blocked]').innerHTML = r.data.map((x, i) => `<li>${esc(x.email)}: ${esc(x.reason)}${x.details ? ` (${esc(x.details)})` : ''}, ${when(x.blockedAt)}.
+      <label for="un-${i}">Reason to unblock</label> <input id="un-${i}" maxlength="300" /> <button type="button" class="btn btn-plain" data-unblock="${esc(x.email)}" data-i="${i}">Unblock</button></li>`).join('') || '<li>No blocked addresses.</li>';
+  }
+
+  $('#ostatus').addEventListener('change', loadOutbox);
+  document.addEventListener('click', async (e) => {
+    const rf = e.target.closest('[data-refund]');
+    if (rf) {
+      const r = await api(`admin/payments/${rf.dataset.refund}/refund`, { method: 'POST', body: { note: $(`#rn-${rf.dataset.refund}`).value } });
+      tell(r.ok ? `Refunded receipt ${rf.dataset.refund}. The member has been emailed.` : ksay(r));
+      if (r.ok) loadPayments();
+      return;
+    }
+    const ub = e.target.closest('[data-unblock]');
+    if (ub) {
+      const r = await api('admin/email/unblock', { method: 'POST', body: { email: ub.dataset.unblock, note: $(`#un-${ub.dataset.i}`).value } });
+      tell(r.ok ? 'Unblocked.' : ksay(r));
+      if (r.ok) loadBlocked();
+      return;
+    }
+    if (e.target.closest('[data-send-now]')) {
+      const r = await api('admin/email/send-now', { method: 'POST' });
+      tell(r.ok ? `Sent ${r.data.sent}, held ${r.data.held}, skipped ${r.data.skipped}, blocked ${r.data.blocked}, failed ${r.data.failed}.` : ksay(r));
+      loadOutbox();
+    }
+  });
+  loadAll();
+</script>

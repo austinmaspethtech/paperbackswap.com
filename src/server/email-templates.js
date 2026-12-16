@@ -1,0 +1,237 @@
+// Every email the club sends, in the Librarian's voice (docs/librarian-voice.md §5):
+// the subject names the book, each email has one job and one button, plain text and HTML both,
+// and the same sign-off. Templates get `x` (details looked up from the database by email.js) and
+// return { subject, lines, button } — or null when there's nothing to send any more.
+
+import { PRICES } from '../lib/rules.js';
+
+export const SIGN_OFF = ['Happy reading,', 'The PaperBackSwap Librarian'];
+
+// Which emails a member can turn off, and the members column that holds the choice.
+// Anything not listed is essential: it can't be turned off, only stopped by a bounce or block.
+export const CATEGORY = {
+  wish_offer: 'offer_email',
+  book_mailed: 'swap_email', wish_granted: 'swap_email', did_it_arrive: 'swap_email', book_received: 'swap_email',
+  reminder_posted: 'reminder_email',
+  new_message: 'message_email',
+  daily_digest: 'digest_email',
+};
+export const CHOICES = {
+  offer_email: 'Wish List offers (a copy is waiting for you for 48 hours)',
+  swap_email: 'Swap updates: a book is on its way, did it arrive, your book arrived',
+  reminder_email: 'Reminder List alerts when someone posts a book you’re watching',
+  message_email: 'A note when another member sends you a personal message',
+  digest_email: 'The Daily Digest: one morning email with everything waiting for you',
+};
+
+const money = (cents) => `$${(Number(cents) / 100).toFixed(2)}`;
+const longDay = (d) => (d ? new Date(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00Z' : d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
+const from = (who, place) => (place ? `${who} in ${place}` : who);
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+const ITEM = {
+  standard: 'a year of Standard membership', limited: 'a year of Limited membership', upgrade: 'the move from Limited to Standard',
+  credits: 'Book Credits', money: 'PBS Money', box_o_books: 'a year of Box-O-Books', book_journal: 'a year of the Book Journal', gift: 'a gift certificate',
+};
+export const GIFT_LABEL = {
+  credits_5: '5 Book Credits', credits_10: '10 Book Credits', limited_year: 'a year of Limited membership',
+  standard_year: 'a year of Standard membership', money: 'PBS Money',
+};
+export function paymentLine(p) {
+  if (p.item === 'credits') return plural(p.quantity, 'Book Credit');
+  if (p.item === 'money') return `${money(p.price_cents)} of PBS Money`;
+  if (p.item === 'gift') return `A gift certificate for ${p.details?.kind === 'money' ? `${money(p.details.moneyCents)} of PBS Money` : GIFT_LABEL[p.details?.kind] || 'the club'}`;
+  return ITEM[p.item] ? ITEM[p.item][0].toUpperCase() + ITEM[p.item].slice(1) : p.item;
+}
+
+export const TEMPLATES = {
+  sign_in_code: ({ data }) => ({
+    subject: `Your PaperBackSwap sign-in code: ${data.code}`,
+    lines: [`Here’s your sign-in code: ${data.code}`, `It works for ${data.minutes || 15} minutes. If you didn’t ask for it, you can ignore this email. Nobody can sign in without the code.`],
+  }),
+
+  welcome: ({ x }) => ({
+    subject: `Welcome to PaperBackSwap, ${x.firstName}`,
+    lines: [`We’re glad you’re here, ${x.firstName}.`, 'Post a few books you’re done with, and add the ones you’ve been looking for to your Wish List. When you post 10 books, we’ll add 2 Book Credits to your Library Card.'],
+    button: { label: 'Post your first books', path: '/bookshelf/' },
+  }),
+
+  request_to_answer: ({ x }) => x.r && x.r.status === 'requested' && ({
+    subject: `${x.r.requester} would like ${x.r.title}`,
+    lines: [`${from(x.r.requester, x.r.requesterPlace)} requested ${x.r.title} from your Bookshelf.`, 'Please let them know within 4 days whether you can mail it. If you can’t find it, that’s all right. Just say so and it goes to the next member.'],
+    button: { label: 'Answer the request', path: '/library-card/' },
+  }),
+
+  please_mail: ({ x }) => x.r && x.r.status === 'accepted' && ({
+    subject: `${x.r.requester} is waiting for ${x.r.title}`,
+    lines: [`${from(x.r.requester, x.r.requesterPlace)} is waiting for ${x.r.title}.`, `Please mail it by ${longDay(x.r.mailBy)}, then click Mailed on your Library Card so they know it’s coming.`],
+    button: { label: 'Print the Wrapper', path: `/wrapper/?request=${x.r.id}` },
+  }),
+
+  book_mailed: ({ x }) => x.r && ({
+    subject: `${x.r.title} is on its way`,
+    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.', 'When it arrives, one click on your Library Card lets the sender know.'],
+    button: { label: 'See your request', path: '/library-card/' },
+  }),
+
+  wish_granted: ({ x }) => x.r && ({
+    subject: `Wish granted: ${x.r.title} is coming to you`,
+    lines: [`${x.r.title} is on its way from ${x.r.senderPlace || x.r.sender}.`, x.r.tracking ? `Tracking number: ${x.r.tracking}.` : 'Media Mail can take a week or two.'],
+    button: { label: 'See your request', path: '/library-card/' },
+  }),
+
+  did_it_arrive: ({ x }) => x.r && x.r.status === 'mailed' && ({
+    subject: `Did ${x.r.title} arrive?`,
+    lines: [`${x.r.sender} mailed ${x.r.title} on ${longDay(x.r.mailedAt)}.`, `One click lets ${x.r.sender} know it made it, and they earn their credit.`],
+    button: { label: 'Yes, it arrived', path: '/library-card/' },
+  }),
+
+  book_received: ({ x, data }) => x.r && ({
+    subject: `${x.r.title} arrived`,
+    lines: data.problem
+      ? [`${x.r.requester} marked ${x.r.title} received, and told us about a problem with it. Your Book Credit is on your Library Card. Someone from the team may be in touch.`]
+      : [`${x.r.requester} marked ${x.r.title} received. Your Book Credit is on your Library Card.`, 'Thank you for passing it on.'],
+    button: { label: 'See your Library Card', path: '/library-card/' },
+  }),
+
+  request_canceled: ({ x, data }) => x.r && ({
+    subject: `Your request for ${x.r.title} was canceled`,
+    lines: [
+      data.why === 'expired' ? `The sender didn’t answer in time, so your request for ${x.r.title} was canceled.`
+        : `The sender couldn’t mail ${x.r.title}, so your request was canceled.`,
+      'Your Book Credit is back on your Library Card. Add the book to your Wish List and we’ll offer you the next copy.',
+    ],
+    button: { label: 'See your Wish List', path: '/wish-list/' },
+  }),
+
+  request_withdrawn: ({ x }) => x.r && ({
+    subject: `${x.r.requester} canceled the request for ${x.r.title}`,
+    lines: [`${x.r.requester} canceled the request for ${x.r.title}, so there’s nothing to mail.`, 'It’s still on your Bookshelf for the next member.'],
+    button: { label: 'See your Bookshelf', path: '/bookshelf/' },
+  }),
+
+  book_lost: ({ x, data }) => x.r && ({
+    subject: `${x.r.title} hasn’t arrived`,
+    lines: data.side === 'sender'
+      ? [`${x.r.title}, mailed to ${x.r.requester}, hasn’t been marked received, so the club has marked it lost in the mail.`, 'You keep your Book Credit for mailing it. Thank you.']
+      : [`${x.r.title} hasn’t arrived, so the club has marked it lost in the mail.`, 'Your Book Credit is back on your Library Card. If it turns up after all, please let us know on the Help page.'],
+    button: { label: 'See your Library Card', path: '/library-card/' },
+  }),
+
+  wish_offer: ({ x }) => x.offer && x.offer.status === 'open' && ({
+    subject: `A copy of ${x.offer.title} is waiting for you`,
+    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours).`],
+    button: { label: 'See the offer', path: '/wish-list/' },
+  }),
+
+  reminder_posted: ({ data }) => ({
+    subject: `${data.title} was just posted`,
+    lines: [`A member just posted ${data.title}, which is on your Reminder List.`, 'Copies often go to members on the Wish List first, so it may not stay long.'],
+    button: { label: 'See the book', path: `/book/?isbn=${data.isbn}` },
+  }),
+
+  new_message: ({ x }) => x.message && ({
+    subject: `A message from ${x.message.from}`,
+    lines: [`${x.message.from} sent you a personal message on PaperBackSwap.`, 'To keep your email private, the message itself is on the site.'],
+    button: { label: 'Read it', path: '/messages/' },
+  }),
+
+  help_reply: ({ data }) => ({
+    subject: `Re: ${data.subject || 'your question'}`,
+    lines: ['The team has answered your question.', 'You’ll find the answer on the Help page under “Your questions.”'],
+    button: { label: 'Read the answer', path: '/help/' },
+  }),
+
+  receipt: ({ x }) => x.payment && ({
+    subject: `Your PaperBackSwap receipt: ${paymentLine(x.payment)}`,
+    lines: [
+      `Thank you. Here’s your receipt, number ${x.payment.id}.`,
+      `${paymentLine(x.payment)}: ${money(x.payment.price_cents)}`,
+      ...(x.payment.fee_cents ? [`Kiosk fee: ${money(x.payment.fee_cents)}`] : []),
+      `Total: ${money(x.payment.total_cents)}, paid ${x.payment.method === 'pbs_money' ? 'from your PBS Money' : x.payment.method === 'test_card' ? 'with a test card (no money changed hands)' : 'by card'} on ${longDay(x.payment.paid_at)}.`,
+      ...(x.gift ? [`We emailed the gift certificate to ${x.gift.to_email}. Its code is ${x.giftCode || `the one ending ${x.gift.code_last4}`}, in case you’d like to print it or hand it over yourself.`] : []),
+    ],
+    button: { label: 'See your Kiosk receipts', path: '/kiosk/' },
+  }),
+
+  refund: ({ x }) => x.payment && ({
+    subject: `Refund for receipt ${x.payment.id}`,
+    lines: [`We’ve refunded ${money(x.payment.total_cents)} for ${paymentLine(x.payment).toLowerCase()}.`, x.payment.method === 'pbs_money' ? 'It’s back in your PBS Money.' : 'Card refunds can take 5 to 10 days to show on your statement.'],
+    button: { label: 'See your Kiosk receipts', path: '/kiosk/' },
+  }),
+
+  gift_certificate: ({ x, data }) => x.gift && x.gift.status === 'active' && ({
+    subject: `${x.gift.from_name} sent you a PaperBackSwap gift certificate`,
+    lines: [
+      `${x.gift.to_name ? `${x.gift.to_name}, ` : ''}${x.gift.from_name} sent you a gift certificate for ${x.gift.kind === 'money' ? `${money(x.gift.money_cents)} of PBS Money` : GIFT_LABEL[x.gift.kind]}.`,
+      ...(x.gift.note ? [`Their note: “${x.gift.note}”`] : []),
+      `Your code: ${data.code || `the one ending ${x.gift.code_last4}`}`,
+      'PaperBackSwap is a book club by mail. Members post the books they’re done with and request the ones they’d like to read. Sign in or join, then enter the code on the Gift Certificates page.',
+    ],
+    button: { label: 'Use your gift certificate', path: '/gift/' },
+  }),
+
+  renew_30: ({ x }) => x.membership && ({
+    subject: `Your ${x.membership.label} membership ends on ${longDay(x.membership.endsOn)}`,
+    lines: [`Your ${x.membership.label} membership runs until ${longDay(x.membership.endsOn)}.`, `To keep it, renew in the Kiosk any time before then. It’s ${money(x.membership.priceCents)} for another year, starting the day after this one ends.`],
+    button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
+  }),
+  renew_7: ({ x }) => x.membership && ({
+    subject: `One week left on your ${x.membership.label} membership`,
+    lines: [`Your ${x.membership.label} membership ends on ${longDay(x.membership.endsOn)}.`, 'After that your account becomes A la Carte: a 99¢ Swap Fee with each request and room for 100 wishes. Nothing else is lost.'],
+    button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
+  }),
+  membership_ended: ({ x }) => x.membership && ({
+    subject: `Your ${x.membership.label} membership has ended`,
+    lines: [
+      `Your ${x.membership.label} membership ended on ${longDay(x.membership.endsOn)}, so your account is now A la Carte. Your credits, books and history are all still here.`,
+      ...(x.parked ? [`A la Carte has room for 100 wishes, so your ${plural(x.parked, 'newest wish', 'newest wishes')} moved to your Reminder List. Renew within 14 days and they go back in their old place in line.`] : []),
+    ],
+    button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
+  }),
+  wishes_parked: ({ data }) => ({
+    subject: `${plural(data.count, 'wish', 'wishes')} moved to your Reminder List`,
+    lines: [`Your membership now has room for ${data.limit} wishes, so your ${plural(data.count, 'newest wish', 'newest wishes')} moved to your Reminder List.`, 'Renew within 14 days and they go back in their old place in line.'],
+    button: { label: 'See your Kiosk', path: '/kiosk/' },
+  }),
+
+  postage_refund: ({ x }) => x.label && ({
+    subject: `Postage refund for ${x.label.title}`,
+    lines: [`The unused label for ${x.label.title} was voided, and ${money(x.label.postage_cents + x.label.fee_cents)} is back in your PBS Money.`],
+    button: { label: 'See your Library Card', path: '/library-card/' },
+  }),
+
+  daily_digest: ({ data }) => data.items?.length && ({
+    subject: `Your PaperBackSwap Daily Digest: ${data.items[0]}`,
+    lines: ['Good morning. Here’s what’s waiting for you today:', ...data.items.map((s) => `• ${s}`)],
+    button: { label: 'See your Library Card', path: '/library-card/' },
+  }),
+};
+
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Builds the plain-text and HTML bodies. Colors and font from design.md (yellow frame, blue button, Trebuchet). */
+export function renderEmail(t, { site, unsubscribeUrl, choicesUrl, test }) {
+  const button = t.button ? { label: t.button.label, url: site.replace(/\/$/, '') + t.button.path } : null;
+  const footer = [
+    unsubscribeUrl ? `Don’t want these emails? Turn them off: ${unsubscribeUrl}` : `Your email choices: ${choicesUrl}`,
+    'PaperBackSwap, a book club by mail.',
+  ];
+  const testNote = test ? ['[Test site: this email came from the new PaperBackSwap test site.]', ''] : [];
+  const text = [...testNote, ...t.lines, '', ...(button ? [`${button.label}: ${button.url}`, ''] : []), ...SIGN_OFF, '', '--', ...footer].join('\n');
+  const p = (s) => `<p style="margin:0 0 14px;font-size:18px;line-height:1.5;color:#000">${escHtml(s)}</p>`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#FFFFCC">
+<div style="max-width:600px;margin:0 auto;padding:16px;font-family:'Trebuchet MS',Arial,sans-serif">
+<div style="background:#FFCC33;border-radius:8px 8px 0 0;padding:12px 18px;font-size:20px;font-weight:bold;color:#000">PaperBackSwap</div>
+<div style="background:#FFFFFF;border:3px solid #FFCC33;border-top:0;border-radius:0 0 8px 8px;padding:20px 18px">
+${test ? `<p style="margin:0 0 14px;font-size:15px;color:#595959">Test site: this email came from the new PaperBackSwap test site.</p>` : ''}
+${t.lines.map(p).join('\n')}
+${button ? `<p style="margin:22px 0"><a href="${escHtml(button.url)}" style="background:#0066CC;color:#FFFFFF;text-decoration:none;font-size:18px;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">${escHtml(button.label)}</a></p>` : ''}
+${p(SIGN_OFF[0])}${p(SIGN_OFF[1])}
+</div>
+<p style="font-size:15px;color:#595959;line-height:1.5;margin:14px 4px">${unsubscribeUrl ? `Don’t want these emails? <a href="${escHtml(unsubscribeUrl)}" style="color:#004A94">Turn them off</a>.` : `<a href="${escHtml(choicesUrl)}" style="color:#004A94">Your email choices</a>.`}<br>PaperBackSwap, a book club by mail.</p>
+</div></body></html>`;
+  return { text, html };
+}
+
+export const KIOSK_FEE_CENTS = Math.round(PRICES.kioskFee * 100);
