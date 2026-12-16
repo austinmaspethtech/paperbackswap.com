@@ -34,6 +34,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <p><a href={L(`/find/`)}>Back to Find Books</a></p>
 </Base>
 <script>
+  // One address per book for search engines: the canonical link carries the ISBN.
+  { const i = new URLSearchParams(location.search).get('isbn'); const c = document.querySelector('link[rel=canonical]'); if (i && c && /^[0-9Xx-]{10,17}$/.test(i)) c.href = `https://www.paperbackswap.com/book/?isbn=${i.replace(/-/g, '')}`; }
   import { me, api, say, esc } from '../../lib/api.js';
   import { liveBook } from '../../live/book.js';
   const $ = (s) => document.querySelector(s);

@@ -5,6 +5,7 @@ import { fromPool } from '../src/server/db.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
 import { readOnlyState } from '../src/server/read-only.js';
+import { searchEnginesOn, robotsTxt, sitemap, indexable } from '../src/server/search-engines.js';
 import { membershipDaily } from '../src/server/kiosk.js';
 import { isHookPath, handleHook } from '../src/server/hooks.js';
 import { handle } from '../src/server/api.js';
@@ -25,7 +26,20 @@ export default {
     if (!url.pathname.startsWith('/api/')) {
       const old = legacyRedirect(request.url);
       if (old) return Response.redirect(new URL(old.to, url.origin).toString(), old.status);
-      return withPageHeaders(await env.ASSETS.fetch(request));
+      // Search engines (launch list C33): closed everywhere until SEARCH_ENGINES = "on" on paperbackswap.com.
+      const open = searchEnginesOn(env, url.hostname);
+      if (url.pathname === '/robots.txt') return new Response(robotsTxt(open), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      if (/^\/sitemap(-pages|-books-\d+)?\.xml$/.test(url.pathname)) {
+        if (!open || !env.DATABASE_URL) return new Response('Not found', { status: 404, headers: { 'x-robots-tag': 'noindex' } });
+        return withDb(env, ctx, async (db) => {
+          const body = await sitemap(db, url.pathname);
+          return body ? new Response(body, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } }) : new Response('Not found', { status: 404 });
+        });
+      }
+      const page = withPageHeaders(await env.ASSETS.fetch(request));
+      if (!indexable(env, url)) return page;
+      page.headers.delete('x-robots-tag');
+      return new HTMLRewriter().on('meta[name="robots"]', { element: (el) => el.setAttribute('content', 'index, follow') }).transform(page);
     }
     if (!env.DATABASE_URL) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
