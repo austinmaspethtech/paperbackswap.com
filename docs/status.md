@@ -61,7 +61,8 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
 5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Optional: a `GOOGLE_BOOKS_KEY` Cloudflare secret (free) so Google's shared daily limit doesn't block lookups.
 
-6. Club life round (rewards branch, migration 204, Dec 16): grown-up classic in today's paperbackswap.com colors, Reading Lamp, Member Card rename, Book Passport, club map with state Stamps, standing, kudos, page tips, Guestbook, Photo Album, Mailbox Day, Member Videos, Creators, Book Clubs, Gatherings, Home figures, Staff Desk Club life panel. See docs/features/club-life.md. Waiting on the build thread to merge.
+6. QA round 7 items #3, #5, #6, #8, #12 and #15 fixed on the rewards branch (Dec 16). Next rewards migration is 207 (206 was used by the build thread). Never edit a migration once it is pushed.
+6b. Club life round (rewards branch, migration 204, Dec 16): grown-up classic in today's paperbackswap.com colors, Reading Lamp, Member Card rename, Book Passport, club map with state Stamps, standing, kudos, page tips, Guestbook, Photo Album, Mailbox Day, Member Videos, Creators, Book Clubs, Gatherings, Home figures, Staff Desk Club life panel. See docs/features/club-life.md. Waiting on the build thread to merge.
 7. Rewards branch: merge `claude/project-thread-1vy2o3` into `rebuild-test-site`. When the sign-in branch (Thread B) merges, its `maybeGiveNewMemberBonus` (pays at 10 books) must give way to `maybeGiveWelcomeCredits` in `src/server/rewards.js`, and the join page's bonus wording should match ("set aside now, added after your first mailed book arrives").
 8. Later, with Austin and Daniel: passwords (how old-site passwords carry over, D2) and the Turnstile human check settings.
 

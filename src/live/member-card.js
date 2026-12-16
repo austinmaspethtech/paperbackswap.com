@@ -107,7 +107,7 @@ async function render(m) {
   const level = MEMBERSHIPS[m.member.level]?.label || 'Member';
   $('[data-meta]').textContent = [`${level} member`, m.member.joinedOn && `member since ${new Date(m.member.joinedOn + 'T12:00:00').getFullYear()}`, m.member.vacation && 'on Vacation Hold'].filter(Boolean).join(' · ');
   api('stamps').then((st) => {
-    if (!st.ok) { $('[data-stamps]').innerHTML = ''; return; }
+    if (!st.ok) { $('[data-stamps]').innerHTML = ''; $('[data-card-pp]').innerHTML = ''; $('[data-card-pp-line]').textContent = 'Your Book Passport couldn’t load just now.'; return; }
     const d = st.data;
     $('[data-stamps]').innerHTML = d.stamps.map((x) => `<li class="stamp">${esc(x.name)}</li>`).join('');
     $('[data-card-standing]').innerHTML = `<span class="standing">${esc(d.standing.name)}</span>`;
