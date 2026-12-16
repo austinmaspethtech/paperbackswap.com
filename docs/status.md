@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `main`). Preview: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
+Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
 ## Built
 - Front end, in Astro, following design.md and the Librarian voice: Home, Find Books, 20 book pages, My Wish List, Wish Granted, My Library Card, My Bookshelf, Kiosk, Community, Help, Your First Week, Import (design only), not-found page.
@@ -25,6 +25,6 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Neon is on Austin's personal account for now. Stripe, EasyPost and Postmark later, under the PBS email.
 - **Database export** of members, books, balances and history. Waiting on Len, through Austin.
 - **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
-- The GitHub `DATABASE_URL` secret isn't visible to the CI job yet (Austin checking the name and location).
+- **Server on Cloudflare:** needs `DATABASE_URL` added as a Cloudflare secret (Worker → Settings → Variables and Secrets). Until then `/api/*` answers "not set up". The GitHub secret works: CI applied both migrations to Neon.
 - Before launch: move Neon from Austin's personal account to a PBS company account.
 - No browser-based checks yet (an axe accessibility scan and click-through tests); the build machine has no browser.
