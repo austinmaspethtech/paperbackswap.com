@@ -64,7 +64,17 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Security headers (CSP and friends) on every page and API answer. See `docs/security-review.md`.
 - Database migrations 100-149 belong to sign-in work, so parallel branches don't collide.
 
+- Payments, postage and email (Thread C, under Austin's Dec 16 go-ahead to build C11–C16 and the extras): Stripe Checkout (hosted page, no card data on our site), EasyPost, Postmark, all called with plain `fetch` so they run on Cloudflare Workers. Test mode is enforced in code: live keys are refused unless `PAYMENTS_LIVE`, `POSTAGE_LIVE` or `EMAIL_LIVE` is `yes`, and those are only set at launch. Without keys, stand-ins keep the test site usable. [Builder]
+- Every Kiosk payment is a `payments` row; what it buys is written exactly once, pointing back to it (ledger `external_ref 'payment:<id>'`, or a membership, subscription or gift certificate row), so a webhook and the return page arriving together can't pay twice. [Builder]
+- The 50¢ Kiosk fee is charged on every Kiosk purchase, including memberships and gift certificates (club-rules.md says "each Kiosk purchase"). [Builder, unconfirmed, questions.md #37]
+- A membership bought while one is running starts the day after it ends; Limited to Standard ($10) changes the current year in place. [Builder]
+- Extra wishes after a smaller membership follow questions.md #8 (sourced): oldest kept, newest to the Reminder List, restored if renewed within 14 days. [Builder, from the old Help pages]
+- Printable Postage is paid from PBS Money only (top up in the Kiosk), as on the old site. The first USPS scan marks the book mailed; delivery does not mark it received (that proposal is still unapproved). [Builder]
+- All email goes through one outbox and one `sendEmail()`; swap emails come from a database trigger so no code path can forget one. Codes (sign-in, joining, reset, gift) are removed from the outbox once sent. Hard bounces, spam complaints and Postmark suppressions put the address on a blocked list; members can ask to retry only after a soft suppression, staff can unblock anything (logged). [Builder]
+- Optional emails (offers, swap updates, Reminder List, messages, Daily Digest) can be turned off and carry a one-click unsubscribe; the rest are essential. [Builder]
+- Gift certificates: 5 or 10 credits and 1-year memberships from club-rules.md, plus PBS Money ($10–$100) from the launch list. They don't expire. [Builder; PBS Money gift certificates unconfirmed, questions.md #38]
+
 ## Placeholders in use, not confirmed by Austin
-- Stripe (payments) and EasyPost (postage) in test mode behind `src/lib/providers.js`. Postmark for email. (unconfirmed)
+- Stripe (payments), EasyPost (postage) and Postmark (email) in test mode, server side in `src/server/providers.js`. Keys: `docs/keys.md`.
 - Sender's credit is paid when the book is marked received (club default). Instant Credit on mailing is not built yet. (unconfirmed)
 - Swap Fees are not refunded when a request is canceled. (unconfirmed, see docs/questions.md #24)

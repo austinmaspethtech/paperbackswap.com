@@ -104,6 +104,8 @@ export async function importAll(db, files, { dryRun = true, now = new Date() } =
   const skip = (file, line, why) => { if (report.skipped.length < 500) report.skipped.push({ file, line, why }); report.counts[`${file}_skipped`] = (report.counts[`${file}_skipped`] || 0) + 1; };
   try {
     await db.tx(async (t) => {
+      // Old history must not send swap emails (see the requests_email trigger, migration 150).
+      await t.query(`SELECT set_config('pbs.no_email', 'on', true)`);
       // Members
       const memberRows = [];
       const seenEmail = new Set();

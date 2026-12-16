@@ -1,57 +1,169 @@
 ---
 import Base from '../layouts/Base.astro';
 import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+const fee = Math.round(PRICES.kioskFee * 100);
 ---
 <Base title="Kiosk" current="/library-card/">
   <h1>Kiosk</h1>
-  <p class="lead">Memberships, Book Credits and PBS Money. <span class="tag">Nothing can be bought on the test site yet.</span></p>
+  <p class="lead">Memberships, Book Credits and PBS Money. Pay by card or from your PBS Money.</p>
+  <p class="muted">Each purchase has a {fee}¢ Kiosk fee. <span data-mode></span></p>
+  <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+  <p class="notice" data-mine hidden></p>
+
   <div class="grid grid-2">
     <section class="panel">
       <h2>Memberships</h2>
-      <p class="notice" data-mine hidden></p>
       <p><strong>Standard, ${MEMBERSHIPS.standard.price} a year.</strong> No Swap Fees, and room for 500 wishes.</p>
       <p><strong>Limited, ${MEMBERSHIPS.limited.price} a year.</strong> 30 requests with no Swap Fee, then 99¢ each, and room for 200 wishes.</p>
       <p><strong>A la Carte, free.</strong> A 99¢ Swap Fee with each request, and room for 100 wishes.</p>
-      <p>Moving from Limited to Standard partway through the year: ${PRICES.limitedToStandardUpgrade.toFixed(2)}.</p>
-      <p><button class="btn btn-primary" disabled>Renew (coming later)</button></p>
+      <p class="muted">A new year starts the day after your current one ends, so renewing early loses nothing.</p>
+      <p>
+        <button type="button" class="btn btn-primary" data-buy="standard">Standard, ${MEMBERSHIPS.standard.price}</button>
+        <button type="button" class="btn btn-plain" data-buy="limited">Limited, ${MEMBERSHIPS.limited.price}</button>
+      </p>
+      <p data-upgrade-box hidden>Limited member? Move to Standard for the rest of your year: <button type="button" class="btn btn-plain" data-buy="upgrade">Move to Standard, ${PRICES.limitedToStandardUpgrade.toFixed(2)}</button></p>
     </section>
+
     <section class="panel">
       <h2>Book Credits</h2>
       <p>${PRICES.credit.toFixed(2)} each, or ${PRICES.creditBulk.toFixed(2)} each when you buy 3 or more. Up to {PRICES.creditMonthlyMax} a month.</p>
       <p><label for="n">How many?</label><br /><input id="n" type="text" inputmode="numeric" value="3" style="width:120px" /></p>
       <p class="lead" data-price aria-live="polite"></p>
-      <p><button class="btn btn-primary" disabled>Buy credits (coming later)</button></p>
+      <p><button type="button" class="btn btn-primary" data-buy="credits">Buy credits</button></p>
     </section>
+
     <section class="panel">
       <h2>PBS Money</h2>
-      <p>A balance on your Library Card for Swap Fees and Printable Postage (a {Math.round(PRICES.postagePrintingFee * 100)}¢ fee per label, plus the postage).</p>
-      <p class="later">Adding PBS Money <span class="tag">Coming later</span></p>
+      <p>A balance on your Library Card for Swap Fees, Printable Postage (a {Math.round(PRICES.postagePrintingFee * 100)}¢ fee per label, plus the postage) and the PBS Market.</p>
+      <p><label for="amt">How much?</label><br />
+        <select id="amt">
+          <option value="500">$5</option><option value="1000" selected>$10</option><option value="2000">$20</option><option value="2500">$25</option><option value="5000">$50</option><option value="10000">$100</option>
+        </select></p>
+      <p><button type="button" class="btn btn-primary" data-buy="money">Add PBS Money</button></p>
     </section>
+
     <section class="panel">
       <h2>More from the club</h2>
-      <p><strong>Box-O-Books</strong>, ${PRICES.boxOBooksYear.toFixed(2)} a year: trade a box of books for a box of books with another member. No credits change hands.</p>
-      <p><strong>Book Journal</strong>, ${PRICES.bookJournalYear.toFixed(2)} a year. <span class="tag">To be confirmed: what it includes</span></p>
-      <p><strong>Gift certificates</strong> for memberships and Book Credits.</p>
+      <p><strong>Box-O-Books</strong>, ${PRICES.boxOBooksYear.toFixed(2)} a year: trade a box of books for a box of books with another member. No credits change hands. <span data-svc="box_o_books"></span></p>
+      <p><button type="button" class="btn btn-plain" data-buy="box_o_books">Box-O-Books, ${PRICES.boxOBooksYear.toFixed(2)}</button></p>
+      <p><strong>Book Journal</strong>, ${PRICES.bookJournalYear.toFixed(2)} a year: a private log of what you’ve read. <span class="tag">To be confirmed: what it includes</span> <span data-svc="book_journal"></span></p>
+      <p><button type="button" class="btn btn-plain" data-buy="book_journal">Book Journal, ${PRICES.bookJournalYear.toFixed(2)}</button></p>
+      <p><strong>Gift certificates</strong> for Book Credits, memberships or PBS Money. <a href={L('/gift/')}>Give one, or use one you were given</a></p>
     </section>
   </div>
+
+  <div class="confirm" data-confirm hidden>
+    <h2 data-confirm-title tabindex="-1">Check your order</h2>
+    <p data-confirm-text></p>
+    <p>
+      <button type="button" class="btn btn-primary" data-pay="card">Pay by card</button>
+      <button type="button" class="btn btn-plain" data-pay="money">Pay from PBS Money</button>
+      <button type="button" class="linkish" data-pay="cancel">Never mind</button>
+    </p>
+  </div>
+
+  <section class="panel" data-receipts-box hidden>
+    <h2>My Kiosk receipts</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th scope="col">Receipt</th><th scope="col">Date</th><th scope="col">What</th><th scope="col">Total</th><th scope="col">Paid</th></tr></thead>
+      <tbody data-receipts></tbody>
+    </table></div>
+  </section>
 </Base>
 <script>
-  import { creditPrice } from '../lib/rules.js';
-  const input = document.getElementById('n');
-  const out = document.querySelector('[data-price]');
+  import { creditPrice, MEMBERSHIPS, PRICES } from '../lib/rules.js';
+  import { me, api, esc, when, isLive } from '../lib/api.js';
+  import { ksay, money } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  const FEE = Math.round(PRICES.kioskFee * 100);
+  const input = $('#n');
+  const out = $('[data-price]');
   const show = () => {
     const n = Number(input.value);
     const p = creditPrice(n);
     out.textContent = p === null ? 'You can buy between 1 and 30 credits a month.' : `${n} credit${n > 1 ? 's' : ''}: $${p.toFixed(2)}`;
   };
   input.addEventListener('input', show); show();
-  import { me } from '../lib/api.js';
-  import { MEMBERSHIPS } from '../lib/rules.js';
+
+  function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; if (t) m.scrollIntoView({ block: 'nearest' }); }
+  let info = null;
+  let pending = null;
+
+  function describe(o) {
+    if (o.item === 'credits') { const p = creditPrice(o.quantity); return p === null ? null : [`${o.quantity} Book Credit${o.quantity > 1 ? 's' : ''}`, Math.round(p * 100)]; }
+    if (o.item === 'money') return [`${money(o.amountCents)} of PBS Money`, o.amountCents];
+    if (o.item === 'upgrade') return ['The move from Limited to Standard', Math.round(PRICES.limitedToStandardUpgrade * 100)];
+    if (o.item === 'standard' || o.item === 'limited') return [`A year of ${MEMBERSHIPS[o.item].label} membership`, MEMBERSHIPS[o.item].price * 100];
+    if (o.item === 'box_o_books') return ['A year of Box-O-Books', Math.round(PRICES.boxOBooksYear * 100)];
+    if (o.item === 'book_journal') return ['A year of the Book Journal', Math.round(PRICES.bookJournalYear * 100)];
+    return null;
+  }
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-buy]');
+    if (b) {
+      if (!info) { tell(isLive() ? 'Please sign in to buy from the Kiosk.' : 'The Kiosk takes payments on the live test site, not this preview.'); return; }
+      const o = { item: b.dataset.buy };
+      if (o.item === 'credits') o.quantity = Number(input.value);
+      if (o.item === 'money') o.amountCents = Number($('#amt').value);
+      const d = describe(o);
+      if (!d) { tell('You can buy between 1 and 30 credits a month.'); return; }
+      pending = o;
+      let text = `${d[0]}: ${money(d[1])}, plus the ${FEE}¢ Kiosk fee. Total ${money(d[1] + FEE)}.`;
+      if ((o.item === 'standard' || o.item === 'limited') && info.membership) text += ` It starts the day after your current membership ends.`;
+      $('[data-confirm-text]').textContent = text;
+      $('[data-pay="money"]').hidden = o.item === 'money';
+      $('[data-pay="money"]').textContent = `Pay from PBS Money (you have ${money(info.balances.moneyCents)})`;
+      $('[data-confirm]').hidden = false;
+      $('[data-confirm-title]').focus();
+      return;
+    }
+    const p = e.target.closest('[data-pay]');
+    if (!p || !pending) return;
+    if (p.dataset.pay === 'cancel') { $('[data-confirm]').hidden = true; pending = null; return; }
+    p.disabled = true;
+    const r = await api('kiosk/checkout', { method: 'POST', body: { ...pending, payWith: p.dataset.pay } });
+    p.disabled = false;
+    if (!r.ok) { tell(ksay(r)); return; }
+    $('[data-confirm]').hidden = true; pending = null;
+    if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + r.data.redirect.slice(1).replace(/^test-checkout\//, 'test-checkout/index.html') : r.data.redirect; return; }
+    tell('Done. It’s on your Library Card, and your receipt is below and in your email.');
+    load();
+  });
+
+  async function load() {
+    const r = await api('kiosk');
+    if (!r.ok) return;
+    info = r.data;
+    const m = info.membership;
+    const mine = $('[data-mine]');
+    const b = info.balances;
+    mine.textContent = `You’re a ${MEMBERSHIPS[info.level].label} member${m ? ` until ${when(m.endsOn)}` : ''}${info.queued ? `, then ${MEMBERSHIPS[info.queued.level].label} until ${when(info.queued.endsOn)}` : ''}. You have ${b.credits} Book Credit${b.credits === 1 ? '' : 's'} and ${money(b.moneyCents)} of PBS Money. You can buy ${info.creditsLeftThisMonth} more Book Credit${info.creditsLeftThisMonth === 1 ? '' : 's'} this month.`
+      + (info.parkedWishes ? ` ${info.parkedWishes} of your wishes are waiting on your Reminder List; renew within 14 days and they go back in their old place in line.` : '');
+    mine.hidden = false;
+    $('[data-upgrade-box]').hidden = info.level !== 'limited';
+    for (const [svc, until] of Object.entries(info.services)) { const el = document.querySelector(`[data-svc="${svc}"]`); if (el) el.textContent = `You have it until ${when(until)}.`; }
+    const modeText = { 'stand-in': 'Test site: card payments use a pretend test card. No money changes hands.', 'stripe-test': 'Test site: cards go through Stripe’s test mode. Use the test card 4242 4242 4242 4242. No money changes hands.' }[info.payWithCard] || '';
+    $('[data-mode]').textContent = modeText;
+    $('[data-pay="card"]').hidden = !['stand-in', 'stripe-test', 'stripe-live'].includes(info.payWithCard);
+    $('[data-receipts]').innerHTML = info.receipts.map((x) => `<tr><td>${x.id}</td><td>${when(x.paidAt || x.createdAt)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${x.status === 'paid' ? (x.method === 'pbs_money' ? 'PBS Money' : x.method === 'test_card' ? 'Test card' : 'Card') : x.status === 'refunded' ? 'Refunded' : 'Waiting'}</td></tr>`).join('');
+    $('[data-receipts-box]').hidden = !info.receipts.length;
+  }
+
+  // Back from Stripe Checkout (or the test card page): wait for the payment to clear.
+  const q = new URLSearchParams(location.search);
+  async function waitFor(id, tries = 0) {
+    const r = await api(`kiosk/payments/${id}`);
+    if (r.ok && r.data.status === 'paid') { tell(`Thank you. Paid in full: ${r.data.what}. It’s on your Library Card, and your receipt is below and in your email.`); load(); return; }
+    if (tries < 10) { tell('Thank you. We’re waiting for the card payment to clear…'); setTimeout(() => waitFor(id, tries + 1), 1500); }
+    else tell('Your payment hasn’t cleared yet. It will show up here once it does; there’s no need to pay again.');
+  }
   me().then((m) => {
-    if (!m) return;
-    const el = document.querySelector('[data-mine]');
-    const g = m.glance;
-    el.textContent = `You’re a ${MEMBERSHIPS[m.member.level]?.label || ''} member. You have ${g.credits} Book Credit${g.credits === 1 ? '' : 's'}, $${(g.moneyCents / 100).toFixed(2)} of PBS Money${g.freeSwaps ? ` and ${g.freeSwaps} Free Swaps` : ''}.`;
-    el.hidden = false;
+    if (!m) { if (isLive()) tell('Please sign in to buy from the Kiosk.'); return; }
+    load();
+    if (/^\d+$/.test(q.get('paid') || '')) waitFor(q.get('paid'));
+    if (/^\d+$/.test(q.get('canceled') || '')) { api(`kiosk/payments/${q.get('canceled')}/cancel`, { method: 'POST' }); tell('No problem. Nothing was charged.'); }
   });
 </script>

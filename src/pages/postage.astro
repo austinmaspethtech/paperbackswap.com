@@ -1,0 +1,122 @@
+---
+import Base from '../layouts/Base.astro';
+import { PRICES } from '../lib/rules.js';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Printable Postage" current="/library-card/" bodyClass="wrapper-page">
+  <div class="no-print">
+    <h1>Printable Postage</h1>
+    <p class="lead">Print a USPS label at home, paid from your PBS Money. Drop the package in any mailbox or hand it over at the post office. When USPS scans it, we mark it mailed for you.</p>
+    <p class="muted">Postage plus a {Math.round(PRICES.postagePrintingFee * 100)}¢ Printable Postage fee. Standard members get one label a month with no fee, Limited members one a quarter. Limited and A la Carte members earn a Free Swap with every label.</p>
+    <p data-msg aria-live="polite" role="status" class="notice">Loading…</p>
+
+    <section class="panel" data-weigh hidden>
+      <h2>Mailing <em data-title></em></h2>
+      <p>Mail by <strong data-by></strong>.</p>
+      <form data-quote>
+        <p><label for="oz">Weight in ounces, packed and ready to mail</label><br /><input id="oz" type="text" inputmode="decimal" style="width:120px" /></p>
+        <p class="muted">A kitchen scale is fine. A typical paperback in a padded envelope is 8 to 12 ounces. 16 ounces is a pound.</p>
+        <p><button class="btn btn-primary" type="submit">Get postage prices</button></p>
+      </form>
+      <fieldset data-rates hidden>
+        <legend>Choose how to mail it</legend>
+        <div data-rate-list></div>
+        <p data-totals class="lead"></p>
+        <p><button type="button" class="btn btn-primary" data-buy>Buy and print the label</button></p>
+      </fieldset>
+    </section>
+
+    <section class="panel" data-labels-box hidden>
+      <h2>Labels for this book</h2>
+      <ul data-labels></ul>
+    </section>
+    <p><a href={L('/library-card/')}>Back to my Library Card</a> · <a href={L('/kiosk/')}>Add PBS Money in the Kiosk</a></p>
+  </div>
+
+  <div class="wrapper-sheet" data-test-label hidden>
+    <p class="wrapper-class"><strong>TEST LABEL — NOT POSTAGE. DO NOT MAIL WITH THIS LABEL.</strong></p>
+    <p><span data-tl-service></span>, <span data-tl-oz></span> oz</p>
+    <p>Tracking (test): <strong data-tl-track></strong></p>
+    <p class="wrapper-note">This sheet comes from the test site, which doesn’t buy real postage yet.</p>
+  </div>
+</Base>
+<script>
+  import { me, api, esc, when } from '../lib/api.js';
+  import { ksay, money } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  const id = new URLSearchParams(location.search).get('request');
+  let quote = null;
+  function tell(t) { $('[data-msg]').textContent = t; }
+
+  async function load() {
+    const r = await api(`postage/requests/${id}`);
+    if (!r.ok) { tell(r.data.error === 'not_yours' ? 'Printable Postage is for the member mailing the book.' : ksay(r)); return; }
+    const d = r.data;
+    $('[data-title]').textContent = d.title;
+    $('[data-by]').textContent = d.mailBy ? when(d.mailBy) : 'soon';
+    const live = d.labels.find((l) => l.status !== 'void');
+    $('[data-weigh]').hidden = !(d.status === 'accepted' && !live);
+    tell(d.status === 'accepted' ? (live ? 'Your label is ready. Print it, tape it to the package, and mail it.' : 'Weigh the package, then choose how to mail it.') : 'This book has already been marked mailed.');
+    $('[data-labels]').innerHTML = d.labels.map((l) => `<li>${esc(l.serviceLabel)}, ${l.ounces} oz, ${money(l.postageCents + l.feeCents)}${l.courtesy ? ' (no fee this time)' : ''}${l.freeSwap ? ', earned a Free Swap' : ''}. Tracking ${esc(l.tracking || '')}. Bought ${when(l.createdAt)}.
+      <strong>${{ bought: 'Ready to mail', in_transit: 'On its way', delivered: 'Delivered', void: 'Voided, refunded', void_requested: 'Refund requested' }[l.status]}</strong>${l.test ? ' <span class="tag">Test</span>' : ''}<br>
+      ${l.status !== 'void' ? (l.standIn ? `<button type="button" class="btn btn-primary" data-print-test='${esc(JSON.stringify({ s: l.serviceLabel, oz: l.ounces, t: l.tracking }))}'>Print the test label</button>` : l.hasPdf ? `<a class="btn btn-primary" href="${document.documentElement.dataset.root}api/postage/labels/${l.id}/pdf" target="_blank" rel="noopener">Print the label (PDF)</a>` : '') : ''}
+      ${l.status === 'bought' ? ` <button type="button" class="btn btn-plain" data-void="${l.id}">Void this label and get a refund</button>` : ''}
+      ${l.status === 'bought' && l.standIn ? ` <button type="button" class="linkish" data-scan="${l.id}">Test site: pretend USPS scanned it</button>` : ''}</li>`).join('');
+    $('[data-labels-box]').hidden = !d.labels.length;
+  }
+
+  $('[data-quote]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api(`postage/requests/${id}/quote`, { method: 'POST', body: { ounces: $('#oz').value } });
+    if (!r.ok) { tell(ksay(r)); return; }
+    quote = r.data;
+    $('[data-rate-list]').innerHTML = quote.rates.map((x, i) => `<p><input type="radio" name="rate" id="rate-${i}" value="${esc(x.rateId)}" ${i === 0 ? 'checked' : ''} /> <label for="rate-${i}">${esc(x.label)}: ${money(x.cents)} postage${x.days ? `, about ${x.days} days` : ''}</label></p>`).join('');
+    const fee = quote.courtesy ? 'No Printable Postage fee this time (your courtesy label).' : `Plus the ${quote.feeCents}¢ Printable Postage fee.`;
+    $('[data-totals]').textContent = `${fee} You have ${money(quote.moneyCents)} of PBS Money.${quote.freeSwap ? ' You’ll earn a Free Swap.' : ''}${quote.test ? ' Test site: prices are for trying it out.' : ''}`;
+    $('[data-rates]').hidden = false;
+    tell('Choose how to mail it.');
+  });
+
+  $('[data-buy]').addEventListener('click', async (e) => {
+    const rateId = document.querySelector('input[name="rate"]:checked')?.value;
+    if (!quote || !rateId) return;
+    e.target.disabled = true;
+    const r = await api(`postage/requests/${id}/buy`, { method: 'POST', body: { ounces: quote.ounces, rateId, shipmentId: quote.shipmentId } });
+    e.target.disabled = false;
+    if (!r.ok) { tell(ksay(r)); return; }
+    $('[data-rates]').hidden = true;
+    await load();
+    tell(`Done. Your label is ready below. Tracking number ${r.data.tracking}.`);
+  });
+
+  document.addEventListener('click', async (e) => {
+    const v = e.target.closest('[data-void]');
+    if (v) {
+      const r = await api(`postage/labels/${v.dataset.void}/void`, { method: 'POST' });
+      if (r.ok) await load();
+      tell(r.ok ? 'Voided. The postage and fee are back in your PBS Money.' : ksay(r));
+      return;
+    }
+    const s = e.target.closest('[data-scan]');
+    if (s) {
+      const r = await api(`postage/labels/${s.dataset.scan}/test-scan`, { method: 'POST' });
+      if (r.ok) await load();
+      tell(r.ok ? 'Scanned (pretend). The book is marked mailed, and the reader has been told it’s on its way.' : ksay(r));
+      return;
+    }
+    const p = e.target.closest('[data-print-test]');
+    if (p) {
+      const d = JSON.parse(p.dataset.printTest);
+      $('[data-tl-service]').textContent = d.s; $('[data-tl-oz]').textContent = d.oz; $('[data-tl-track]').textContent = d.t;
+      $('[data-test-label]').hidden = false;
+      window.print();
+    }
+  });
+
+  me().then((m) => {
+    if (!m) { tell('Please sign in to print postage.'); return; }
+    if (!/^\d+$/.test(id || '')) { tell('Open Printable Postage from a book you’re mailing on your Library Card.'); return; }
+    load();
+  });
+</script>

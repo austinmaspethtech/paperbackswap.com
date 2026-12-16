@@ -1,0 +1,78 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Email Choices" current="/library-card/">
+  <h1>Email Choices</h1>
+  <p class="lead">Choose which emails you’d like from the club.</p>
+  <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+
+  <section class="panel" data-unsub hidden>
+    <h2>Turn this email off?</h2>
+    <p data-unsub-text></p>
+    <p><button type="button" class="btn btn-primary" data-unsub-yes>Yes, turn it off</button></p>
+  </section>
+
+  <section class="panel" data-blocked hidden>
+    <h2>We can’t reach your email</h2>
+    <p data-blocked-text></p>
+    <p><button type="button" class="btn btn-plain" data-try-again>I’ve fixed it. Please try again</button></p>
+  </section>
+
+  <section class="panel" data-choices-box hidden>
+    <h2>Emails you can turn off</h2>
+    <form data-choices>
+      <div data-choices-list></div>
+      <p><button class="btn btn-primary" type="submit">Save my choices</button></p>
+    </form>
+    <p class="muted">Some emails always come, because a swap depends on them: sign-in codes, requests to answer, a request canceled or lost, receipts, renewal reminders and answers from the team.</p>
+  </section>
+</Base>
+<script>
+  import { me, api, esc, isLive } from '../lib/api.js';
+  import { ksay } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  const q = new URLSearchParams(location.search);
+  function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; }
+  const REASON = { hard_bounce: 'mail to it bounced', spam_complaint: 'an email from us was marked as spam', inactive: 'our email service stopped delivering to it', manual_suppression: 'you unsubscribed from all our email', staff: 'the team paused it' };
+
+  function show(d) {
+    $('[data-choices-list]').innerHTML = d.choices.map((c) => `<p><input type="checkbox" id="c-${c.key}" data-key="${c.key}" ${c.on ? 'checked' : ''} /> <label for="c-${c.key}">${esc(c.label)}</label></p>`).join('');
+    $('[data-choices-box]').hidden = false;
+    $('[data-blocked]').hidden = !d.blocked;
+    if (d.blocked) $('[data-blocked-text]').textContent = `Since ${d.blocked.since}, we haven’t been sending you email, because ${REASON[d.blocked.reason] || 'it was blocked'}. You’ll still see everything on the site. Check the address on My Account, then ask us to try again.`;
+  }
+
+  // From an email's "turn them off" link: works without signing in.
+  const token = q.get('u'), col = q.get('c');
+  if (token && col) {
+    const labels = { offer_email: 'Wish List offer emails', swap_email: 'swap update emails', reminder_email: 'Reminder List alerts', message_email: 'personal message notes', digest_email: 'the Daily Digest' };
+    $('[data-unsub-text]').textContent = `This turns off ${labels[col] || 'these emails'}. You can turn them back on here any time after signing in.`;
+    $('[data-unsub]').hidden = false;
+    $('[data-unsub-yes]').addEventListener('click', async () => {
+      const res = await fetch(`${document.documentElement.dataset.root}api/email/unsubscribe?u=${encodeURIComponent(token)}&c=${encodeURIComponent(col)}`, { method: 'POST' }).catch(() => null);
+      const data = res ? await res.json().catch(() => ({})) : {};
+      if (res?.ok) { $('[data-unsub]').hidden = true; tell(`Done. We won’t send ${labels[col] || 'those emails'} any more.`); }
+      else tell(ksay({ data }));
+    });
+  }
+
+  me().then(async (m) => {
+    if (!m) { if (!(token && col)) tell(isLive() ? 'Please sign in to see your email choices.' : 'Email choices work on the live test site, not this preview.'); return; }
+    const r = await api('email/choices');
+    if (r.ok) show(r.data);
+  });
+
+  $('[data-choices]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {};
+    document.querySelectorAll('[data-key]').forEach((c) => { body[c.dataset.key] = c.checked; });
+    const r = await api('email/choices', { method: 'POST', body });
+    tell(r.ok ? 'Saved.' : ksay(r));
+    if (r.ok) show(r.data);
+  });
+  $('[data-try-again]').addEventListener('click', async () => {
+    const r = await api('email/try-again', { method: 'POST' });
+    tell(r.ok ? 'Thank you. We’ll start emailing you again.' : ksay(r));
+    if (r.ok) show(r.data);
+  });
+</script>

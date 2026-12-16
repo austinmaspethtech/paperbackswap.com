@@ -2,7 +2,10 @@
 // DATABASE_URL is a Cloudflare secret that Austin sets. Without it the API says it isn't set up yet.
 import { Pool } from '@neondatabase/serverless';
 import { fromPool } from '../src/server/db.js';
-import { outboxMailer } from '../src/server/mail.js';
+import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
+import { membershipDaily } from '../src/server/kiosk.js';
+import { isHookPath, handleHook } from '../src/server/hooks.js';
+import { postmarkMode } from '../src/server/providers.js';
 import { handle } from '../src/server/api.js';
 import { sweep } from '../src/server/club.js';
 import { sweepRateEvents } from '../src/server/human.js';
@@ -26,9 +29,29 @@ export default {
     if (!env.DATABASE_URL) {
       return new Response(JSON.stringify({ error: 'not_set_up' }), { status: 503, headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex' } });
     }
-    return withDb(env, ctx, (db) => handle(request, { db, mailer: outboxMailer(db), env }));
+    if (isHookPath(url.pathname)) return withDb(env, ctx, (db) => handleHook(request, { db, env }));
+    return withDb(env, ctx, async (db) => {
+      const res = await handle(request, { db, mailer: mailerFor(db, env), env });
+      // With Postmark connected, send what this request queued (sign-in codes can't wait for the cron).
+      if (request.method === 'POST' && postmarkMode(env) !== 'outbox') {
+        try { await deliverOutbox(db, { env, limit: 10 }); } catch (e) { console.error('email delivery', e); }
+      }
+      return res;
+    });
   },
-  async scheduled(_event, env, ctx) {
-    if (env.DATABASE_URL) await withDb(env, ctx, async (db) => { await sweep(db); await sweepRateEvents(db); });
+  async scheduled(event, env, ctx) {
+    if (!env.DATABASE_URL) return;
+    await withDb(env, ctx, async (db) => {
+      const now = new Date();
+      await sweep(db, now);
+      await sweepRateEvents(db);
+      // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.
+      if (now.getUTCHours() >= 11) {
+        await onceToday(db, 'membership', now, () => membershipDaily(db, now));
+        await onceToday(db, 'nudges', now, () => queueNudges(db, now));
+        await onceToday(db, 'digest', now, () => queueDigests(db, now));
+      }
+      await deliverOutbox(db, { env, limit: 200 });
+    });
   },
 };

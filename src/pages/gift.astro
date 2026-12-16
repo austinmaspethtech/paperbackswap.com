@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import { PRICES, MEMBERSHIPS } from '../lib/rules.js';
+const fee = Math.round(PRICES.kioskFee * 100);
+---
+<Base title="Gift Certificates" current="/library-card/">
+  <h1>Gift Certificates</h1>
+  <p class="lead">Give a reader Book Credits, a year of membership or PBS Money. We email them a code, and they add it to their Library Card.</p>
+  <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
+
+  <div class="grid grid-2">
+    <section class="panel" style="min-width:0">
+      <h2>Use a gift certificate</h2>
+      <p>Got a code? Sign in (or join), then enter it here.</p>
+      <form data-redeem>
+        <p><label for="code">Gift certificate code</label><br /><input id="code" style="width:100%;max-width:100%" autocomplete="off" autocapitalize="characters" placeholder="PBS-ABCD-EFGH-JKLM" maxlength="24" /></p>
+        <p><button class="btn btn-primary" type="submit">Add it to my Library Card</button></p>
+      </form>
+    </section>
+
+    <section class="panel" style="min-width:0">
+      <h2>Give a gift certificate</h2>
+      <form data-give>
+        <p><label for="kind">What would you like to give?</label><br />
+          <select id="kind" style="width:100%;max-width:100%">
+            <option value="credits_5">5 Book Credits, $24.25</option>
+            <option value="credits_10">10 Book Credits, $48.50</option>
+            <option value="limited_year">A year of Limited membership, ${MEMBERSHIPS.limited.price}</option>
+            <option value="standard_year">A year of Standard membership, ${MEMBERSHIPS.standard.price}</option>
+            <option value="money">PBS Money</option>
+          </select></p>
+        <p data-money-box hidden><label for="gamt">How much PBS Money?</label><br />
+          <select id="gamt"><option value="1000">$10</option><option value="2500" selected>$25</option><option value="5000">$50</option><option value="10000">$100</option></select></p>
+        <p><label for="toName">Their name (optional)</label><br /><input id="toName" maxlength="60" style="width:100%;max-width:100%" /></p>
+        <p><label for="toEmail">Their email</label><br /><input id="toEmail" type="email" maxlength="200" autocomplete="off" style="width:100%;max-width:100%" /></p>
+        <p><label for="fromName">From (your name, as they’ll see it)</label><br /><input id="fromName" maxlength="60" style="width:100%;max-width:100%" /></p>
+        <p><label for="note">A note (optional)</label><br /><textarea id="note" maxlength="500" rows="3" style="width:100%;max-width:100%"></textarea></p>
+        <p class="muted">There’s a {fee}¢ Kiosk fee. The code goes to them by email, and to you on your receipt. Gift certificates don’t expire.</p>
+        <p>
+          <button class="btn btn-primary" type="submit" data-pay="card">Pay by card</button>
+          <button class="btn btn-plain" type="submit" data-pay="money">Pay from PBS Money</button>
+        </p>
+      </form>
+    </section>
+  </div>
+</Base>
+<script>
+  import { me, api, isLive } from '../lib/api.js';
+  import { ksay } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  function tell(t) { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; m.scrollIntoView({ block: 'nearest' }); }
+  let member = null;
+  me().then((m) => { member = m; });
+  $('#kind').addEventListener('change', () => { $('[data-money-box]').hidden = $('#kind').value !== 'money'; });
+  const needMember = () => { if (member) return false; tell(isLive() ? 'Please sign in first. New to the club? Join, then come back with your code.' : 'Gift certificates work on the live test site, not this preview.'); return true; };
+
+  $('[data-redeem]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (needMember()) return;
+    const r = await api('gift/redeem', { method: 'POST', body: { code: $('#code').value } });
+    if (!r.ok) { tell(ksay(r)); return; }
+    $('#code').value = '';
+    tell(`Done. ${r.data.gave} from ${r.data.from} ${r.data.gave.startsWith('A year') ? 'is' : 'are'} on your Library Card. Happy reading.`);
+  });
+
+  $('[data-give]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (needMember()) return;
+    const payWith = e.submitter?.dataset.pay === 'money' ? 'money' : 'card';
+    const gift = { kind: $('#kind').value, moneyCents: Number($('#gamt').value), toName: $('#toName').value, toEmail: $('#toEmail').value, fromName: $('#fromName').value, note: $('#note').value };
+    const r = await api('kiosk/checkout', { method: 'POST', body: { item: 'gift', gift, payWith } });
+    if (!r.ok) { tell(ksay(r)); return; }
+    if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + 'test-checkout/index.html?' + r.data.redirect.split('?')[1] : r.data.redirect; return; }
+    e.target.reset();
+    tell('Done. We’ve emailed the gift certificate, and the code is in your receipt email too.');
+  });
+</script>

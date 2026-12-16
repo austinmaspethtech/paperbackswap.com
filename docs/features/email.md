@@ -4,4 +4,4 @@
 
 **Done looks like:** Postmark with SPF, DKIM and DMARC set up before launch; Librarian voice; one button per email.
 
-**Status:** Not built.
+**Status:** Built in test mode (Dec 16): Postmark adapter, 30 templates, outbox with test-mode hold, Email Choices, one-click unsubscribe, Daily Digest, bounce and complaint blocking. DNS (SPF, DKIM, DMARC) still to do before launch.

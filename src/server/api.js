@@ -14,6 +14,7 @@ import { searchBooks } from './search.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
 import * as msg from './messages.js';
+import { KIOSK_ROUTES } from './kiosk-routes.js';
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
 export const API_HEADERS = {
@@ -184,6 +185,8 @@ const ROUTES = [
   ['GET', '/api/top-100', 'public', async (c) => json(await acct.top100(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/honor-roll', 'public', async (c) => json(await acct.honorRoll(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/admin/actions', 'staff', async (c) => json(await admin.recentActions(c.db))],
+  // Kiosk, gift certificates, Printable Postage and email choices (src/server/kiosk-routes.js).
+  ...KIOSK_ROUTES(json),
 ].map(([method, pattern, who, fn]) => ({ method, re: new RegExp(`^${pattern}$`), who, fn }));
 
 /** handle(request, { db, mailer, env, fetch, now }) -> Response */

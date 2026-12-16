@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Test checkout" current="/library-card/">
+  <h1>Test checkout</h1>
+  <p class="notice"><strong>This is the test site.</strong> Card payments aren’t connected yet, so this page stands in for the card form. No card is needed and no money changes hands.</p>
+  <p data-msg aria-live="polite" role="status" class="lead">Loading your order…</p>
+  <p data-actions hidden>
+    <button type="button" class="btn btn-primary" data-pay>Pay with the test card</button>
+    <button type="button" class="btn btn-plain" data-cancel>Cancel</button>
+  </p>
+  <p><a href={L('/kiosk/')}>Back to the Kiosk</a></p>
+</Base>
+<script>
+  import { me, api } from '../lib/api.js';
+  import { ksay, money } from '../lib/kiosk-say.js';
+  const $ = (s) => document.querySelector(s);
+  const id = new URLSearchParams(location.search).get('p');
+  const kiosk = (q) => `${document.documentElement.dataset.root}kiosk/index.html?${q}`;
+  me().then(async (m) => {
+    if (!m || !/^\d+$/.test(id || '')) { $('[data-msg]').textContent = 'Please start from the Kiosk.'; return; }
+    const r = await api(`kiosk/payments/${id}`);
+    if (!r.ok) { $('[data-msg]').textContent = ksay(r); return; }
+    if (r.data.status !== 'pending') { location.href = kiosk(`paid=${id}`); return; }
+    $('[data-msg]').textContent = `${r.data.what}: ${money(r.data.priceCents)}, plus the ${r.data.feeCents}¢ Kiosk fee. Total ${money(r.data.totalCents)}.`;
+    $('[data-actions]').hidden = false;
+  });
+  $('[data-pay]').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const r = await api(`kiosk/payments/${id}/test-pay`, { method: 'POST' });
+    if (r.ok) location.href = kiosk(`paid=${id}`);
+    else { e.target.disabled = false; $('[data-msg]').textContent = ksay(r); }
+  });
+  $('[data-cancel]').addEventListener('click', () => { location.href = kiosk(`canceled=${id}`); });
+</script>
