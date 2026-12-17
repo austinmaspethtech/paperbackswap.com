@@ -36,7 +36,7 @@ export function openRequest({ requestId, requesterId, book, membership, balances
 /**
  * Entries written when a request moves to a new status.
  * The held credit goes to the sender on receipt (or with a problem); it returns to the
- * requester on any cancel, expiry or loss. Swap Fees are not refunded (TBC with Liese).
+ * requester on any cancel, expiry or loss. The Swap Fee or Free Swap comes back too (Liese, Dec 17), written in club.js.
  */
 export function moveRequest(req, to) {
   if (!canMove(req.status, to)) throw new Error(`bad_transition ${req.status}->${to}`);

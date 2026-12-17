@@ -72,6 +72,25 @@ describe('Book Journal', () => {
     await expect(svc.removeJournalEntry(h.db, other, entryId)).rejects.toEqual(err('not_found'));
     await svc.removeJournalEntry(h.db, m, entryId);
   });
+
+  it('catalogues the books in the house: where each is kept and who has it', async () => {
+    const s = await staff();
+    const m = await h.member('m');
+    const other = await h.member('other');
+    await svc.grantService(h.db, s, m, 'book_journal', 'Sample: testing', T0);
+    const { entryId } = await svc.addJournalEntry(h.db, m, { title: 'Sample Cookbook', location: 'Kitchen shelf' }, {}, T0);
+    await svc.addJournalEntry(h.db, m, { title: 'Sample Novel', location: 'Den', lentTo: 'Sample Neighbor' }, {}, T0);
+    let j = await svc.journal(h.db, m, T0);
+    expect(j.locations).toEqual(['Den', 'Kitchen shelf']);
+    expect(j.lentOut).toBe(1);
+    await svc.updateJournalEntry(h.db, m, entryId, { location: 'Bedroom', lentTo: 'Sample Cousin' }, T0);
+    j = await svc.journal(h.db, m, T0);
+    expect(j.entries.find((e) => e.id === entryId)).toMatchObject({ location: 'Bedroom', lentTo: 'Sample Cousin', lentOn: '2026-12-10' });
+    await svc.updateJournalEntry(h.db, m, entryId, { lentTo: '' }, T0); // back home
+    expect((await svc.journal(h.db, m, T0)).lentOut).toBe(1);
+    await expect(svc.updateJournalEntry(h.db, other, entryId, { location: 'x' }, T0)).rejects.toEqual(err('needs_book_journal'));
+    await expect(svc.updateJournalEntry(h.db, m, entryId, {}, T0)).rejects.toEqual(err('bad_request'));
+  });
 });
 
 describe('PBS Market', () => {

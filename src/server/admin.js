@@ -1,6 +1,7 @@
 // Staff tools. Every change writes a staff_actions row with the staff member, the member affected
 // and a reason. Lookups show only what staff need; addresses appear only on a member's own record.
 import { ClubError, one, num } from './db.js';
+import { checkNickname } from './account.js';
 import { balances, membershipOf, moveRequestTo } from './club.js';
 
 // A date column comes back as a Date (pg) or a string (PGlite): always YYYY-MM-DD.
@@ -69,6 +70,21 @@ export async function adjustBalance(db, staffId, memberId, kind, amount, note) {
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, $2, $3, 'staff_adjustment')`, [memberId, kind, amt]);
     await log(t, staffId, 'adjust_balance', memberId, `${kind} ${amt > 0 ? '+' : ''}${amt}`, n);
     return { balances: await balances(t, memberId) };
+  });
+}
+
+/** Change a member's nickname. Only staff do this, on the member's request (nicknames are permanent otherwise). */
+export async function setNickname(db, staffId, memberId, nickname, note) {
+  const n = needNote(note);
+  const nick = String(nickname || '').trim().slice(0, 30);
+  await checkNickname(db, memberId, nick);
+  return db.tx(async (t) => {
+    const was = one(await t.query(`SELECT nickname FROM members WHERE id = $1 FOR UPDATE`, [memberId]));
+    if (!was) throw new ClubError('not_found', 404);
+    try { await t.query(`UPDATE members SET nickname = $2 WHERE id = $1`, [memberId, nick]); }
+    catch (e) { if (e.code === '23505') throw new ClubError('nickname_taken', 409); throw e; }
+    await log(t, staffId, 'set_nickname', memberId, `${was.nickname || ''} -> ${nick}`.slice(0, 120), n);
+    return { nickname: nick };
   });
 }
 

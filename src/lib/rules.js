@@ -102,6 +102,9 @@ export function canAddWish(count, membership) {
 }
 
 /** Kiosk: price for buying n Book Credits. Returns null when not allowed. */
+/** What one Book Credit counts for when given to a school (the credit price, $5.00). */
+export const KIDS_CREDIT_CENTS = 500;
+
 export function creditPrice(n, boughtThisMonth = 0) {
   if (!Number.isInteger(n) || n < 1) return null;
   if (n + boughtThisMonth > PRICES.creditMonthlyMax) return null;

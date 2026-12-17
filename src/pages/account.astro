@@ -19,7 +19,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
     <form class="panel" data-profile>
       <h2>Your name</h2>
-      <p class="muted">Your nickname is what other members see, and you can sign in with it. Your full name goes on mailing labels only.</p>
+      <p class="muted">Your nickname is what other members see, and you can sign in with it. Once chosen it is permanent; to change it, contact us. Your full name goes on mailing labels only.</p>
       <p><label for="a-first">First name</label><br /><input id="a-first" name="firstName" autocomplete="given-name" maxlength="60" required /></p>
       <p><label for="a-last">Last name</label><br /><input id="a-last" name="lastName" autocomplete="family-name" maxlength="60" required /></p>
       <p><label for="a-nick">Nickname</label><br /><input id="a-nick" name="nickname" maxlength="30" required autocapitalize="off" spellcheck="false" /></p>
@@ -102,7 +102,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const r = await api('account');
     if (!r.ok) return false;
     a = r.data;
-    $('#a-first').value = a.firstName; $('#a-last').value = a.lastName; $('#a-nick').value = a.nickname || '';
+    $('#a-first').value = a.firstName; $('#a-last').value = a.lastName; $('#a-nick').value = a.nickname || ''; if (a.nickname) $('#a-nick').readOnly = true;
     $('[data-email]').textContent = a.email;
     if (a.address) for (const k of ['line1', 'line2', 'city', 'state', 'zip']) $(`#a-${k}`).value = a.address[k] || '';
     for (const k of ['offerEmail', 'digestEmail', 'honorRoll', 'profilePublic']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];

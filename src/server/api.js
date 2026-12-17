@@ -128,7 +128,7 @@ const ROUTES = [
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
-  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
+  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1], 50, !!c.me))],
   ['GET', `/api/topics/${ID}`, 'public', async (c) => {
     const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
     if (c.me) t.watching = await fr.sawTopic(c.db, c.me.id, num(c.m[1]), c.now);
@@ -137,7 +137,7 @@ const ROUTES = [
       tools.labelsFor(c.db, t.posts.map((p) => p.memberId)), tools.canModerateTopic(c.db, c.me?.id, t.id)]);
     return json({ ...t, canModerate, posts: t.posts.map(({ memberId, ...p }) => ({ ...p, labels: labels[memberId] || [], reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
   }],
-  ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
+  ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q'), !!c.me))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
   ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now).then(async (t) => { await fr.watchTopic(c.db, c.me.id, t.topicId, true, c.now); return t; }))],
@@ -197,6 +197,7 @@ const ROUTES = [
   ['POST', `/api/box-trades/${ID}`, 'member', async (c) => json(await svc.boxTradeStep(c.db, c.me.id, num(c.m[1]), String(c.body.step), c.body, c.now))],
   ['GET', '/api/journal', 'member', async (c) => json(await svc.journal(c.db, c.me.id, c.now))],
   ['POST', '/api/journal', 'member', async (c) => json(await svc.addJournalEntry(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
+  ['POST', `/api/journal/${ID}`, 'member', async (c) => json(await svc.updateJournalEntry(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/journal/${ID}/remove`, 'member', async (c) => json(await svc.removeJournalEntry(c.db, c.me.id, num(c.m[1])))],
   ['GET', '/api/market', 'public', async (c) => json(await svc.marketItems(c.db))],
   ['GET', '/api/market/orders', 'member', async (c) => json(await svc.myMarketOrders(c.db, c.me.id))],
@@ -208,19 +209,18 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now, { carrier: c.body.carrier, tracking: c.body.tracking }))],
   // New members to review (one account per person)
+  ['POST', `/api/admin/members/${ID}/nickname`, 'staff', async (c) => json(await admin.setNickname(c.db, c.me.id, num(c.m[1]), c.body.nickname, c.body.note))],
   ['GET', '/api/admin/new-members', 'staff', async (c) => json(await newMembers.reviewQueue(c.db))],
   ['GET', `/api/admin/members/${ID}/duplicates`, 'staff', async (c) => json(await newMembers.duplicateSigns(c.db, num(c.m[1])))],
   ['POST', `/api/admin/new-members/${ID}`, 'staff', async (c) => json(await newMembers.decideNewMember(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   // Books for Kids
   ['GET', '/api/kids', 'public', async (c) => json(await kids.kidsOverview(c.db), 200, { 'cache-control': 'public, max-age=60' })],
-  ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myPledges(c.db, c.me.id))],
-  ['POST', '/api/kids/pledges', 'member', async (c) => json(await kids.pledgeBooks(c.db, c.me.id, c.body, c.now))],
-  ['POST', `/api/kids/pledges/${ID}`, 'member', async (c) => json(await kids.movePledge(c.db, c.me.id, num(c.m[1]), c.body.to, c.now))],
+  ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myGiving(c.db, c.me.id))],
+  ['POST', '/api/kids/give', 'member', async (c) => json(await kids.giveToSchool(c.db, c.me.id, c.body, c.now))],
   ['POST', '/api/kids/schools', 'member', async (c) => json(await kids.nominateSchool(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/kids', 'staff', async (c) => json(await kids.kidsQueue(c.db))],
   ['POST', `/api/admin/kids/schools/${ID}`, 'staff', async (c) => json(await kids.decideSchool(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
-  ['POST', `/api/admin/kids/pledges/${ID}/assign`, 'staff', async (c) => json(await kids.assignPledge(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
-  ['POST', `/api/admin/kids/pledges/${ID}/received`, 'staff', async (c) => json(await kids.pledgeReceived(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/admin/kids/schools/${ID}/stage`, 'staff', async (c) => json(await kids.schoolStage(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   // Test site only: clear the swaps between Sample members and make a fresh set (books in every state).
   ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
     const out = await resetSampleSwaps(c.db, c.now);

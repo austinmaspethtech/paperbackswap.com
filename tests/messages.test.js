@@ -106,4 +106,19 @@ describe('Forum edits and search', () => {
     await msg.removeOwnPost(h.db, a, postId);
     expect(await msg.searchForums(h.db, 'cozy')).toEqual([]);
   });
+
+  it('keeps the Current Affairs and Politics forum for signed-in members only', async () => {
+    const a = await h.member('pol');
+    const { forums, topics } = await import('../src/server/community.js');
+    const list = await forums(h.db);
+    expect(list.find((f) => f.slug === 'bazaar')).toMatchObject({ membersOnly: false });
+    expect(list.find((f) => f.slug === 'politics')).toMatchObject({ membersOnly: true });
+    const { topicId } = await newTopic(h.db, a, 'politics', 'Sample election chat', 'Sample: who is reading about the election?', T0);
+    await expect(topics(h.db, 'politics', 50, false)).rejects.toEqual(err('members_only'));
+    await expect(topic(h.db, topicId, null)).rejects.toEqual(err('members_only'));
+    expect((await topics(h.db, 'politics', 50, true)).topics.length).toBe(1);
+    expect((await topic(h.db, topicId, a)).posts.length).toBe(1);
+    expect(await msg.searchForums(h.db, 'election', false)).toEqual([]);
+    expect((await msg.searchForums(h.db, 'election', true))[0].topicId).toBe(topicId);
+  });
 });

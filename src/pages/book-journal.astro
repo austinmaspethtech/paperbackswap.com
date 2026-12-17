@@ -5,12 +5,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
 <Base title="My Book Journal" current="/member-card/">
   <h1>My Book Journal</h1>
-  <p class="lead">A private record of what you’ve read, with your own ratings and notes. Only you can see it.</p>
+  <p class="lead">A private catalogue of the books in your home: where each one is kept, who has borrowed it, and what you thought of it. Only you can see it.</p>
   <p data-gate class="notice">Sign in to open your Book Journal. It’s $8 a year in the <a href={L('/kiosk/')}>Kiosk</a>.</p>
   <div data-member-area hidden>
     <p class="lead" data-year></p>
     <form class="panel" data-add>
-      <h2>Add a book you’ve read</h2>
+      <h2>Add a book</h2>
       <p><label for="j-isbn">ISBN (fills in the title for you)</label><br /><input id="j-isbn" inputmode="numeric" style="width:16em" /></p>
       <p><label for="j-title">Or the title</label><br /><input id="j-title" maxlength="300" style="width:100%" /></p>
       <p><label for="j-author">Author</label><br /><input id="j-author" maxlength="200" style="width:100%" /></p>
@@ -18,17 +18,35 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
         <span><label for="j-date">Finished on</label><br /><input id="j-date" type="date" /></span>
         <span><label for="j-rating">Your rating</label><br /><select id="j-rating"><option value="">No rating</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></span>
       </p>
+      <p style="display:flex;gap:16px;flex-wrap:wrap">
+        <span><label for="j-loc">Where it’s kept (room or shelf)</label><br /><input id="j-loc" maxlength="80" list="j-locs" /><datalist id="j-locs" data-locs></datalist></span>
+        <span><label for="j-lent">Lent to (if it’s out)</label><br /><input id="j-lent" maxlength="80" /></span>
+      </p>
       <p><label for="j-notes">Notes, just for you</label><br /><textarea id="j-notes" rows="3" maxlength="5000" style="width:100%"></textarea></p>
       <p><button class="btn btn-primary" type="submit">Add to my journal</button></p>
     </form>
     <p data-msg aria-live="polite" role="status"></p>
-    <section class="panel"><h2>What I’ve read</h2><ul class="req-list" data-list></ul></section>
+    <section class="panel">
+      <h2>My books</h2>
+      <p data-lent-line class="muted"></p>
+      <p><label for="j-filter">Show</label> <select id="j-filter" data-filter><option value="">All my books</option><option value="__lent">Lent out</option></select></p>
+      <ul class="req-list" data-list></ul>
+    </section>
   </div>
 </Base>
 <script>
   import { me, api, say, esc, when } from '../lib/api.js';
   const $ = (s) => document.querySelector(s);
   const stars = (n) => (n ? `${'★'.repeat(n)}${'☆'.repeat(5 - n)} <span class="skip">${n} of 5</span>` : '');
+  let entries = [];
+  function draw() {
+    const f = $('[data-filter]').value;
+    const rows = entries.filter((e) => !f || (f === '__lent' ? e.lentTo : e.location === f));
+    $('[data-list]').innerHTML = rows.map((e) => `<li><strong><em>${esc(e.title)}</em></strong>${e.author ? ` <span class="muted">by ${esc(e.author)}</span>` : ''}<br>${e.location ? `Kept: ${esc(e.location)}. ` : ''}${e.lentTo ? `<strong>Lent to ${esc(e.lentTo)}</strong>${e.lentOn ? ` on ${when(e.lentOn)}` : ''}. ` : ''}${e.finishedOn ? `Finished ${when(e.finishedOn)}. ` : ''}<span aria-hidden="true">${stars(e.rating)}</span>${e.notes ? `<br><span style="white-space:pre-line">${esc(e.notes)}</span>` : ''}<br>
+      <button type="button" class="btn btn-plain" data-move-entry="${e.id}">Move</button>
+      ${e.lentTo ? `<button type="button" class="btn btn-plain" data-back-entry="${e.id}">Back home</button>` : `<button type="button" class="btn btn-plain" data-lend-entry="${e.id}">Lend</button>`}
+      <button type="button" class="btn btn-plain" data-remove-entry="${e.id}">Remove</button></li>`).join('') || '<li>Nothing here yet. Add a book from your shelves.</li>';
+  }
   async function load() {
     const r = await api('journal');
     if (!r.ok) {
@@ -37,7 +55,13 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       return;
     }
     $('[data-year]').textContent = `${r.data.thisYear} book${r.data.thisYear === 1 ? '' : 's'} finished this year.`;
-    $('[data-list]').innerHTML = r.data.entries.map((e) => `<li><strong><em>${esc(e.title)}</em></strong>${e.author ? ` <span class="muted">by ${esc(e.author)}</span>` : ''}<br>${e.finishedOn ? `Finished ${when(e.finishedOn)}. ` : ''}<span aria-hidden="true">${stars(e.rating)}</span>${e.notes ? `<br><span style="white-space:pre-line">${esc(e.notes)}</span>` : ''}<br><button type="button" class="btn btn-plain" data-remove-entry="${e.id}">Remove</button></li>`).join('') || '<li>Nothing yet. Add the last book you loved.</li>';
+    entries = r.data.entries;
+    $('[data-lent-line]').textContent = r.data.lentOut ? `${r.data.lentOut} book${r.data.lentOut === 1 ? ' is' : 's are'} lent out.` : '';
+    $('[data-locs]').innerHTML = r.data.locations.map((l) => `<option value="${esc(l)}">`).join('');
+    const keep = $('[data-filter]').value;
+    $('[data-filter]').innerHTML = '<option value="">All my books</option><option value="__lent">Lent out</option>' + r.data.locations.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    $('[data-filter]').value = keep && [...$('[data-filter]').options].some((o) => o.value === keep) ? keep : '';
+    draw();
   }
   me().then(async (m) => {
     if (!m) return;
@@ -46,11 +70,24 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     await load();
     $('[data-add]').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const r = await api('journal', { method: 'POST', body: { isbn: $('#j-isbn').value.replace(/[\s-]/g, '') || undefined, title: $('#j-title').value, author: $('#j-author').value, finishedOn: $('#j-date').value, rating: $('#j-rating').value, notes: $('#j-notes').value } });
+      const r = await api('journal', { method: 'POST', body: { isbn: $('#j-isbn').value.replace(/[\s-]/g, '') || undefined, title: $('#j-title').value, author: $('#j-author').value, finishedOn: $('#j-date').value, rating: $('#j-rating').value, notes: $('#j-notes').value, location: $('#j-loc').value, lentTo: $('#j-lent').value } });
       $('[data-msg]').textContent = r.ok ? 'Added to your journal.' : say(r);
       if (r.ok) { e.target.reset(); load(); }
     });
+    $('[data-filter]').addEventListener('change', draw);
     $('[data-list]').addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-move-entry],[data-lend-entry],[data-back-entry]');
+      if (act) {
+        const id = act.dataset.moveEntry || act.dataset.lendEntry || act.dataset.backEntry;
+        let body;
+        if (act.dataset.moveEntry) { const v = prompt('Where is it kept now? (a room or shelf)'); if (v === null) return; body = { location: v }; }
+        else if (act.dataset.lendEntry) { const v = prompt('Who is borrowing it?'); if (!v) return; body = { lentTo: v }; }
+        else body = { lentTo: '' };
+        const r = await api(`journal/${id}`, { method: 'POST', body });
+        $('[data-msg]').textContent = r.ok ? 'Saved.' : say(r);
+        load();
+        return;
+      }
       const b = e.target.closest('[data-remove-entry]');
       if (!b) return;
       const r = await api(`journal/${b.dataset.removeEntry}/remove`, { method: 'POST' });

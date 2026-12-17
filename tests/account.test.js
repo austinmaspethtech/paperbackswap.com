@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as acct from '../src/server/account.js';
+import * as admin from '../src/server/admin.js';
 import { addWish, requestCopy, moveRequestTo, bookStatus, sweep } from '../src/server/club.js';
 import { postBook } from '../src/server/member.js';
 import { searchBooks } from '../src/server/search.js';
@@ -19,12 +20,21 @@ describe('My Account', () => {
     await expect(acct.updateProfile(h.db, b, { firstName: 'Sample', lastName: 'B', nickname: 'samplerosa' })).rejects.toEqual(err('nickname_taken'));
     await expect(acct.updateProfile(h.db, b, { firstName: '', lastName: 'B' })).rejects.toEqual(err('name_needed'));
     await expect(acct.updateProfile(h.db, a, { firstName: 'Sample', lastName: 'Reader', nickname: '' })).rejects.toEqual(err('need_nickname'));
+    // Permanent once chosen; only staff change it, and it is logged.
+    await expect(acct.updateProfile(h.db, a, { firstName: 'Sample', lastName: 'Reader', nickname: 'SampleNew' })).rejects.toEqual(err('nickname_locked'));
+    await acct.updateProfile(h.db, a, { firstName: 'Sample', lastName: 'Reader2', nickname: 'SampleRosa' });
+    const staff = await h.member('staffn'); await h.db.query(`UPDATE members SET is_staff = true WHERE id = $1`, [staff]);
+    await acct.updateProfile(h.db, b, { firstName: 'Sample', lastName: 'B', nickname: 'SampleBee' });
+    await expect(admin.setNickname(h.db, staff, a, 'samplebee', 'member asked')).rejects.toEqual(err('nickname_taken'));
+    await admin.setNickname(h.db, staff, a, 'SampleNew', 'member asked');
+    expect((await acct.account(h.db, a)).nickname).toBe('SampleNew');
+    expect((await h.db.query(`SELECT 1 FROM staff_actions WHERE action = 'set_nickname' AND member_id = $1`, [a])).length).toBe(1);
     await expect(acct.updateAddress(h.db, a, { line1: '1 Sample Lane', city: 'Sampleton', state: 'ZZ', zip: '12345' })).rejects.toEqual(err('bad_state'));
     await expect(acct.updateAddress(h.db, a, { line1: '1 Sample Lane', city: 'Sampleton', state: 'GA', zip: '123' })).rejects.toEqual(err('bad_zip'));
     expect((await acct.updateAddress(h.db, a, { line1: 'Unit 1 Box 2', city: 'APO', state: 'ae', zip: '09001' })).military).toBe(true);
     await acct.setPrefs(h.db, a, { digestEmail: false, honorRoll: true });
     const me = await acct.account(h.db, a, T0);
-    expect(me).toMatchObject({ nickname: 'SampleRosa', prefs: { digestEmail: false, offerEmail: false, honorRoll: true }, address: { state: 'AE', military: true } });
+    expect(me).toMatchObject({ nickname: 'SampleNew', prefs: { digestEmail: false, offerEmail: false, honorRoll: true }, address: { state: 'AE', military: true } });
     expect(me.membership.level).toBe('standard');
   });
 });

@@ -9,7 +9,7 @@ export const PROBLEMS = [
     steps: [
       `Media Mail can take two weeks or more, so give it time. If the sender added a tracking number, it’s on your Member Card.`,
       `You can send the sender a message from your Member Card to ask when they mailed it.`,
-      `If it still hasn’t come ${D.lostAfterDaysContiguous} days after it was marked mailed (${D.lostAfterDaysOutside} days if either of you is outside the lower 48 states), the club marks it lost and your Book Credit comes back to you on its own.`,
+      `If it still hasn’t come ${D.lostAfterDaysContiguous} days after it was marked mailed, counting that day as day one (${D.lostAfterDaysOutside} days if either of you is outside the lower 48 states), the club marks it lost and your Book Credit comes back to you on its own.`,
       `If it turns up after that, open My History and choose “It arrived after all”, so the sender earns their credit.`,
     ],
     links: [['See my Member Card', '/member-card/'], ['Open My History', '/history/']],

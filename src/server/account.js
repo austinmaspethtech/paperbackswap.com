@@ -40,13 +40,15 @@ export async function updateProfile(db, memberId, body = {}) {
   const nick = clean(body.nickname, 30);
   const was = one(await db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]))?.nickname;
   if (!nick) throw new ClubError('need_nickname');
-  if (nick !== was) await checkNickname(db, memberId, nick);
+  // Nicknames are permanent (Liese, Dec 17): once chosen, only staff change one, on request (fraud).
+  if (was && nick !== was) throw new ClubError('nickname_locked', 409);
+  if (!was) await checkNickname(db, memberId, nick);
   await db.query(`UPDATE members SET first_name = $2, last_name = $3, nickname = $4 WHERE id = $1`, [memberId, first, last, nick]);
   return { ok: true };
 }
 
 const NICK_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/;
-async function checkNickname(db, memberId, nick) {
+export async function checkNickname(db, memberId, nick) {
   if (!NICK_RE.test(nick) || nick.includes('@')) throw new ClubError('bad_nickname');
   const taken = one(await db.query(`SELECT 1 FROM members WHERE lower(nickname) = lower($1) AND id <> $2`, [nick, memberId]));
   if (taken) throw new ClubError('nickname_taken', 409);
@@ -152,6 +154,7 @@ const REASON = {
   kiosk_fee: 'Kiosk fee',
   market_refund: 'PBS Market refund',
   donation: 'Gift to a cause',
+  school_gift: 'Gift to a school',
   new_member_bonus: 'Welcome Credits', swap_fee_refund: 'Swap Fee back', free_swap_returned: 'Free Swap back', membership_free_swaps: 'Limited Free Swaps',
   new_member_bonus_swaps: 'Welcome Free Swaps',
   member_of_week: 'Member of the Week',

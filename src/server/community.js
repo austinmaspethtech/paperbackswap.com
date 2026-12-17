@@ -8,16 +8,17 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 export async function forums(db) {
   const rows = await db.query(
-    `SELECT f.slug, f.name, f.blurb,
+    `SELECT f.slug, f.name, f.blurb, f.members_only,
             (SELECT count(*)::int FROM forum_topics t WHERE t.forum_id = f.id AND NOT t.hidden AND EXISTS (SELECT 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden)) AS topics,
             (SELECT max(t.last_post_at) FROM forum_topics t WHERE t.forum_id = f.id AND NOT t.hidden) AS last_post
      FROM forums f ORDER BY f.sort`);
-  return rows.map((r) => ({ slug: r.slug, name: r.name, blurb: r.blurb, topics: r.topics, lastPost: r.last_post ? iso(r.last_post) : null }));
+  return rows.map((r) => ({ slug: r.slug, name: r.name, blurb: r.blurb, membersOnly: r.members_only, topics: r.topics, lastPost: r.last_post ? iso(r.last_post) : null }));
 }
 
-export async function topics(db, slug, limit = 50) {
-  const f = one(await db.query(`SELECT id, name FROM forums WHERE slug = $1`, [slug]));
+export async function topics(db, slug, limit = 50, signedIn = true) {
+  const f = one(await db.query(`SELECT id, name, members_only FROM forums WHERE slug = $1`, [slug]));
   if (!f) throw new ClubError('not_found', 404);
+  if (f.members_only && !signedIn) throw new ClubError('members_only', 403); // guests, and search engines, never see these
   const rows = await db.query(
     `SELECT t.id, t.title, t.created_at, t.last_post_at, t.locked, ${who} AS by,
             (SELECT count(*)::int - 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden) AS replies
@@ -27,8 +28,9 @@ export async function topics(db, slug, limit = 50) {
 }
 
 export async function topic(db, topicId, viewerId = null) {
-  const t = one(await db.query(`SELECT t.id, t.title, t.locked, f.slug, f.name FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden`, [topicId]));
+  const t = one(await db.query(`SELECT t.id, t.title, t.locked, f.slug, f.name, f.members_only FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden`, [topicId]));
   if (!t) throw new ClubError('not_found', 404);
+  if (t.members_only && viewerId == null) throw new ClubError('members_only', 403);
   const posts = await db.query(
     `SELECT p.id, p.body, p.created_at, p.edited_at, p.member_id, m.forum_signature, ${who} AS by,
             (SELECT count(*)::int FROM post_thanks x WHERE x.post_id = p.id) AS thanks,

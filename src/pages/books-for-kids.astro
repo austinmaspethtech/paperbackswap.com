@@ -3,10 +3,10 @@ import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 ---
-<Base title="Books for Kids" current="/community/">
-  <h1>Books for Kids</h1>
-  <p class="lead">Since 2009, PaperBackSwap members have helped put books in children’s hands through the School Book Donation Program. Now you can also send the children’s books on your own shelves straight to a school that needs them.</p>
-  <p class="notice" data-sample-only>On the test site, schools and totals are Sample data. Nothing is really mailed.</p>
+<Base title="Books for Schools" current="/community/">
+  <h1>Books for Schools</h1>
+  <p class="lead">Give Book Credits or PBS Money to a school the PaperBackSwap team has checked. When a school reaches its goal, PBS buys new books and sends them. You don’t mail anything.</p>
+  <p class="notice" data-sample-only>On the test site, schools and totals are Sample data. Nothing is really bought.</p>
 
   <section class="panel" aria-labelledby="kt-h">
     <h2 id="kt-h">So far</h2>
@@ -16,28 +16,27 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <section class="panel" aria-labelledby="how-h">
     <h2 id="how-h">How it works</h2>
     <ol>
-      <li><strong>Pledge your books.</strong> Tell us how many children’s books you have and for what ages. Clean, gently read books are perfect.</li>
-      <li><strong>We match them.</strong> The PaperBackSwap team matches your books with a school from the list below (or one you nominate) and emails you where to send them.</li>
-      <li><strong>Mail the box.</strong> Mark it mailed here, so the school knows to look for it. You pay the postage, just as with any swap. Media Mail is usually the least expensive way to send books.</li>
-      <li><strong>They arrive.</strong> When the school tells us the books are there, we let you know and add them to the running total.</li>
+      <li><strong>Pick a school.</strong> Every school below was checked by the team, and each has a goal.</li>
+      <li><strong>Give credits or PBS Money.</strong> A Book Credit counts for $5. Your gift comes off your Member Card right away.</li>
+      <li><strong>PBS buys new books.</strong> When the goal is reached, we buy new books and send them to the school. Used books aren’t part of this, and PBS has no address for books to be mailed to.</li>
+      <li><strong>You earn an apple.</strong> Every year you give to a school, one more apple shows on your member page.</li>
     </ol>
-    <p>Rather give Book Credits or PBS Money? The <a href={L('/giving/')}>Giving</a> page turns them into books for schools and other good causes.</p>
   </section>
 
   <div data-member hidden>
-    <form class="panel" data-pledge aria-labelledby="pl-h">
-      <h2 id="pl-h">Pledge children’s books</h2>
+    <form class="panel" data-give aria-labelledby="gv-h">
+      <h2 id="gv-h">Give to a school</h2>
       <p style="display:flex;gap:16px;flex-wrap:wrap">
-        <span><label for="pl-count">How many books</label><br /><input id="pl-count" inputmode="numeric" required style="width:6em" value="10" /></span>
-        <span><label for="pl-ages">For what ages</label><br /><select id="pl-ages" data-ages></select></span>
-        <span><label for="pl-school">For a school (optional)</label><br /><select id="pl-school" data-school-pick><option value="">Wherever they’re needed most</option></select></span>
+        <span><label for="gv-school">School</label><br /><select id="gv-school" data-school-pick required></select></span>
+        <span><label for="gv-kind">Give</label><br /><select id="gv-kind"><option value="credit">Book Credits</option><option value="money_cents">PBS Money (dollars)</option></select></span>
+        <span><label for="gv-amount">How many</label><br /><input id="gv-amount" inputmode="decimal" required style="width:6em" value="1" /></span>
       </p>
-      <p><label for="pl-note">Anything we should know (optional)</label><br /><input id="pl-note" maxlength="500" style="width:100%" placeholder="For example: mostly chapter books, a few hardcovers" /></p>
-      <p><button class="btn btn-primary" type="submit">Pledge my books</button></p>
+      <p><button class="btn btn-primary" type="submit">Give</button></p>
     </form>
 
     <section class="panel" aria-labelledby="mine-h">
-      <h2 id="mine-h">My pledges</h2>
+      <h2 id="mine-h">My giving</h2>
+      <p data-apples hidden></p>
       <ul class="req-list" data-mine><li>Loading…</li></ul>
     </section>
 
@@ -54,11 +53,11 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><button class="btn btn-primary" type="submit">Nominate this school</button></p>
     </form>
   </div>
-  <p data-gate class="muted"><a href={L('/sign-in/')}>Sign in</a> to pledge books or nominate a school.</p>
+  <p data-gate class="muted"><a href={L('/sign-in/')}>Sign in</a> to give or nominate a school.</p>
   <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
 
   <section class="panel" aria-labelledby="sch-h">
-    <h2 id="sch-h">Schools we’re sending to</h2>
+    <h2 id="sch-h">Schools we’re helping</h2>
     <ul class="req-list" data-schools><li>Loading…</li></ul>
   </section>
 </Base>
@@ -66,36 +65,35 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   import { me, api, say, esc } from '../lib/api.js';
   const $ = (s) => document.querySelector(s);
   const msg = (t) => { const m = $('[data-msg]'); m.textContent = t; m.hidden = !t; };
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const STATUS = { pledged: 'Pledged: we’ll email you where to send them', assigned: 'Ready to mail', mailed: 'In the mail', received: 'Arrived. Thank you!', canceled: 'Canceled' };
+  const usd = (c) => `$${(c / 100).toFixed(2)}`;
+  const STAGE = { collecting: 'Collecting', funded: 'Goal reached. Buying books', bought: 'Books bought and on the way', delivered: 'Books delivered' };
 
   async function overview() {
     const r = await api('kids');
-    if (!r.ok) { $('[data-totals]').innerHTML = '<li>Books for Kids works on the live test site.</li>'; $('[data-schools]').innerHTML = ''; return null; }
+    if (!r.ok) { $('[data-totals]').innerHTML = '<li>Books for Schools works on the live test site.</li>'; $('[data-schools]').innerHTML = ''; return null; }
     const t = r.data.totals;
     $('[data-totals]').innerHTML = [
-      `<li><strong>${t.delivered}</strong> children’s books delivered</li>`,
-      `<li><strong>${t.mailed - t.delivered}</strong> on the way</li>`,
-      `<li><strong>${t.pledged - t.mailed}</strong> pledged and waiting to be matched or mailed</li>`,
-      `<li><strong>${t.givers}</strong> member${t.givers === 1 ? '' : 's'} giving, <strong>${t.schoolsHelped}</strong> school${t.schoolsHelped === 1 ? '' : 's'} helped</li>`,
+      `<li><strong>${usd(t.raisedCents)}</strong> given toward new books</li>`,
+      `<li><strong>${t.givers}</strong> member${t.givers === 1 ? '' : 's'} giving</li>`,
+      `<li><strong>${t.schoolsDelivered}</strong> school${t.schoolsDelivered === 1 ? '' : 's'} with new books delivered</li>`,
     ].join('');
-    $('[data-schools]').innerHTML = r.data.schools.map((s) => `<li><strong>${esc(s.name)}</strong>, ${esc(s.city)}, ${esc(s.state)}${s.ages ? ` <span class="muted">(${esc(s.ages)})</span>` : ''}<br><span class="muted">${plural(s.books, 'book')} delivered so far</span></li>`).join('') || '<li>No schools are listed just now. Nominate one above.</li>';
-    $('[data-ages]').innerHTML = r.data.ages.map((a) => `<option>${esc(a)}</option>`).join('');
-    $('[data-school-pick]').innerHTML = '<option value="">Wherever they’re needed most</option>' + r.data.schools.map((s) => `<option value="${s.id}">${esc(s.name)}, ${esc(s.state)}</option>`).join('');
+    $('[data-schools]').innerHTML = r.data.schools.map((s) => {
+      const pct = s.targetCents ? Math.min(100, Math.round((s.raisedCents / s.targetCents) * 100)) : 0;
+      return `<li><strong>${esc(s.name)}</strong>, ${esc(s.city)}, ${esc(s.state)}${s.ages ? ` <span class="muted">(${esc(s.ages)})</span>` : ''}<br>
+        <span class="muted">${esc(STAGE[s.stage])}${s.targetCents ? ` · ${usd(s.raisedCents)} of ${usd(s.targetCents)} (${pct}%)` : ''}</span></li>`;
+    }).join('') || '<li>No schools are listed just now. Nominate one below.</li>';
+    $('[data-school-pick]').innerHTML = r.data.schools.filter((s) => s.stage === 'collecting' || s.stage === 'funded').map((s) => `<option value="${s.id}">${esc(s.name)}, ${esc(s.state)}</option>`).join('');
     return r.data;
   }
 
   async function mine() {
     const r = await api('kids/mine');
     if (!r.ok) return;
+    const ap = $('[data-apples]');
+    ap.hidden = !r.data.apples.length;
+    ap.innerHTML = r.data.apples.map((y) => `<span role="img" aria-label="Gave to a school in ${y}" title="${y}">🍎</span>`).join(' ') + ` <span class="muted">${r.data.apples.length === 1 ? 'One apple' : `${r.data.apples.length} apples`}, one for each year you gave.</span>`;
     const ul = $('[data-mine]');
-    ul.innerHTML = r.data.pledges.map((p) => `<li>
-        <strong>${plural(p.bookCount, 'book')}</strong>${p.ages ? ` · ${esc(p.ages)}` : ''} · pledged ${esc(p.pledgedOn)}<br>
-        <span>${STATUS[p.status]}${p.school ? ` · for ${esc(p.school)}` : ''}</span>
-        ${p.shipTo ? `<p class="kids-ship"><strong>Mail to:</strong><br>${esc(p.shipTo).replace(/\n/g, '<br>')}</p>` : ''}
-        ${p.status === 'assigned' ? `<button class="btn btn-primary" type="button" data-move="${p.id}" data-to="mailed">I mailed them</button> ` : ''}
-        ${['pledged', 'assigned'].includes(p.status) ? `<button class="btn btn-plain" type="button" data-move="${p.id}" data-to="canceled">Cancel this pledge</button>` : ''}
-      </li>`).join('') || '<li>No pledges yet.</li>';
+    ul.innerHTML = r.data.gifts.map((g) => `<li>${esc(g.on)} · ${g.kind === 'credit' ? `${g.amount} Book Credit${g.amount === 1 ? '' : 's'}` : usd(g.amount)} to <strong>${esc(g.school)}</strong></li>`).join('') || '<li>No gifts yet.</li>';
     if (r.data.nominations.length) ul.insertAdjacentHTML('beforeend', `<li class="muted">Schools you nominated: ${r.data.nominations.map((n) => `${esc(n.name)} (${n.status === 'nominated' ? 'being checked' : esc(n.status)})`).join(', ')}</li>`);
   }
 
@@ -107,24 +105,19 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     await mine();
   });
 
-  $('[data-pledge]').addEventListener('submit', async (e) => {
+  $('[data-give]').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const r = await api('kids/pledges', { method: 'POST', body: { bookCount: Number($('#pl-count').value), ages: $('#pl-ages').value, schoolId: $('#pl-school').value || undefined, note: $('#pl-note').value.trim() || undefined } });
-    msg(r.ok ? 'Thank you! We’ll match your books with a school and email you where to send them.' : say(r));
-    if (r.ok) { $('#pl-note').value = ''; await mine(); await overview(); }
-  });
-  $('[data-mine]').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-move]');
-    if (!b) return;
-    if (b.dataset.to === 'canceled' && !confirm('Cancel this pledge?')) return;
-    const r = await api(`kids/pledges/${b.dataset.move}`, { method: 'POST', body: { to: b.dataset.to } });
-    msg(r.ok ? (b.dataset.to === 'mailed' ? 'Marked mailed. Thank you! We’ll let you know when they arrive.' : 'Pledge canceled.') : say(r));
-    await mine(); await overview();
+    const kind = $('#gv-kind').value;
+    const n = Number($('#gv-amount').value);
+    const amount = kind === 'money_cents' ? Math.round(n * 100) : n;
+    const r = await api('kids/give', { method: 'POST', body: { schoolId: Number($('#gv-school').value), kind, amount } });
+    msg(r.ok ? `Thank you! Your gift to ${r.data.school} is in, and it counts as ${usd(r.data.valueCents)} toward new books.` : say(r));
+    if (r.ok) { await mine(); await overview(); }
   });
   $('[data-nominate]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await api('kids/schools', { method: 'POST', body: { name: $('#nm-name').value, city: $('#nm-city').value, state: $('#nm-state').value, why: $('#nm-why').value } });
-    msg(r.ok ? (r.data.already ? 'That school has already been nominated. Thank you!' : 'Thank you! The team will look at your nomination.') : say(r));
+    msg(r.ok ? (r.data.already ? 'That school has already been nominated. Thank you!' : 'Thank you! The team will check your nomination.') : say(r));
     if (r.ok) { e.target.reset(); await mine(); }
   });
 </script>

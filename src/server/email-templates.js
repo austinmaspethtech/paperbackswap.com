@@ -153,7 +153,7 @@ export const TEMPLATES = {
     lines: [
       data.why === 'expired' ? `The sender didn’t answer in time, so your request for ${x.r.title} was canceled.`
         : `The sender couldn’t mail ${x.r.title}, so your request was canceled.`,
-      'Your Book Credit is back on your Member Card. Add the book to your Wish List and we’ll offer you the next copy.',
+      'Your Book Credit is back on your Member Card, along with your Swap Fee or Free Swap if you used one. If the book was on your Wish List it’s back there in its old place, and we’ll offer you the next copy.',
     ],
     button: { label: 'See your Wish List', path: '/wish-list/' },
   }),
@@ -224,21 +224,11 @@ export const TEMPLATES = {
     button: { label: 'See the book', path: `/book/?isbn=${data.isbn}` },
   }),
 
-  // Books for Kids: staff matched a pledge with a school (or a PBS hub).
-  kids_pledge_assigned: ({ data }) => ({
-    subject: data.school ? `Your children’s books are going to ${data.school}` : 'Where to send your children’s books',
-    lines: [
-      `Thank you for pledging ${data.books} children’s book${data.books === 1 ? '' : 's'}.`,
-      data.school ? `We’ve matched them with ${data.school}. Please mail them to:` : 'Please mail them to:',
-      ...String(data.shipTo || '').split('\n').map((l) => `  ${l}`),
-      'When the box is on its way, mark it mailed on the Books for Kids page so the school knows to look for it.',
-    ],
-    button: { label: 'Books for Kids', path: '/books-for-kids/' },
-  }),
-  kids_pledge_received: ({ data }) => ({
-    subject: 'Your children’s books arrived',
-    lines: [`The ${data.books} book${data.books === 1 ? '' : 's'} you gave have arrived, and they’re on their way to young readers.`, 'Thank you for passing them along.'],
-    button: { label: 'See the running total', path: '/books-for-kids/' },
+  // Books for Schools: PBS bought new books for a school the member gave to.
+  kids_books_delivered: ({ data }) => ({
+    subject: `New books are on their way to ${data.school}`,
+    lines: [`The school you gave to, ${data.school}, reached its goal. PBS bought new books and sent them.`, 'Thank you for helping young readers.'],
+    button: { label: 'Books for Schools', path: '/books-for-kids/' },
   }),
   // C28: Market orders and the Box-O-Books desk.
   market_shipped: ({ data }) => ({

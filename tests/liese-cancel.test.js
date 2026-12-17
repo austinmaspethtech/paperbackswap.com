@@ -2,7 +2,8 @@
 // and the wish comes back with its original date.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
-import { requestCopy, moveRequestTo, addWish, offerCopy, answerOffer, sweep } from '../src/server/club.js';
+import { requestCopy, moveRequestTo, addWish, offerCopy, answerOffer, sweep, arrivedLate } from '../src/server/club.js';
+import { ledgerCheck } from '../src/server/ledger-check.js';
 
 let h;
 beforeEach(async () => { h = await freshDb(); });
@@ -60,5 +61,49 @@ describe('a request that ends without the book arriving', () => {
     await moveRequestTo(h.db, b.sender, b.requestId, 'mailed', at(1));
     await moveRequestTo(h.db, 'system', b.requestId, 'lost', at(30));
     expect((await h.credits(b.reader)).moneyCents).toBe(500);
+  });
+});
+
+describe('every ending gives it all back', () => {
+  const check = async () => expect((await ledgerCheck(h.db, T0, { notify: false })).problems ?? []).toEqual([]);
+
+  it('an unanswered request that expires', async () => {
+    const { reader, w, requestId } = await wishedRequest();
+    await sweep(h.db, at(6)); // more than 4 days with no answer
+    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [requestId]))[0].status).toBe('expired');
+    expect(await h.credits(reader)).toMatchObject({ credits: 2, moneyCents: 500 });
+    expect(await wishDate(reader, w.workId)).toBeTruthy();
+    await check();
+  });
+
+  it('an accepted request the sender cancels, with a Free Swap used', async () => {
+    const { sender, reader, w, requestId } = await wishedRequest({ free: 1 });
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(1));
+    await moveRequestTo(h.db, sender, requestId, 'canceled_by_sender', at(2));
+    expect(await h.credits(reader)).toMatchObject({ credits: 2, freeSwaps: 1, moneyCents: 500 });
+    expect(new Date(await wishDate(reader, w.workId)).toISOString()).toBe(at(-10).toISOString());
+    await check();
+  });
+
+  it('a lost book, then it arrives after all: the credit moves, the wish goes, and the books balance', async () => {
+    const { sender, reader, w, requestId } = await wishedRequest({ free: 1 });
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(1));
+    await moveRequestTo(h.db, sender, requestId, 'mailed', at(1));
+    await moveRequestTo(h.db, 'system', requestId, 'lost', at(30));
+    expect(await h.credits(reader)).toMatchObject({ freeSwaps: 1 });
+    expect(await wishDate(reader, w.workId)).toBeTruthy();
+    await arrivedLate(h.db, reader, requestId, at(31));
+    expect(await wishDate(reader, w.workId)).toBeUndefined();
+    expect((await h.credits(sender)).credits).toBe(1);
+    await check();
+  });
+
+  it('a restored wish is offered a copy that is already on the shelf', async () => {
+    const { sender, reader, w, requestId } = await wishedRequest();
+    const other = await h.member('other');
+    await h.post(other, w.isbn); // a second copy, free because nobody else is in line
+    await moveRequestTo(h.db, sender, requestId, 'declined', at(1));
+    const offers = await h.db.query(`SELECT member_id FROM wish_offers WHERE status = 'open'`);
+    expect(offers.map((o) => Number(o.member_id))).toContain(reader);
   });
 });

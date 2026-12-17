@@ -106,6 +106,7 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
   const role = ACTOR[to];
   if (!role) throw new ClubError('bad_status');
   let senderId = null;
+  let restoredWork = null;
   const freed = await db.tx(async (t) => {
     const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
     if (!r) throw new ClubError('not_found', 404);
@@ -160,8 +161,9 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
         await t.query(
           `INSERT INTO wishes (member_id, work_id, added_at)
            SELECT $1, e.work_id, $2 FROM editions e WHERE e.isbn = $3
-             AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.member_id = $1 AND w.work_id = e.work_id)`,
+           ON CONFLICT (member_id, work_id) DO NOTHING`,
           [req.requesterId, r.wished_since, r.isbn]);
+        restoredWork = work && num(work.work_id);
       }
     }
     // Declined or canceled before mailing: the copy is free again for the next wisher.
@@ -169,6 +171,11 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     return null;
   });
   if (freed) await offerCopy(db, freed, now);
+  // The wish is back in line: if other copies are already on the shelf, offer one now (as when a wish is added).
+  if (restoredWork) for (const copyId of await availableCopies(db, restoredWork)) {
+    const o = await offerCopy(db, copyId, now);
+    if (o.done === 'offered' || o.done === 'auto_requested') break;
+  }
   // A book arrived: the sender may now have earned their Welcome Credits.
   if (to === 'received' && senderId) await maybeGiveWelcomeCredits(db, senderId, now);
   return { status: to };
@@ -202,6 +209,9 @@ export async function arrivedLate(db, memberId, requestId, now = new Date(), { p
       await t.query(`INSERT INTO support_tickets (member_id, subject, body, kind, request_id, created_at) VALUES ($1, $2, $3, 'problem', $4, $5)`,
         [memberId, `Problem with a received book: ${what}`, String(details || '').trim().slice(0, 2000) || what, requestId, now]);
     }
+    // The book came after all: the wish (or Reminder List entry) it put back is no longer wanted.
+    await t.query(`DELETE FROM wishes w USING editions e, posted_copies pc WHERE pc.id = $2 AND e.isbn = pc.isbn AND w.work_id = e.work_id AND w.member_id = $1`, [memberId, r.copy_id]);
+    await t.query(`DELETE FROM member_lists l USING editions e, posted_copies pc WHERE pc.id = $2 AND e.isbn = pc.isbn AND l.work_id = e.work_id AND l.member_id = $1 AND l.list = 'reminder'`, [memberId, r.copy_id]);
     // The requests trigger emails the sender (book_received), as for any arrival.
     return num(r.sender_id);
   });

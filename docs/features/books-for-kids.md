@@ -1,14 +1,12 @@
-# Books for Kids
+# Books for Schools (was Books for Kids)
 
-**Status:** built Dec 16, 2026 (Austin's ask). Page `/books-for-kids/` (linked from Giving and the footer), Staff Desk panel, `src/server/kids.js`, migration 020.
+**Status:** reworked Dec 17, 2026 (Liese's fourth email, answers 15-19). Page `/books-for-kids/` (URL kept; linked from Giving and the footer), Staff Desk panel, `src/server/kids.js`, migrations 020 (schools) and 026 (gifts).
 
-Builds on the old School Book Donation Program (2009 on: members nominated schools and gave Book Credits; PBS provided the books). Giving credits still happens on `/giving/`. This adds real books:
+Builds on the old School Book Donation Program (2009 on). Members no longer mail books and PBS has no receiving address.
 
-1. A member **pledges** children's books: how many (1-200), what ages, optionally a listed school. At most 3 open pledges at a time.
-2. Staff **assign** the pledge to an approved school or a PBS hub, with mailing details. The member gets an email (`kids_pledge_assigned`) and sees the address on the page. Addresses are never shown publicly.
-3. The member **marks it mailed**. They pay postage, as with any swap (test mode: nothing is charged).
-4. Staff record that **it arrived**. The member gets a thank-you email, and the running total goes up.
+1. A member **nominates a school** (name, town, state, why). Staff vet it (the vetted list from the old admin still has to be checked, see questions.md), set its ages, **goal in dollars** and where PBS sends the new books (staff only, never public), and approve it.
+2. Members **give Book Credits or PBS Money** to an approved school that is still collecting. The gift comes out of the balance at once (ledger reason `school_gift`). A credit counts for $5.00 (`KIDS_CREDIT_CENTS`); money counts for its face value. No Kiosk fee.
+3. When a school's gifts reach its goal it shows "Goal reached". Staff **buy new books** and mark them bought (the school stops taking gifts), then mark them **delivered**; each giver gets an email (`kids_books_delivered`). Every staff step is in the staff log.
+4. **Apples:** one apple for each calendar year (UTC) a member gave to a school, on the member page and My giving.
 
-Members can **nominate a school** (name, town, state, why). Staff approve or decline it, and add its mailing details and ages. Only approved schools are listed. Every staff step goes in the staff log.
-
-Open questions: docs/questions.md (Books for Kids).
+Old pledge tables (`kids_pledges`) are left in place, unused. Gifts are not refunded.

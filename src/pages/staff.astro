@@ -48,6 +48,13 @@ import Base from '../layouts/Base.astro';
         <p><label for="st-note">Reason</label><br /><input id="st-note" required minlength="3" maxlength="500" style="width:100%" /></p>
         <p><button class="btn btn-primary">Save status</button></p>
       </form>
+      <form data-nickname class="panel">
+        <h3>Change nickname</h3>
+        <p class="muted">Nicknames are permanent. Change one only when the member asks.</p>
+        <p><label for="nk-new">New nickname</label><br /><input id="nk-new" required maxlength="30" autocapitalize="off" spellcheck="false" /></p>
+        <p><label for="nk-note">Reason</label><br /><input id="nk-note" required minlength="3" maxlength="500" style="width:100%" /></p>
+        <p><button class="btn btn-primary">Change nickname</button></p>
+      </form>
       <form data-grant class="panel">
         <h3>Give a yearly service</h3>
         <p><label for="gr-service">Service</label><br /><select id="gr-service"><option value="box_o_books">Box-O-Books</option><option value="book_journal">Book Journal</option></select></p>
@@ -234,12 +241,9 @@ import Base from '../layouts/Base.astro';
     </section>
 
     <section class="panel" aria-labelledby="kids-h">
-      <h2 id="kids-h">Books for Kids</h2>
-      <p class="muted">Approve nominated schools (add their mailing details, which members see only once a pledge is assigned), match each pledge with a school or a PBS hub, and record arrivals. Every step goes in the staff log.</p>
-      <h3>Schools</h3>
+      <h2 id="kids-h">Books for Schools</h2>
+      <p class="muted">Vet nominated schools and set each school’s goal in dollars (a Book Credit counts for $5). When the goal is reached, buy new books, mark them bought, then mark them delivered; the givers get an email. Delivery details stay here, never public. Every step goes in the staff log.</p>
       <ul class="req-list" data-kids-schools><li>Loading…</li></ul>
-      <h3>Pledges</h3>
-      <ul class="req-list" data-kids-pledges><li>Loading…</li></ul>
     </section>
 
     <section class="panel" aria-labelledby="box-h">

@@ -67,6 +67,9 @@ Built on branch `claude/c36b-liese-answers-2` (on top of C36; migration 024): th
 ## Liese's third email (Dec 17, six club-rule questions)
 Same branch family (`claude/c36b-liese-answers-2`). Built: Swap Fee or Free Swap back on any request that ends without the book arriving; wish returns with its date; system action date is day 26/35 counting the mailed day as day one. Directed Delivery is still not built (see decisions.md).
 
+## Liese's fourth email (Dec 17, answers 15-19)
+Same branch. Built: Book Bazaar + members-only Current Affairs and Politics forums (migration 025); thank-you note 60-day limit dropped; nicknames permanent, staff change them (Staff Desk); Book Journal as a house catalogue with locations and lent-to (027); Books for Schools replaces Books for Kids (credits or PBS Money toward a school goal, PBS buys new books, yearly apples; 026). Open: the vetted school list (Austin/Liese), other members-only forums. See decisions.md.
+
 ## Tester feedback
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 

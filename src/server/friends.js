@@ -2,6 +2,7 @@
 import { ClubError, num, one } from './db.js';
 import { sendEmail } from './email.js';
 import { myStamps } from './rewards.js';
+import { apples } from './kids.js';
 
 const FREE = `pc.removed_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed'))`;
@@ -78,6 +79,7 @@ export async function memberPage(db, nickname, viewerId = null, now = new Date()
     away: m.vacation_hold || m.shelf_hold,
     stamps: st ? st.stamps.map((s) => ({ name: s.name, says: s.says })) : [], standing: st?.standing?.name || null, passportPages: st?.passport?.pages || 0,
     shelf: shelf.map((b) => ({ title: b.title, author: b.author, isbn: b.isbn, format: b.format })),
+    apples: await apples(db, num(m.id)),
     isFriend: await isFriend(db, viewerId, m.id),
   };
 }

@@ -176,7 +176,7 @@ export async function removeOwnPost(db, memberId, postId) {
   return { removed: true };
 }
 
-export async function searchForums(db, q) {
+export async function searchForums(db, q, signedIn = true) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
   if (!words.length) return [];
   const params = [];
@@ -184,7 +184,7 @@ export async function searchForums(db, q) {
   const rows = await db.query(
     `SELECT DISTINCT ON (t.id) t.id, t.title, f.name AS forum, p.body, p.created_at, ${name('m')} AS by
      FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id JOIN members m ON m.id = p.member_id
-     WHERE NOT p.hidden AND NOT t.hidden AND ${cond}
+     WHERE NOT p.hidden AND NOT t.hidden AND (${signedIn ? 'true' : 'NOT f.members_only'}) AND ${cond}
      ORDER BY t.id, p.created_at DESC LIMIT 30`, params);
   return rows.map((r) => ({ topicId: num(r.id), title: r.title, forum: r.forum, snippet: r.body.slice(0, 200), by: r.by, at: iso(r.created_at) }));
 }
