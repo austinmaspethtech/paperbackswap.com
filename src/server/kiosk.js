@@ -5,7 +5,7 @@
 
 import { ClubError, one, num } from './db.js';
 import { balances, membershipOf } from './club.js';
-import { MEMBERSHIPS, PRICES, creditPrice } from '../lib/rules.js';
+import { MEMBERSHIPS, PRICES, creditPrice, membershipRefundShare } from '../lib/rules.js';
 import { stripe, stripeMode } from './providers.js';
 import { sendEmail, siteOf } from './email.js';
 import { paymentLine, GIFT_LABEL, KIOSK_FEE_CENTS } from './email-templates.js';
@@ -21,7 +21,7 @@ export const GIFTS = {
   credits_10: { label: GIFT_LABEL.credits_10, cents: 4850 },
   limited_year: { label: GIFT_LABEL.limited_year, cents: MEMBERSHIPS.limited.price * 100 },
   standard_year: { label: GIFT_LABEL.standard_year, cents: MEMBERSHIPS.standard.price * 100 },
-  money: { label: GIFT_LABEL.money, cents: null }, // $5 to $100 in whole dollars
+  // No PBS Money gift certificates (Liese, Dec 17). Old ones, if any, can still be redeemed.
 };
 const MONEY_MIN = 500, MONEY_MAX = 10000;
 const wholeDollars = (c) => Number.isInteger(c) && c >= MONEY_MIN && c <= MONEY_MAX && c % 100 === 0;
@@ -70,13 +70,11 @@ export async function priceFor(q, memberId, body, now = new Date()) {
       const g = body.gift || {};
       const kind = String(g.kind || '');
       if (!GIFTS[kind]) throw new ClubError('bad_request');
-      const moneyCents = kind === 'money' ? Number(g.moneyCents) : null;
-      if (kind === 'money' && !wholeDollars(moneyCents)) throw new ClubError('bad_amount');
       const toEmail = clean(g.toEmail, 200).toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail)) throw new ClubError('bad_email');
       const fromName = clean(g.fromName, 60);
       if (fromName.length < 1) throw new ClubError('name_needed');
-      return { item, quantity: 1, priceCents: moneyCents ?? GIFTS[kind].cents, details: { kind, moneyCents, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
+      return { item, quantity: 1, priceCents: GIFTS[kind].cents, details: { kind, moneyCents: null, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
     }
     default: throw new ClubError('bad_request');
   }
@@ -90,7 +88,8 @@ export async function startCheckout(db, memberId, body, { env = {}, fetch: fetch
   const payWith = body.payWith === 'money' ? 'pbs_money' : 'card';
   const p = await priceFor(db, memberId, body, now);
   if (payWith === 'pbs_money' && p.item === 'money') throw new ClubError('bad_request');
-  const fee = KIOSK_FEE_CENTS;
+  // The 50¢ Kiosk fee is on every purchase, whatever is in the cart, unless it's paid from PBS Money (Liese, Dec 17).
+  const fee = payWith === 'pbs_money' ? 0 : KIOSK_FEE_CENTS;
   const total = p.priceCents + fee;
 
   if (payWith === 'pbs_money') {
@@ -195,6 +194,13 @@ export async function addMembership(t, memberId, level, { now = new Date(), paym
   const ends = addYear(start);
   await t.query(`INSERT INTO memberships (member_id, level, starts_on, ends_on, payment_id, source) VALUES ($1, $2, $3, $4, $5, $6)`, [memberId, level, start, ends, paymentId, source]);
   if (start === day(now)) await restoreParkedWishes(t, memberId, level, now);
+  // Each Limited year comes with 30 Free Swaps, given when it's bought (renewing early too). They don't
+  // expire with the membership: unused ones carry over, as on the old site (Liese, Dec 17; she'd prefer
+  // they expire with the year: proposed in docs/decisions.md, not built).
+  if (level === 'limited') {
+    await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'free_swap', $2, 'membership_free_swaps', $3)`,
+      [memberId, MEMBERSHIPS.limited.freeRequests, paymentId ? `payment:${paymentId}:free_swaps` : null]);
+  }
   return { level, startsOn: start, endsOn: ends };
 }
 
@@ -337,7 +343,7 @@ export async function redeemGift(db, memberId, code, now = new Date()) {
 const publicPayment = (p) => ({
   id: num(p.id), item: p.item, what: paymentLine({ ...p, details: parse(p.details) }), quantity: p.quantity,
   priceCents: p.price_cents, feeCents: p.fee_cents, totalCents: p.total_cents, method: p.method, status: p.status,
-  createdAt: p.created_at, paidAt: p.paid_at, refundedAt: p.refunded_at,
+  createdAt: p.created_at, paidAt: p.paid_at, refundedAt: p.refunded_at, refundedCents: p.refunded_cents == null ? null : Number(p.refunded_cents),
   giftTo: p.item === 'gift' ? (parse(p.details).toName || parse(p.details).toEmail) : undefined,
 });
 
@@ -431,7 +437,7 @@ export async function paymentsForStaff(db, { memberId = null, limit = 50 } = {})
 }
 
 /** Refund a paid Kiosk payment and take back what it bought. Logged on the Staff Desk. */
-export async function refundPayment(db, staffId, paymentId, note, { env = {}, fetch: fetchFn = globalThis.fetch, now = new Date() } = {}) {
+export async function refundPayment(db, staffId, paymentId, note, { env = {}, fetch: fetchFn = globalThis.fetch, now = new Date(), override = false } = {}) {
   const n = String(note || '').trim().slice(0, 500);
   if (n.length < 3) throw new ClubError('note_needed');
   const p = one(await db.query(`SELECT * FROM payments WHERE id = $1`, [paymentId]));
@@ -440,7 +446,20 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
   const memberId = num(p.member_id);
   const details = parse(p.details);
   const today = day(now);
+  // Memberships follow the refund schedule (Liese, Dec 17) unless staff override it with a note.
+  let share = 1;
+  if ((p.item === 'standard' || p.item === 'limited') && !override) {
+    const paidAt = new Date(p.paid_at || p.created_at || now);
+    // Book Credits used since paying: credits held for requests opened since then, less what came back for those same requests.
+    const used = Math.max(0, Number(one(await db.query(
+      `SELECT coalesce(sum(-h.amount), 0) - coalesce(sum((SELECT coalesce(sum(r.amount), 0) FROM ledger_entries r
+                WHERE r.request_id = h.request_id AND r.member_id = h.member_id AND r.kind = 'credit' AND r.reason = 'request_return')), 0) AS n
+         FROM ledger_entries h WHERE h.member_id = $1 AND h.kind = 'credit' AND h.reason = 'request_hold' AND h.created_at >= $2`, [memberId, paidAt])).n));
+    share = membershipRefundShare((now - paidAt) / 86400000, used);
+    if (share === 0) throw new ClubError('no_refund_due', 409);
+  }
 
+  let back = 0;
   await db.tx(async (t) => {
     const again = one(await t.query(`SELECT status FROM payments WHERE id = $1 FOR UPDATE`, [paymentId]));
     if (again.status !== 'paid') throw new ClubError('bad_status', 409);
@@ -456,6 +475,11 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
       const m = one(await t.query(`SELECT id, starts_on FROM memberships WHERE payment_id = $1`, [p.id]));
       if (m && day(m.starts_on) >= today) await t.query(`DELETE FROM memberships WHERE id = $1`, [m.id]);
       else if (m) await t.query(`UPDATE memberships SET ends_on = greatest($2::date, starts_on + 1) WHERE id = $1`, [m.id, today]);
+      if (p.item === 'limited') {
+        // Take back up to the 30 Free Swaps that came with the year (only what is still unspent).
+        const left = Math.max(0, Math.min(MEMBERSHIPS.limited.freeRequests, b.freeSwaps));
+        if (left) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'free_swap', $2, 'refund', $3)`, [memberId, -left, `payment:${p.id}:free_swaps_back`]);
+      }
     } else if (p.item === 'upgrade') {
       if (details.upgradedMembershipId) await t.query(`UPDATE memberships SET level = 'limited' WHERE id = $1`, [details.upgradedMembershipId]);
       else {
@@ -470,17 +494,19 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
       const g = one(await t.query(`UPDATE gift_certificates SET status = 'void' WHERE payment_id = $1 AND status = 'active' RETURNING id`, [p.id]));
       if (!g) throw new ClubError('gift_used', 409);
     }
+    // Full refunds give back everything paid; a part refund gives back that share of the yearly fee only.
+    back = share === 1 ? p.total_cents : Math.round(p.price_cents * share);
     if (p.method === 'pbs_money') {
-      await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'money_cents', $2, 'kiosk_refund', $3)`, [memberId, p.total_cents, `payment:${p.id}:repaid`]);
+      await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'money_cents', $2, 'kiosk_refund', $3)`, [memberId, back, `payment:${p.id}:repaid`]);
     } else if (p.method === 'card') {
       if (!p.provider_payment) throw new ClubError('no_card_payment', 409);
       // Inside the transaction on purpose: if Stripe says no, nothing above is kept.
-      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: p.total_cents, paymentId: num(p.id) }); // full charge, including any tax Stripe added
+      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: back, paymentId: num(p.id) }); // the whole charge, or the part the refund schedule gives back
       // (amountCents is our total; when Stripe Tax is on, staff refund the tax part in the Stripe dashboard.)
     }
-    await t.query(`UPDATE payments SET status = 'refunded', refunded_at = $2, refund_note = $3 WHERE id = $1`, [p.id, now, n]);
-    await t.query(`INSERT INTO staff_actions (staff_id, action, member_id, target, note) VALUES ($1, 'refund', $2, $3, $4)`, [staffId, memberId, `payment ${p.id}`, n]);
+    await t.query(`UPDATE payments SET status = 'refunded', refunded_at = $2, refund_note = $3, refunded_cents = $4 WHERE id = $1`, [p.id, now, n, back]);
+    await t.query(`INSERT INTO staff_actions (staff_id, action, member_id, target, note) VALUES ($1, 'refund', $2, $3, $4)`, [staffId, memberId, `payment ${p.id}`, `${override ? '[full refund override] ' : ''}${money(back)} back. ${n}`.slice(0, 500)]);
     await sendEmail(t, { memberId, template: 'refund', data: { paymentId: num(p.id) } });
   });
-  return { refunded: true };
+  return { refunded: true, refundedCents: Number(back) };
 }

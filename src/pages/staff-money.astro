@@ -62,8 +62,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   async function loadPayments() {
     const r = await api('admin/payments');
     if (!r.ok) return;
-    $('[data-payments]').innerHTML = r.data.map((x) => `<tr><td>${x.id}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${{ card: 'Card', test_card: 'Test card', pbs_money: 'PBS Money' }[x.method]}</td><td>${esc(x.status)}${x.refundNote ? `: ${esc(x.refundNote)}` : ''}</td>
-      <td>${x.status === 'paid' ? `<label for="rn-${x.id}">Reason</label> <input id="rn-${x.id}" maxlength="500" /> <button type="button" class="btn btn-plain" data-refund="${x.id}">Refund</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No payments yet.</td></tr>';
+    $('[data-payments]').innerHTML = r.data.map((x) => `<tr><td>${x.id}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${{ card: 'Card', test_card: 'Test card', pbs_money: 'PBS Money' }[x.method]}</td><td>${esc(x.status)}${x.status === 'refunded' && x.refundedCents != null && x.refundedCents < x.totalCents ? ` (${money(x.refundedCents)} of ${money(x.totalCents)})` : ''}${x.refundNote ? `: ${esc(x.refundNote)}` : ''}</td>
+      <td>${x.status === 'paid' ? `<label for="rn-${x.id}">Reason</label> <input id="rn-${x.id}" maxlength="500" /> <button type="button" class="btn btn-plain" data-refund="${x.id}">Refund</button>${x.item === 'standard' || x.item === 'limited' ? ` <label><input type="checkbox" id="ov-${x.id}" /> Refund in full anyway</label>` : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No payments yet.</td></tr>';
   }
   async function loadOutbox() {
     const s = $('#ostatus').value;
@@ -83,8 +83,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   document.addEventListener('click', async (e) => {
     const rf = e.target.closest('[data-refund]');
     if (rf) {
-      const r = await api(`admin/payments/${rf.dataset.refund}/refund`, { method: 'POST', body: { note: $(`#rn-${rf.dataset.refund}`).value } });
-      tell(r.ok ? `Refunded receipt ${rf.dataset.refund}. The member has been emailed.` : ksay(r));
+      const r = await api(`admin/payments/${rf.dataset.refund}/refund`, { method: 'POST', body: { note: $(`#rn-${rf.dataset.refund}`).value, override: !!$(`#ov-${rf.dataset.refund}`)?.checked } });
+      tell(r.ok ? `Refunded ${money(r.data.refundedCents)} on receipt ${rf.dataset.refund}. The member has been emailed.` : ksay(r));
       if (r.ok) loadPayments();
       return;
     }

@@ -328,14 +328,14 @@ export async function spotlights(db, now = new Date()) {
   const topicOut = async (id, note, isChosen) => {
     const t = one(await db.query(
       `SELECT t.id, t.title, f.name AS forum, (SELECT count(*)::int - 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden) AS replies
-       FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden`, [id]));
+       FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden AND NOT f.members_only`, [id]));
     return t && { topicId: num(t.id), title: t.title, forum: t.forum, replies: Math.max(0, t.replies), note, chosen: isChosen };
   };
   if (chosen.topic_week?.topic_id) out.hotTopic = await topicOut(chosen.topic_week.topic_id, chosen.topic_week.note, true);
   if (!out.hotTopic) {
     const t = one(await db.query(
-      `SELECT p.topic_id, count(DISTINCT p.member_id)::int AS people FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id
-       WHERE p.created_at >= $1 AND NOT p.hidden AND NOT t.hidden GROUP BY p.topic_id ORDER BY people DESC, max(p.created_at) DESC LIMIT 1`, [ago(7)]));
+      `SELECT p.topic_id, count(DISTINCT p.member_id)::int AS people FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id
+       WHERE p.created_at >= $1 AND NOT p.hidden AND NOT t.hidden AND NOT f.members_only GROUP BY p.topic_id ORDER BY people DESC, max(p.created_at) DESC LIMIT 1`, [ago(7)]));
     if (t) out.hotTopic = await topicOut(t.topic_id, `${t.people} ${t.people === 1 ? 'member' : 'members'} talking this week.`, false);
   }
 
@@ -392,7 +392,7 @@ export async function chooseSpotlight(db, staffId, body = {}, now = new Date()) 
   const col = kind === 'member_week' ? 'member_id' : kind === 'topic_week' ? 'topic_id' : kind === 'review_week' ? 'review_id' : 'work_id';
   const exists = {
     member_id: `SELECT 1 FROM members WHERE id = $1 AND status = 'active' AND honor_roll AND nickname IS NOT NULL`,
-    topic_id: `SELECT 1 FROM forum_topics WHERE id = $1 AND NOT hidden`,
+    topic_id: `SELECT 1 FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden AND NOT f.members_only`,
     review_id: `SELECT 1 FROM reviews WHERE id = $1 AND NOT hidden`,
     work_id: `SELECT 1 FROM works WHERE id = $1`,
   }[col];
@@ -430,16 +430,7 @@ export async function welcomeStatus(db, memberId) {
   const posted = one(await db.query(
     `SELECT count(*)::int AS n FROM posted_copies pc WHERE pc.member_id = $1
        AND (pc.removed_at IS NULL OR EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${DONE}))`, [memberId])).n;
-  const firstMailedOk = !!one(await db.query(
-    `SELECT 1 FROM requests r JOIN members q ON q.id = r.requester_id
-     LEFT JOIN member_addresses a ON a.member_id = r.sender_id
-     LEFT JOIN member_addresses qa ON qa.member_id = r.requester_id
-     WHERE r.sender_id = $1 AND r.status = 'received'
-       AND q.joined_on <= (r.closed_at)::date - ${Number(WELCOME.requesterDaysInClub)}
-       AND (a.member_id IS NULL OR qa.member_id IS NULL OR
-            ${addrKey('a')} <> ${addrKey('qa')})
-     LIMIT 1`, [memberId]));
-  return welcomeSteps({ eligible: !!m.bonus_eligible, given: !!m.bonus_given_at, posted, firstMailedOk });
+  return welcomeSteps({ eligible: !!m.bonus_eligible, given: !!m.bonus_given_at, posted });
 }
 
 /**
@@ -462,7 +453,9 @@ export async function maybeGiveWelcomeCredits(db, memberId, now = new Date()) {
     const got = await t.query(`UPDATE members SET bonus_given_at = $2 WHERE id = $1 AND bonus_given_at IS NULL AND status = 'active' RETURNING id`, [memberId, now]);
     if (!got.length) return { given: false };
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'credit', $2, 'new_member_bonus', $3)`, [memberId, WELCOME.credits, now]);
-    return { given: true, credits: WELCOME.credits };
+    // Each Welcome Credit comes with a Free Swap, so the first two books need no Swap Fee (Liese, Dec 17).
+    if (WELCOME.freeSwaps) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'free_swap', $2, 'new_member_bonus_swaps', $3)`, [memberId, WELCOME.freeSwaps, now]);
+    return { given: true, credits: WELCOME.credits, freeSwaps: WELCOME.freeSwaps };
   });
 }
 

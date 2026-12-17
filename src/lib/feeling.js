@@ -1,7 +1,7 @@
 // More feeling: limits, the US tile map, and seasonal banners. Shared by the server and the pages.
 // See docs/features/more-feeling.md.
 
-export const THANKS = { min: 2, max: 500, days: 60 };          // a thank-you note: length, and how long after arrival
+export const THANKS = { min: 2, max: 500 };          // a thank-you note: length (no time limit)
 export const STORIES = { min: 20, max: 1500, onHome: 3 };      // Club Stories
 export const STAFF_PROFILE = { blurbMin: 10, blurbMax: 600 };
 

@@ -9,7 +9,7 @@ export async function homeSections(db, now = new Date()) {
   const talk = await db.query(`
     SELECT t.id, t.title, f.name AS forum, coalesce(m.nickname, m.first_name) AS by, p.body,
            (SELECT count(*)::int - 1 FROM forum_posts x WHERE x.topic_id = t.id AND NOT x.hidden) AS replies
-    FROM forum_topics t JOIN forums f ON f.id = t.forum_id
+    FROM forum_topics t JOIN forums f ON f.id = t.forum_id AND NOT f.members_only
     JOIN LATERAL (SELECT body, member_id FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden ORDER BY p.created_at DESC, p.id DESC LIMIT 1) p ON true
     JOIN members m ON m.id = p.member_id
     WHERE NOT t.hidden ORDER BY t.last_post_at DESC LIMIT 3`);

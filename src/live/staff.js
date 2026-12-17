@@ -205,6 +205,12 @@ me().then(async (m) => {
     tell(r.ok ? 'Status saved and logged.' : say(r));
     if (r.ok) { $('#st-note').value = ''; await record(current); await ticketsAndLog(); }
   });
+  $('[data-nickname]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api(`admin/members/${current}/nickname`, { method: 'POST', body: { nickname: $('#nk-new').value, note: $('#nk-note').value } });
+    tell(r.ok ? 'Nickname changed and logged.' : say(r));
+    if (r.ok) { e.target.reset(); await record(current); await ticketsAndLog(); }
+  });
   $('[data-grant]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const r = await api(`admin/members/${current}/grant`, { method: 'POST', body: { service: $('#gr-service').value, note: $('#gr-note').value } });

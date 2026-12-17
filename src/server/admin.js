@@ -1,6 +1,7 @@
 // Staff tools. Every change writes a staff_actions row with the staff member, the member affected
 // and a reason. Lookups show only what staff need; addresses appear only on a member's own record.
 import { ClubError, one, num } from './db.js';
+import { checkNickname } from './account.js';
 import { balances, membershipOf, moveRequestTo } from './club.js';
 
 // A date column comes back as a Date (pg) or a string (PGlite): always YYYY-MM-DD.
@@ -72,6 +73,22 @@ export async function adjustBalance(db, staffId, memberId, kind, amount, note) {
   });
 }
 
+/** Change a member's nickname. Only staff do this, on the member's request (nicknames are permanent otherwise). */
+export async function setNickname(db, staffId, memberId, nickname, note) {
+  const n = needNote(note);
+  const nick = String(nickname || '').trim().slice(0, 30);
+  await checkNickname(db, memberId, nick);
+  if (one(await db.query(`SELECT 1 FROM members WHERE id = $1 AND nickname = $2`, [memberId, nick]))) throw new ClubError('nothing_changed');
+  return db.tx(async (t) => {
+    const was = one(await t.query(`SELECT nickname FROM members WHERE id = $1 FOR UPDATE`, [memberId]));
+    if (!was) throw new ClubError('not_found', 404);
+    try { await t.query(`UPDATE members SET nickname = $2 WHERE id = $1`, [memberId, nick]); }
+    catch (e) { if (e.code === '23505') throw new ClubError('nickname_taken', 409); throw e; }
+    await log(t, staffId, 'set_nickname', memberId, `${was.nickname || ''} -> ${nick}`.slice(0, 120), n);
+    return { nickname: nick };
+  });
+}
+
 /** Freeze, reopen or close an account. */
 export async function setMemberStatus(db, staffId, memberId, status, note) {
   const n = needNote(note);
@@ -94,7 +111,7 @@ export async function settleRequest(db, staffId, requestId, to, note, now = new 
   if (!r) throw new ClubError('not_found', 404);
   // Staff act on behalf of whichever side the rules give the move to.
   const actor = { canceled_by_sender: num(r.sender_id), canceled_by_requester: num(r.requester_id), received: num(r.requester_id), received_with_problem: num(r.requester_id) }[to] ?? 'system';
-  await moveRequestTo(db, actor, requestId, to, now);
+  await moveRequestTo(db, actor, requestId, to, now, { staff: true });
   await log(db, staffId, 'settle_request', num(r.requester_id), `request ${requestId}: ${r.status} -> ${to}`, n);
   return { status: to };
 }

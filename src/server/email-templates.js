@@ -101,6 +101,12 @@ export const TEMPLATES = {
     button: { label: 'Answer the request', path: '/member-card/' },
   }),
 
+  login_reminder: ({ x }) => x.r && x.r.status === 'mailed' && ({
+    subject: `Please log in: did ${x.r.title} arrive?`,
+    lines: [`${x.r.sender} mailed ${x.r.title} to you on ${longDay(x.r.mailedAt)}, and it hasn’t been marked received.`, 'We haven’t seen you sign in for a while. Please log in so we know your account is active, and tell us whether it arrived.', 'If we don’t see you before the day we have to decide whether it was lost, we will mark it received for you in your absence, so the sender gets their credit.'],
+    button: { label: 'Log in and check', path: '/member-card/' },
+  }),
+
   please_mail: ({ x }) => x.r && x.r.status === 'accepted' && ({
     subject: `${x.r.requester} is waiting for ${x.r.title}`,
     lines: [`${from(x.r.requester, x.r.requesterPlace)} is waiting for ${x.r.title}.`, `Please mail it by ${longDay(x.r.mailBy)}, then click Mailed on your Member Card so they know it’s coming.`],
@@ -147,7 +153,7 @@ export const TEMPLATES = {
     lines: [
       data.why === 'expired' ? `The sender didn’t answer in time, so your request for ${x.r.title} was canceled.`
         : `The sender couldn’t mail ${x.r.title}, so your request was canceled.`,
-      'Your Book Credit is back on your Member Card. Add the book to your Wish List and we’ll offer you the next copy.',
+      'Your Book Credit is back on your Member Card, along with your Swap Fee or Free Swap if you used one. If the book was on your Wish List it’s back there in its old place, and we’ll offer you the next copy.',
     ],
     button: { label: 'See your Wish List', path: '/wish-list/' },
   }),
@@ -168,7 +174,7 @@ export const TEMPLATES = {
 
   wish_offer: ({ x }) => x.offer && x.offer.status === 'open' && ({
     subject: `A copy of ${x.offer.title} is waiting for you`,
-    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours).`],
+    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours). If you don’t answer by then, the book comes off your Wish List.`],
     button: { label: 'See the offer', path: '/wish-list/' },
   }),
 
@@ -218,21 +224,11 @@ export const TEMPLATES = {
     button: { label: 'See the book', path: `/book/?isbn=${data.isbn}` },
   }),
 
-  // Books for Kids: staff matched a pledge with a school (or a PBS hub).
-  kids_pledge_assigned: ({ data }) => ({
-    subject: data.school ? `Your children’s books are going to ${data.school}` : 'Where to send your children’s books',
-    lines: [
-      `Thank you for pledging ${data.books} children’s book${data.books === 1 ? '' : 's'}.`,
-      data.school ? `We’ve matched them with ${data.school}. Please mail them to:` : 'Please mail them to:',
-      ...String(data.shipTo || '').split('\n').map((l) => `  ${l}`),
-      'When the box is on its way, mark it mailed on the Books for Kids page so the school knows to look for it.',
-    ],
-    button: { label: 'Books for Kids', path: '/books-for-kids/' },
-  }),
-  kids_pledge_received: ({ data }) => ({
-    subject: 'Your children’s books arrived',
-    lines: [`The ${data.books} book${data.books === 1 ? '' : 's'} you gave have arrived, and they’re on their way to young readers.`, 'Thank you for passing them along.'],
-    button: { label: 'See the running total', path: '/books-for-kids/' },
+  // Books for Schools: PBS bought new books for a school the member gave to.
+  kids_books_delivered: ({ data }) => ({
+    subject: `New books are on their way to ${data.school}`,
+    lines: [`The school you gave to, ${data.school}, reached its goal. PBS bought new books and sent them.`, 'Thank you for helping young readers.'],
+    button: { label: 'Books for Schools', path: '/books-for-kids/' },
   }),
   // C28: Market orders and the Box-O-Books desk.
   market_shipped: ({ data }) => ({
@@ -285,7 +281,7 @@ export const TEMPLATES = {
 
   refund: ({ x }) => x.payment && ({
     subject: `Refund for receipt ${x.payment.id}`,
-    lines: [`We’ve refunded ${money(x.payment.total_cents)} for ${paymentLine(x.payment).toLowerCase()}.`, x.payment.method === 'pbs_money' ? 'It’s back in your PBS Money.' : 'Card refunds can take 5 to 10 days to show on your statement.'],
+    lines: [`We’ve refunded ${money(x.payment.refunded_cents ?? x.payment.total_cents)} for ${paymentLine(x.payment).toLowerCase()}.`, x.payment.method === 'pbs_money' ? 'It’s back in your PBS Money.' : 'Card refunds can take 5 to 10 days to show on your statement.'],
     button: { label: 'See your Kiosk receipts', path: '/kiosk/' },
   }),
 

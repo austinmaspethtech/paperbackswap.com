@@ -14,7 +14,7 @@ import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
 import { lookupBook, reviewsFor, toIsbn13 } from './metadata.js';
-import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf, arrivedLate } from './club.js';
+import { requestCopy, moveRequestTo, addWish, placeInLine, answerOffer, glance, bookStatus, orderByIsbn, workForIsbn, membershipOf, arrivedLate, viewAddress, assertSenderMaySee } from './club.js';
 import { myRequests, myWishes, changeWish, myShelf, postBook, postWithoutIsbn, setCopyNote, removeFromShelf } from './member.js';
 import { forums, topics, topic, newTopic, reply, askTeam, myQuestions } from './community.js';
 import * as admin from './admin.js';
@@ -139,7 +139,7 @@ const ROUTES = [
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
-  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1]))],
+  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1], 50, !!c.me))],
   ['GET', `/api/topics/${ID}`, 'public', async (c) => {
     const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
     if (c.me) t.watching = await fr.sawTopic(c.db, c.me.id, num(c.m[1]), c.now);
@@ -148,7 +148,7 @@ const ROUTES = [
       tools.labelsFor(c.db, t.posts.map((p) => p.memberId)), tools.canModerateTopic(c.db, c.me?.id, t.id)]);
     return json({ ...t, canModerate, posts: t.posts.map(({ memberId, ...p }) => ({ ...p, labels: labels[memberId] || [], reactions: reactions[p.id] || { counts: {}, mine: [] }, photos: photos[p.id] || [] })) });
   }],
-  ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q')))],
+  ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q'), !!c.me))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
   ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now).then(async (t) => { await fr.watchTopic(c.db, c.me.id, t.topicId, true, c.now); return t; }))],
@@ -176,9 +176,10 @@ const ROUTES = [
   ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now, { note: c.body?.note }))],
   ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
   ['POST', `/api/works/${ID}/wish-formats`, 'member', async (c) => json(await ed.setWishFormats(c.db, c.me.id, num(c.m[1]), c.body.formats ?? null))],
+  ['POST', `/api/requests/${ID}/address`, 'member', async (c) => json(await viewAddress(c.db, c.me.id, num(c.m[1]), c.now))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now, null, { note: c.body?.note }))],
-  ['POST', `/api/requests/${ID}`, 'member', async (c) => json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note, greatJob: c.body.greatJob }))],
+  ['POST', `/api/requests/${ID}`, 'member', async (c) => { await assertSenderMaySee(c.db, c.me.id, num(c.m[1]), c.now); return json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note, greatJob: c.body.greatJob })); }],
   ['POST', `/api/requests/${ID}/arrived`, 'member', async (c) => json(await arrivedLate(c.db, c.me.id, num(c.m[1]), c.now, { problem: c.body.problem || null, details: c.body.details, greatJob: c.body.greatJob }))],
   ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
   ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
@@ -207,6 +208,7 @@ const ROUTES = [
   ['POST', `/api/box-trades/${ID}`, 'member', async (c) => json(await svc.boxTradeStep(c.db, c.me.id, num(c.m[1]), String(c.body.step), c.body, c.now))],
   ['GET', '/api/journal', 'member', async (c) => json(await svc.journal(c.db, c.me.id, c.now))],
   ['POST', '/api/journal', 'member', async (c) => json(await svc.addJournalEntry(c.db, c.me.id, c.body, { fetch: c.fetch, env: c.env }, c.now))],
+  ['POST', `/api/journal/${ID}`, 'member', async (c) => json(await svc.updateJournalEntry(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['POST', `/api/journal/${ID}/remove`, 'member', async (c) => json(await svc.removeJournalEntry(c.db, c.me.id, num(c.m[1])))],
   ['GET', '/api/market', 'public', async (c) => json(await svc.marketItems(c.db))],
   ['GET', '/api/market/orders', 'member', async (c) => json(await svc.myMarketOrders(c.db, c.me.id))],
@@ -218,19 +220,18 @@ const ROUTES = [
   ['GET', '/api/admin/market/orders', 'staff', async (c) => json(await svc.marketQueue(c.db))],
   ['POST', `/api/admin/market/orders/${ID}`, 'staff', async (c) => json(await svc.settleMarketOrder(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now, { carrier: c.body.carrier, tracking: c.body.tracking }))],
   // New members to review (one account per person)
+  ['POST', `/api/admin/members/${ID}/nickname`, 'staff', async (c) => json(await admin.setNickname(c.db, c.me.id, num(c.m[1]), c.body.nickname, c.body.note))],
   ['GET', '/api/admin/new-members', 'staff', async (c) => json(await newMembers.reviewQueue(c.db))],
   ['GET', `/api/admin/members/${ID}/duplicates`, 'staff', async (c) => json(await newMembers.duplicateSigns(c.db, num(c.m[1])))],
   ['POST', `/api/admin/new-members/${ID}`, 'staff', async (c) => json(await newMembers.decideNewMember(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   // Books for Kids
   ['GET', '/api/kids', 'public', async (c) => json(await kids.kidsOverview(c.db), 200, { 'cache-control': 'public, max-age=60' })],
-  ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myPledges(c.db, c.me.id))],
-  ['POST', '/api/kids/pledges', 'member', async (c) => json(await kids.pledgeBooks(c.db, c.me.id, c.body, c.now))],
-  ['POST', `/api/kids/pledges/${ID}`, 'member', async (c) => json(await kids.movePledge(c.db, c.me.id, num(c.m[1]), c.body.to, c.now))],
+  ['GET', '/api/kids/mine', 'member', async (c) => json(await kids.myGiving(c.db, c.me.id))],
+  ['POST', '/api/kids/give', 'member', async (c) => json(await kids.giveToSchool(c.db, c.me.id, c.body, c.now))],
   ['POST', '/api/kids/schools', 'member', async (c) => json(await kids.nominateSchool(c.db, c.me.id, c.body, c.now))],
   ['GET', '/api/admin/kids', 'staff', async (c) => json(await kids.kidsQueue(c.db))],
   ['POST', `/api/admin/kids/schools/${ID}`, 'staff', async (c) => json(await kids.decideSchool(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
-  ['POST', `/api/admin/kids/pledges/${ID}/assign`, 'staff', async (c) => json(await kids.assignPledge(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
-  ['POST', `/api/admin/kids/pledges/${ID}/received`, 'staff', async (c) => json(await kids.pledgeReceived(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
+  ['POST', `/api/admin/kids/schools/${ID}/stage`, 'staff', async (c) => json(await kids.schoolStage(c.db, c.me.id, num(c.m[1]), c.body.to, c.body.note, c.now))],
   // Test site only: clear the swaps between Sample members and make a fresh set (books in every state).
   ['POST', '/api/admin/sample-reset', 'staff', async (c) => {
     const out = await resetSampleSwaps(c.db, c.now);
@@ -303,7 +304,7 @@ const ROUTES = [
   ['POST', `/api/messages/${ID}/report`, 'member', async (c) => json(await msg.reportMessage(c.db, c.me.id, num(c.m[1]), c.now))],
   ['GET', '/api/account/conditions', 'member', async (c) => json(await msg.conditions(c.db, c.me.id))],
   ['POST', '/api/account/conditions', 'member', async (c) => json(await msg.setConditions(c.db, c.me.id, c.body))],
-  ['GET', `/api/requests/${ID}/wrapper`, 'member', async (c) => json(await msg.wrapper(c.db, c.me.id, num(c.m[1])))],
+  ['GET', `/api/requests/${ID}/wrapper`, 'member', async (c) => json(await msg.wrapper(c.db, c.me.id, num(c.m[1]), c.now))],
   ['GET', '/api/top-100', 'public', async (c) => json(await acct.top100(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   ['GET', '/api/honor-roll', 'public', async (c) => json(await acct.honorRoll(c.db), 200, { 'cache-control': 'public, max-age=600' })],
   // Stamps, the Honor Roll, spotlights, Helpful and Thank you, Welcome Credits.

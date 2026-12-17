@@ -46,6 +46,32 @@ describe('Personal messages', () => {
   });
 });
 
+describe('Requestor Conditions notes (Liese, Dec 17)', () => {
+  it('accepts plain conditions and refuses contact details or requests to talk', () => {
+    expect(msg.conditionNoteProblem('Hardcovers only')).toBeNull();
+    expect(msg.conditionNoteProblem('Sample: allergic to cats')).toBeNull();
+    expect(msg.conditionNoteProblem('email me at a@b.com')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('call 555-123-4567')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('see www.example.org')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('Please contact me first')).toBe('note_no_discussion');
+    expect(msg.conditionNoteProblem('Please PM first')).toBe('note_no_discussion');
+    expect(msg.conditionNoteProblem('2125551234')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('12125551234')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('Read the text first')).toBeNull();
+    for (const ok of ['ISBN 9780140449136 only', 'Only books printed 1990-2005', 'No books older than 1980. 2000 or later is best.']) expect(msg.conditionNoteProblem(ok)).toBeNull();
+    expect(msg.conditionNoteProblem('let me know before mailing')).toBe('note_no_discussion');
+  });
+});
+
+describe('Requestor Conditions saving', () => {
+  it('refuses a note with contact details and keeps the old one', async () => {
+    const a = await h.member('a');
+    await msg.setConditions(h.db, a, { note: 'Hardcovers only' });
+    await expect(msg.setConditions(h.db, a, { note: 'call 555-123-4567' })).rejects.toMatchObject({ code: 'note_no_contact' });
+    expect((await msg.conditions(h.db, a)).note).toBe('Hardcovers only');
+  });
+});
+
 describe('Requestor Conditions and the Wrapper', () => {
   it('shows the requester’s wishes to the sender, and prints the Wrapper only for the sender after yes', async () => {
     const { s, a, requestId } = await swap();
@@ -79,5 +105,30 @@ describe('Forum edits and search', () => {
     expect(await msg.searchForums(h.db, 'thriller')).toEqual([]);
     await msg.removeOwnPost(h.db, a, postId);
     expect(await msg.searchForums(h.db, 'cozy')).toEqual([]);
+  });
+
+  it('keeps the Current Affairs and Politics forum for signed-in members only', async () => {
+    const a = await h.member('pol');
+    const { forums, topics } = await import('../src/server/community.js');
+    const list = await forums(h.db);
+    expect(list.find((f) => f.slug === 'bazaar')).toMatchObject({ membersOnly: false });
+    expect(list.find((f) => f.slug === 'politics')).toMatchObject({ membersOnly: true });
+    const { topicId } = await newTopic(h.db, a, 'politics', 'Sample election chat', 'Sample: who is reading about the election?', T0);
+    await expect(topics(h.db, 'politics', 50, false)).rejects.toEqual(err('members_only'));
+    await expect(topic(h.db, topicId, null)).rejects.toEqual(err('members_only'));
+    expect((await topics(h.db, 'politics', 50, true)).topics.length).toBe(1);
+    expect((await topic(h.db, topicId, a)).posts.length).toBe(1);
+    expect(await msg.searchForums(h.db, 'election', false)).toEqual([]);
+    expect((await msg.searchForums(h.db, 'election', true))[0].topicId).toBe(topicId);
+    // Nothing from it leaks to guests through Home, Hot Topic or its photos.
+    const { homeSections } = await import('../src/server/home.js');
+    const { spotlights } = await import('../src/server/rewards.js');
+    const { photoFile } = await import('../src/server/community-fun.js');
+    expect(JSON.stringify(await homeSections(h.db, T0))).not.toContain('election');
+    expect(JSON.stringify(await spotlights(h.db, T0))).not.toContain('election');
+    const [{ id: postId }] = await h.db.query(`SELECT id FROM forum_posts WHERE topic_id = $1`, [topicId]);
+    const [{ id: photoId }] = await h.db.query(`INSERT INTO photos (member_id, purpose, post_id, mime, bytes, status) VALUES ($1, 'post', $2, 'image/png', '\\x89504e47', 'approved') RETURNING id`, [a, postId]);
+    await expect(photoFile(h.db, Number(photoId), null)).rejects.toEqual(err('not_found'));
+    expect((await photoFile(h.db, Number(photoId), { id: a })).public).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ export const KIOSK_ROUTES = (json) => [
   // Staff Desk: payments, refunds, the email outbox and blocked addresses
   ['GET', '/api/admin/providers', 'staff', async (c) => json(providerStatus(c.env))],
   ['GET', '/api/admin/payments', 'staff', async (c) => json(await kiosk.paymentsForStaff(c.db, { memberId: num(c.url.searchParams.get('member')) || null }))],
-  ['POST', `/api/admin/payments/${ID}/refund`, 'staff', async (c) => json(await kiosk.refundPayment(c.db, c.me.id, num(c.m[1]), c.body.note, ctx(c)))],
+  ['POST', `/api/admin/payments/${ID}/refund`, 'staff', async (c) => json(await kiosk.refundPayment(c.db, c.me.id, num(c.m[1]), c.body.note, { ...ctx(c), override: c.body.override === true }))],
   ['GET', '/api/admin/email', 'staff', async (c) => json(await email.outboxForStaff(c.db, { status: c.url.searchParams.get('status') || null }, c.env))],
   ['GET', '/api/admin/email/blocked', 'staff', async (c) => json(await email.blockedList(c.db))],
   ['POST', '/api/admin/email/unblock', 'staff', async (c) => json(await email.staffUnblock(c.db, c.me.id, c.body.email, c.body.note))],

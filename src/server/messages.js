@@ -48,6 +48,8 @@ export async function sendMessage(db, fromId, body = {}, now = new Date()) {
   const row = one(await db.query(
     `INSERT INTO messages (from_id, to_id, request_id, subject, body, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [fromId, toId, requestId, subject, text, now]));
+  // A personal message about a request reaches the sender at once, skipping the hour's wait (Liese, Dec 17).
+  if (requestId) await db.query(`UPDATE requests SET sender_sees_at = $2 WHERE id = $1 AND sender_id = $3 AND sender_sees_at > $2`, [requestId, now, toId]);
   await db.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'new_message', $2)`, [toId, JSON.stringify({ messageId: num(row.id) })]);
   return { messageId: num(row.id) };
 }
@@ -101,7 +103,18 @@ export async function conditions(db, memberId) {
   return { homeSmokeFree: m.home_smoke_free, homePetFree: m.home_pet_free, wantSmokeFree: m.want_smoke_free, wantPetFree: m.want_pet_free, note: m.condition_note, signature: m.forum_signature };
 }
 
+/** Requestor Conditions notes state a condition, short and clear. They must not ask the sender to get in
+ *  touch or talk it over, and carry no contact details (Liese, Dec 17). */
+export function conditionNoteProblem(note) {
+  const t = String(note || '');
+  if (/[^\s@]+@[^\s@]+/.test(t) || /https?:|www\.|\.(com|net|org)\b/i.test(t) || /(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(t) || /(?<!\d)1?[2-9]\d{2}[2-9]\d{6}(?!\d)/.test(t)) return 'note_no_contact';
+  if (/\b(contact|e-?mail|text|call|message|pm|dm|reach|talk|discuss|chat|write)\s+(me|us)\b|\b(pm|dm|email|e-mail) (me|first)\b|\bsend me a message\b|\bget in touch\b|\blet me know\b|\bask me\b|\bwe can (talk|discuss)\b/i.test(t)) return 'note_no_discussion';
+  return null;
+}
+
 export async function setConditions(db, memberId, body = {}) {
+  const bad = conditionNoteProblem(body.note);
+  if (bad) throw new ClubError(bad);
   const tri = (v) => (v === true || v === false ? v : null);
   await db.query(
     `UPDATE members SET home_smoke_free = $2, home_pet_free = $3, want_smoke_free = $4, want_pet_free = $5, condition_note = $6, forum_signature = $7 WHERE id = $1`,
@@ -125,9 +138,9 @@ export function describeHome(m) {
 // ---------- Printable Wrapper ----------
 
 /** The address sheet for a book the sender has said yes to. Only the sender can print it. */
-export async function wrapper(db, memberId, requestId) {
+export async function wrapper(db, memberId, requestId, now = new Date()) {
   const r = one(await db.query(
-    `SELECT r.id, r.status, r.sender_id, r.mail_by, w.title, w.author, e.format,
+    `SELECT r.id, r.status, r.sender_id, r.mail_by, r.sender_sees_at, w.title, w.author, e.format,
             rq.first_name || ' ' || rq.last_name AS to_name, ra.line1 AS to1, ra.line2 AS to2, ra.city AS tocity, ra.state AS tostate, ra.zip AS tozip, ra.military,
             sd.first_name || ' ' || sd.last_name AS from_name, sa.line1 AS f1, sa.line2 AS f2, sa.city AS fcity, sa.state AS fstate, sa.zip AS fzip
      FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
@@ -135,8 +148,11 @@ export async function wrapper(db, memberId, requestId) {
      LEFT JOIN member_addresses ra ON ra.member_id = r.requester_id LEFT JOIN member_addresses sa ON sa.member_id = r.sender_id
      WHERE r.id = $1`, [requestId]));
   if (!r || num(r.sender_id) !== memberId) throw new ClubError('not_found', 404);
+  if (r.status === 'requested' && r.sender_sees_at && new Date(r.sender_sees_at) > now) throw new ClubError('not_found', 404); // not visible to the sender yet
   if (!['accepted', 'mailed'].includes(r.status)) throw new ClubError('bad_status', 409);
   if (!r.to1) throw new ClubError('no_address', 409);
+  const seen = one(await db.query(`UPDATE requests SET address_viewed_at = coalesce(address_viewed_at, $2) WHERE id = $1 AND status IN ('accepted', 'mailed') RETURNING id`, [requestId, now]));
+  if (!seen) throw new ClubError('bad_status', 409); // printing the sheet counts: the requester can no longer cancel
   return {
     requestId: num(r.id), title: r.title, author: r.author, format: r.format, mailBy: r.mail_by ? String(r.mail_by instanceof Date ? r.mail_by.toISOString() : r.mail_by).slice(0, 10) : null,
     to: { name: r.to_name, line1: r.to1, line2: r.to2, city: r.tocity, state: r.tostate, zip: r.tozip, military: r.military },
@@ -160,7 +176,7 @@ export async function removeOwnPost(db, memberId, postId) {
   return { removed: true };
 }
 
-export async function searchForums(db, q) {
+export async function searchForums(db, q, signedIn = false) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
   if (!words.length) return [];
   const params = [];
@@ -168,7 +184,7 @@ export async function searchForums(db, q) {
   const rows = await db.query(
     `SELECT DISTINCT ON (t.id) t.id, t.title, f.name AS forum, p.body, p.created_at, ${name('m')} AS by
      FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id JOIN members m ON m.id = p.member_id
-     WHERE NOT p.hidden AND NOT t.hidden AND ${cond}
+     WHERE NOT p.hidden AND NOT t.hidden AND (${signedIn ? 'true' : 'NOT f.members_only'}) AND ${cond}
      ORDER BY t.id, p.created_at DESC LIMIT 30`, params);
   return rows.map((r) => ({ topicId: num(r.id), title: r.title, forum: r.forum, snippet: r.body.slice(0, 200), by: r.by, at: iso(r.created_at) }));
 }

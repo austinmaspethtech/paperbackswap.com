@@ -218,8 +218,9 @@ export async function importAll(db, files, { dryRun = true, now = new Date() } =
         const requested = date(get(r, 'requested')) || now, accepted = date(get(r, 'accepted')), mailed = date(get(r, 'mailed'));
         const copy = one(await t.query(`INSERT INTO posted_copies (member_id, isbn, posted_at) VALUES ($1, $2, $3) RETURNING id`, [sd, isbn, requested.toISOString()]));
         const mailBy = accepted ? new Date(accepted.getTime() + 5 * 864e5).toISOString().slice(0, 10) : null;
-        await t.query(`INSERT INTO requests (copy_id, requester_id, sender_id, status, credits_held, requested_at, accepted_at, mail_by, mailed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [copy.id, rq, sd, status, Number(get(r, 'credits')) === 2 ? 2 : 1, requested.toISOString(), accepted?.toISOString() || null, mailBy, mailed?.toISOString() || null]);
+        await t.query(`INSERT INTO requests (copy_id, requester_id, sender_id, status, credits_held, requested_at, accepted_at, mail_by, mailed_at, address_viewed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [copy.id, rq, sd, status, Number(get(r, 'credits')) === 2 ? 2 : 1, requested.toISOString(), accepted?.toISOString() || null, mailBy, mailed?.toISOString() || null,
+           ['accepted', 'mailed'].includes(status) ? (accepted || requested).toISOString() : null]); // already accepted on the old site: the address was out
         reqs++;
       }
       report.counts.open_requests = reqs;

@@ -22,6 +22,13 @@ export const PRICES = {
   kioskFee: 0.5, // flat fee on each Kiosk purchase, including PBS Market (club-rules.md)
 };
 
+// Liese, Dec 17 (second email): a new request reaches the sender after an hour, so the requester can change their
+// mind; a personal message about it skips the wait.
+export const REQUEST_DELAY_MINUTES = 60;
+// A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then, as the
+// system action date nears, reminder emails go out and (no login) the system marks it received.
+export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2], minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
+
 export const DEADLINES = {
   respondDays: 4, // sender has 4 full days to accept (FAQ 257)
   mailByDaysAfterAccept: 5,
@@ -33,7 +40,9 @@ export const DEADLINES = {
 
 // Welcome Credits (the new-member bonus, reworked Dec 16): set aside at joining, added once the
 // member has posted 10 books AND their first mailed book has arrived. Details: src/lib/rewards.js.
-export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2, afterFirstMailing: true };
+// Liese, Dec 17: 2 Welcome Credits once a new member has posted 10 books; each comes with a Free Swap,
+// so the first two books cost nothing. No mailed-and-received book is needed first.
+export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2, freeSwaps: 2, afterFirstMailing: false };
 
 /** Credits a request costs: 1 per book, 2 for audiobooks on CD. */
 export function creditsFor(book) {
@@ -93,6 +102,9 @@ export function canAddWish(count, membership) {
 }
 
 /** Kiosk: price for buying n Book Credits. Returns null when not allowed. */
+/** What one Book Credit counts for when given to a school (the credit price, $5.00). */
+export const KIDS_CREDIT_CENTS = 500;
+
 export function creditPrice(n, boughtThisMonth = 0) {
   if (!Number.isInteger(n) || n < 1) return null;
   if (n + boughtThisMonth > PRICES.creditMonthlyMax) return null;
@@ -149,4 +161,14 @@ export function searchBooks(list, q, filters = {}) {
     const hay = `${b.title} ${b.author} ${b.genre}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
     return (words.length && words.every((w) => hay.includes(w))) || hay.replace(/ /g, '').includes(squashed);
   });
+}
+
+/** Membership refunds (Liese, Dec 17): cancel within 7 days of paying; the share given back depends on
+ *  how many Book Credits (requests) were used: none = all, one = half, two or more = nothing.
+ *  The share applies to the yearly fee only, not the Kiosk fee. Staff can override with a note. */
+export const MEMBERSHIP_REFUND = { windowDays: 7, shareByCreditsUsed: [1, 0.5, 0] };
+export function membershipRefundShare(daysSincePaid, creditsUsed) {
+  if (daysSincePaid > MEMBERSHIP_REFUND.windowDays) return 0;
+  const i = Math.min(Math.max(0, creditsUsed), MEMBERSHIP_REFUND.shareByCreditsUsed.length - 1);
+  return MEMBERSHIP_REFUND.shareByCreditsUsed[i];
 }

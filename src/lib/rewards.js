@@ -10,7 +10,7 @@ import { NEW_MEMBER_BONUS } from './rules.js';
 // - Mailing counts only when the other member marks the book received.
 // - "Helpful" and "Thank you" marks count only from established members (in the club 30+ days
 //   with at least one finished swap), never from yourself.
-// - The only Book Credits handed out are the Welcome Credits (after a verified first mailing) and
+// - The only Book Credits handed out are the Welcome Credits (after 10 books are posted) and
 //   Member of the Week (a staff pick). Both go through the ledger once, with a reason.
 
 /** Who may give a mark that counts toward someone else's Stamps. */
@@ -210,14 +210,14 @@ export function dailyPick(list, now = new Date()) {
  * 10 books posted, and a first book mailed that the other member marked received
  * (not "with a problem"), sent to an established member at a different address.
  */
-export const WELCOME = { credits: NEW_MEMBER_BONUS.credits, postAtLeast: NEW_MEMBER_BONUS.postAtLeast, requesterDaysInClub: 30 };
+export const WELCOME = { credits: NEW_MEMBER_BONUS.credits, freeSwaps: NEW_MEMBER_BONUS.freeSwaps, postAtLeast: NEW_MEMBER_BONUS.postAtLeast, requesterDaysInClub: 30 };
 
 /** Which Welcome Credit steps are done. Pure: the server fills in the facts. */
 export function welcomeSteps({ eligible, given, posted = 0, firstMailedOk = false } = {}) {
   if (!eligible) return { eligible: false };
   const steps = [
     { id: 'post', text: `Post ${WELCOME.postAtLeast} books to your Bookshelf`, done: n(posted) >= WELCOME.postAtLeast, have: Math.min(n(posted), WELCOME.postAtLeast), of: WELCOME.postAtLeast },
-    { id: 'mail', text: 'Mail your first book, and have the member mark it received', done: !!firstMailedOk },
+    ...(NEW_MEMBER_BONUS.afterFirstMailing ? [{ id: 'mail', text: 'Mail your first book, and have the member mark it received', done: !!firstMailedOk }] : []),
   ];
-  return { eligible: true, given: !!given, credits: WELCOME.credits, steps, ready: !given && steps.every((s) => s.done) };
+  return { eligible: true, given: !!given, credits: WELCOME.credits, freeSwaps: WELCOME.freeSwaps, steps, ready: !given && steps.every((s) => s.done) };
 }

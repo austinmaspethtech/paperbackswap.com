@@ -8,7 +8,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
 <Base title="Kiosk" current="/member-card/">
   <h1>Kiosk</h1>
   <p class="lead">Memberships, Book Credits and PBS Money. Pay by card or from your PBS Money.</p>
-  <p class="muted">Each purchase has a {fee}¢ Kiosk fee. <span data-mode></span></p>
+  <p class="muted">Each purchase by card has a {fee}¢ Kiosk fee. Paying from PBS Money has no Kiosk fee. <span data-mode></span></p>
   <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
   <p class="notice" data-mine hidden></p>
 
@@ -50,7 +50,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
       <p><button type="button" class="btn btn-plain" data-buy="box_o_books">Box-O-Books, ${PRICES.boxOBooksYear.toFixed(2)}</button></p>
       <p><strong>Book Journal</strong>, ${PRICES.bookJournalYear.toFixed(2)} a year: a private log of what you’ve read. <span data-svc="book_journal"></span></p>
       <p><button type="button" class="btn btn-plain" data-buy="book_journal">Book Journal, ${PRICES.bookJournalYear.toFixed(2)}</button></p>
-      <p><strong>Gift certificates</strong> for Book Credits, memberships or PBS Money. <a href={L('/gift/')}>Give one, or use one you were given</a></p>
+      <p><strong>Gift certificates</strong> for Book Credits or memberships. <a href={L('/gift/')}>Give one, or use one you were given</a></p>
     </section>
   </div>
 
@@ -113,15 +113,15 @@ const fee = Math.round(PRICES.kioskFee * 100);
       const d = describe(o);
       if (!d) { tell('You can buy between 1 and 30 credits a month.'); return; }
       pending = o;
-      let text = `${d[0]}: ${money(d[1])}, plus the ${FEE}¢ Kiosk fee. Total ${money(d[1] + FEE)}.`;
+      let text = `${d[0]}: ${money(d[1])}. By card, plus the ${FEE}¢ Kiosk fee: ${money(d[1] + FEE)}. From PBS Money, no Kiosk fee: ${money(d[1])}.`;
       if ((o.item === 'standard' || o.item === 'limited') && info.membership) text += ` It starts the day after your current membership ends.`;
       // A Limited member picking Standard: the $10 move makes them Standard today; $25 only starts after this year.
       const offerUpgrade = o.item === 'standard' && info.level === 'limited' && info.membership;
-      if (offerUpgrade) text = `You’re a Limited member until ${when(info.membership.endsOn)}. A Standard year for ${money(d[1])} (plus the ${FEE}¢ fee) would start after that. To be Standard today for the rest of this year, the move to Standard is $10.00.`;
+      if (offerUpgrade) text = `You’re a Limited member until ${when(info.membership.endsOn)}. A Standard year for ${money(d[1])} (plus the ${FEE}¢ fee if you pay by card) would start after that. To be Standard today for the rest of this year, the move to Standard is $10.00.`;
       $('[data-confirm-upgrade]').hidden = !offerUpgrade;
       $('[data-confirm-msg]').textContent = '';
       $('[data-confirm-text]').textContent = text;
-      const total = d[1] + FEE, have = info.balances.moneyCents;
+      const total = d[1], have = info.balances.moneyCents; // no Kiosk fee from PBS Money
       const pm = $('[data-pay="money"]');
       pm.hidden = o.item === 'money';
       pm.disabled = have < total;
@@ -159,7 +159,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     const modeText = { 'stand-in': 'Test site: card payments use a pretend test card. No money changes hands.', 'stripe-test': 'Test site: cards go through Stripe’s test mode. Use the test card 4242 4242 4242 4242. No money changes hands.' }[info.payWithCard] || '';
     $('[data-mode]').textContent = modeText;
     $('[data-pay="card"]').hidden = !['stand-in', 'stripe-test', 'stripe-live'].includes(info.payWithCard);
-    $('[data-receipts]').innerHTML = info.receipts.map((x) => `<tr><td>${x.id}</td><td>${when(x.paidAt || x.createdAt)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${x.status === 'paid' ? (x.method === 'pbs_money' ? 'PBS Money' : x.method === 'test_card' ? 'Test card' : 'Card') : x.status === 'refunded' ? 'Refunded' : 'Waiting'}</td></tr>`).join('');
+    $('[data-receipts]').innerHTML = info.receipts.map((x) => `<tr><td>${x.id}</td><td>${when(x.paidAt || x.createdAt)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${x.status === 'paid' ? (x.method === 'pbs_money' ? 'PBS Money' : x.method === 'test_card' ? 'Test card' : 'Card') : x.status === 'refunded' ? (x.refundedCents != null && x.refundedCents < x.totalCents ? `Refunded ${money(x.refundedCents)}` : 'Refunded') : 'Waiting'}</td></tr>`).join('');
     $('[data-receipts-box]').hidden = !info.receipts.length;
   }
 

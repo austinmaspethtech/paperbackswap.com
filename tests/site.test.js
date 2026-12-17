@@ -1,7 +1,7 @@
 // Member Card, Wish List, Bookshelf, Community, Help and staff tools against in-memory Postgres. Sample data only.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
-import { requestCopy, moveRequestTo, addWish, offerCopy } from '../src/server/club.js';
+import { requestCopy, moveRequestTo, addWish, offerCopy, viewAddress } from '../src/server/club.js';
 import { myRequests, myWishes, changeWish, myShelf, postBook, removeFromShelf } from '../src/server/member.js';
 import { forums, topics, topic, newTopic, reply, askTeam } from '../src/server/community.js';
 import * as admin from '../src/server/admin.js';
@@ -25,6 +25,9 @@ describe('Member Card', () => {
     expect(s.toSend[0]).toMatchObject({ title: 'Sample Title', to: 'Sample', shipTo: null, answerBy: '2026-12-14T15:00:00.000Z' });
     expect((await myRequests(h.db, reader)).toMe[0]).toMatchObject({ status: 'requested', from: 'Sample' });
     await moveRequestTo(h.db, sender, requestId, 'accepted', T0);
+    s = await myRequests(h.db, sender);
+    expect(s.toSend[0]).toMatchObject({ shipTo: null, addressHidden: true }); // the sender opens it on purpose
+    await viewAddress(h.db, sender, requestId, T0);
     s = await myRequests(h.db, sender);
     expect(s.toSend[0].shipTo).toMatchObject({ line1: '1 Sample Lane', zip: '30000' });
     await moveRequestTo(h.db, sender, requestId, 'mailed', T0);

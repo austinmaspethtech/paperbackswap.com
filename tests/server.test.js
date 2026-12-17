@@ -141,7 +141,9 @@ describe('Wish List offers', () => {
     const r1 = await offerCopy(h.db, copy, T0);
     expect(r1.memberId).toBe(first);
     await answerOffer(h.db, first, r1.offerId, 'not_now', T0);
-    expect(await placeInLine(h.db, first, workId)).toBe(1); // keeps the wish and the place
+    const [kept] = await h.db.query(`SELECT on_hold, added_at FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    expect(kept).toBeTruthy(); // keeps the wish and its date (the place in line)
+    expect((await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]))[0].on_hold).toBe(true); // and puts it on hold
     const [o2] = await h.db.query(`SELECT id, member_id FROM wish_offers WHERE status = 'open'`);
     expect(Number(o2.member_id)).toBe(second);
     await answerOffer(h.db, second, Number(o2.id), 'decline', T0);
@@ -149,9 +151,47 @@ describe('Wish List offers', () => {
     const [o3] = await h.db.query(`SELECT id, member_id FROM wish_offers WHERE status = 'open'`);
     expect(Number(o3.member_id)).toBe(third);
     expect((await sweep(h.db, hours(49))).expiredOffers).toBe(1);
+    expect(await placeInLine(h.db, third, workId)).toBeNull(); // not answering in 48 hours takes it off the list too (Liese, Dec 17)
     // Everyone in line has had a turn with this copy, so it waits on the shelf.
     expect(await h.db.query(`SELECT 1 FROM wish_offers WHERE status = 'open'`)).toHaveLength(0);
     await expect(answerOffer(h.db, third, Number(o3.id), 'accept', hours(50))).rejects.toEqual(err('offer_closed'));
+  });
+
+  it('Not Now withdraws a second open offer for the same wish, so the held wish survives', async () => {
+    const { s, first, workId, isbn } = await line();
+    const { offerCopy } = await import('../src/server/club.js');
+    const c1 = await h.post(s, isbn), c2 = await h.post(s, isbn);
+    const o1 = await offerCopy(h.db, c1, T0);
+    await offerCopy(h.db, c2, T0);
+    await answerOffer(h.db, first, o1.offerId, 'not_now', T0);
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE copy_id = $1 AND member_id = $2`, [c2, first]))[0].status).toBe('withdrawn');
+    const next = await h.db.query(`SELECT member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [c2]);
+    expect(next).toHaveLength(1);
+    expect(Number(next[0].member_id)).not.toBe(first); // passed on to someone else
+    await sweep(h.db, hours(49));
+    const [w] = await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    expect(w.on_hold).toBe(true); // still there, on hold
+  });
+
+  it('a manual hold or Vacation Hold with an offer open keeps the wish when the offer would have expired', async () => {
+    const { changeWish } = await import('../src/server/member.js');
+    const { setVacation } = await import('../src/server/account.js');
+    const { offerCopy } = await import('../src/server/club.js');
+    const { s, first, workId, isbn } = await line();
+    const o1 = await offerCopy(h.db, await h.post(s, isbn), T0);
+    const [wish] = await h.db.query(`SELECT id FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    await changeWish(h.db, first, Number(wish.id), { onHold: true }, T0);
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE id = $1`, [o1.offerId]))[0].status).toBe('withdrawn');
+    await sweep(h.db, hours(49));
+    expect(await h.db.query(`SELECT 1 FROM wishes WHERE id = $1`, [wish.id])).toHaveLength(1);
+
+    await changeWish(h.db, first, Number(wish.id), { onHold: false }, hours(50));
+    const o2 = await offerCopy(h.db, await h.post(s, isbn), hours(50));
+    expect(o2.memberId).toBe(first);
+    await setVacation(h.db, first, true, hours(51));
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE id = $1`, [o2.offerId]))[0].status).toBe('withdrawn');
+    await sweep(h.db, hours(120));
+    expect(await h.db.query(`SELECT 1 FROM wishes WHERE id = $1`, [wish.id])).toHaveLength(1);
   });
 
   it('accepting an offer orders the book and removes the wish', async () => {

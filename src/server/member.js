@@ -13,18 +13,18 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 const day = (d) => (d ? (typeof d === 'string' ? d.slice(0, 10) : new Date(d).toISOString().slice(0, 10)) : null);
 
 /** Requests to answer and mail (as sender) and books on the way (as requester). */
-export async function myRequests(db, memberId) {
+export async function myRequests(db, memberId, now = new Date()) {
   const rows = await db.query(
-    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held, r.requester_note, r.mail_note,
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held, r.requester_note, r.mail_note, r.sender_sees_at, r.address_viewed_at,
             w.title, w.author, e.isbn,
             rq.first_name AS rq_first, rq.nickname AS rq_nick, sd.first_name AS sd_first, sd.nickname AS sd_nick,
             rq.want_smoke_free, rq.want_pet_free, rq.condition_note, sd.home_smoke_free, sd.home_pet_free,
             CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN rq.first_name || ' ' || rq.last_name END AS ship_name,
-            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.line1 END AS line1,
-            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.line2 END AS line2,
-            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.city END AS city,
-            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.state END AS state,
-            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' THEN a.zip END AS zip
+            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' AND r.address_viewed_at IS NOT NULL THEN a.line1 END AS line1,
+            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' AND r.address_viewed_at IS NOT NULL THEN a.line2 END AS line2,
+            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' AND r.address_viewed_at IS NOT NULL THEN a.city END AS city,
+            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' AND r.address_viewed_at IS NOT NULL THEN a.state END AS state,
+            CASE WHEN r.sender_id = $1 AND r.status = 'accepted' AND r.address_viewed_at IS NOT NULL THEN a.zip END AS zip
      FROM requests r
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      JOIN members rq ON rq.id = r.requester_id JOIN members sd ON sd.id = r.sender_id
@@ -32,9 +32,12 @@ export async function myRequests(db, memberId) {
      WHERE (r.sender_id = $1 AND r.status IN ('requested', 'accepted', 'mailed'))
         OR (r.requester_id = $1 AND r.status IN ('requested', 'accepted', 'mailed'))
      ORDER BY r.requested_at`, [memberId]);
+  // A new request reaches the sender an hour after it's made (Liese, Dec 17), so the requester can change their mind.
+  const hidden = (r) => num(r.sender_id) === memberId && r.status === 'requested' && r.sender_sees_at && new Date(r.sender_sees_at) > now;
   const toSend = [];
   const toMe = [];
   for (const r of rows) {
+    if (hidden(r)) continue;
     const base = { id: num(r.id), status: r.status, title: r.title, author: r.author, isbn: r.isbn, requestedAt: iso(r.requested_at), requesterNote: r.requester_note, mailNote: r.mail_note };
     if (num(r.sender_id) === memberId) {
       toSend.push({
@@ -42,10 +45,11 @@ export async function myRequests(db, memberId) {
         answerBy: iso(new Date(new Date(r.requested_at).getTime() + DEADLINES.respondDays * 864e5)),
         mailBy: day(r.mail_by), mailedAt: iso(r.mailed_at), tracking: r.tracking,
         wants: describeHome({ want_smoke_free: r.want_smoke_free, want_pet_free: r.want_pet_free, condition_note: r.condition_note }),
+        addressHidden: r.status === 'accepted' && !r.address_viewed_at,
         shipTo: r.line1 ? { name: r.ship_name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null,
       });
     } else {
-      toMe.push({ ...base, from: name(r, 'sd'), mailedAt: iso(r.mailed_at), tracking: r.tracking, senderHome: describeHome({ home_smoke_free: r.home_smoke_free, home_pet_free: r.home_pet_free }).home });
+      toMe.push({ ...base, from: name(r, 'sd'), reachesSenderAt: r.status === 'requested' && r.sender_sees_at && new Date(r.sender_sees_at) > now ? iso(r.sender_sees_at) : null, canCancel: !r.address_viewed_at, mailedAt: iso(r.mailed_at), tracking: r.tracking, senderHome: describeHome({ home_smoke_free: r.home_smoke_free, home_pet_free: r.home_pet_free }).home });
     }
   }
   return { toSend, toMe };
@@ -83,19 +87,25 @@ export async function changeWish(db, memberId, wishId, change, now = new Date())
     });
     return { removed: true };
   }
-  if (typeof change.onHold === 'boolean') await db.query(`UPDATE wishes SET on_hold = $2 WHERE id = $1`, [wishId, change.onHold]);
+  if (typeof change.onHold === 'boolean') {
+    await db.query(`UPDATE wishes SET on_hold = $2 WHERE id = $1`, [wishId, change.onHold]);
+    if (change.onHold) { // an open offer would otherwise run out and take the wish with it
+      const passOn = await db.query(`UPDATE wish_offers SET status = 'withdrawn', responded_at = $2 WHERE wish_id = $1 AND status = 'open' RETURNING copy_id`, [wishId, now]);
+      for (const x of passOn) await offerCopy(db, num(x.copy_id), now);
+    }
+  }
   if (typeof change.autoRequest === 'boolean') await db.query(`UPDATE wishes SET auto_request = $2 WHERE id = $1`, [wishId, change.autoRequest]);
   return { ok: true };
 }
 
 /** The member's Bookshelf: copies posted and not yet gone, with whether someone has asked. */
-export async function myShelf(db, memberId) {
+export async function myShelf(db, memberId, now = new Date()) {
   const rows = await db.query(
     `SELECT pc.id, pc.isbn, pc.condition_note, pc.posted_at, w.title, w.author,
-            (SELECT r.status FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed') LIMIT 1) AS req,
+            (SELECT r.status FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed') AND (r.status <> 'requested' OR r.sender_sees_at IS NULL OR r.sender_sees_at <= $2) LIMIT 1) AS req,
             (SELECT count(*)::int FROM wishes x WHERE x.work_id = w.id AND x.member_id <> $1) AS wishers
      FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
-     WHERE pc.member_id = $1 AND pc.removed_at IS NULL ORDER BY pc.posted_at DESC`, [memberId]);
+     WHERE pc.member_id = $1 AND pc.removed_at IS NULL ORDER BY pc.posted_at DESC`, [memberId, now]);
   return rows.map((r) => ({ id: num(r.id), isbn: r.isbn, title: r.title, author: r.author, note: r.condition_note, postedOn: day(r.posted_at), requested: r.req, wishers: r.wishers }));
 }
 

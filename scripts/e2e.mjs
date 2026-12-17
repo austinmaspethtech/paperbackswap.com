@@ -161,13 +161,17 @@ try {
   await page.waitForSelector('text=Thank you.');
   check('giving works', true);
 
+  await db.query(`UPDATE requests SET sender_sees_at = now() - interval '1 minute'`); // requests reach the sender after an hour
   await signOut();
   await signIn('SampleSam'); // sign in by nickname (Liese's review)
   await go('member-card/');
   check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
+  await page.waitForSelector('[data-show-address]');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-show-address]');
   await page.waitForSelector('text=Print the Wrapper');
-  check('sender sees the address after yes', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
+  check('sender sees the address after opening it', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
   await page.click('[data-to="mailed"]');
   await page.waitForSelector('text=has been told it’s on the way');
   check('mailed book stays on the sender’s card', (await text('[data-live-tosend]')).includes('Waiting for SampleRosa'));
@@ -180,11 +184,11 @@ try {
   check('message sends by nickname', true);
 
   // Kiosk, Printable Postage, gift certificates and email choices (test mode stand-ins).
-  await db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 2000, 'opening_balance')`, [sam]);
+  await db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 5000, 'opening_balance')`, [sam]);
   await go('kiosk/');
   await page.waitForSelector('[data-mine]:not([hidden])');
   await page.click('[data-buy=credits]');
-  check('Kiosk shows the total with the fee', (await text('[data-confirm-text]')).includes('Total $15.05'));
+  check('Kiosk shows the total with the fee', (await text('[data-confirm-text]')).includes('$15.05'));
   await Promise.all([page.waitForURL(/test-checkout/), page.click('[data-pay=card]')]);
   await settle();
   await page.waitForSelector('[data-actions]:not([hidden])');
@@ -208,8 +212,7 @@ try {
   check('Printable Postage buys a test label and the scan marks it mailed', (await db.query(`SELECT status FROM requests WHERE id = $1`, [pr]))[0].status === 'mailed');
 
   await go('gift/');
-  await page.selectOption('#kind', 'money');
-  await page.selectOption('#gamt', '1000');
+  await page.selectOption('#kind', 'credits_5');
   await page.fill('#toEmail', 'sample-friend@example.test');
   await page.fill('#fromName', 'Sample Sam');
   await page.click('[data-give] [data-pay=money]');
@@ -222,10 +225,10 @@ try {
 
   await go('email/');
   await page.waitForSelector('[data-choices-box]:not([hidden])');
-  await page.uncheck('#c-digest_email');
+  await page.check('#c-digest_email'); // the Daily Digest starts off
   await page.click('[data-choices] button');
   await page.waitForSelector('text=Saved.');
-  check('email choices save', (await db.query(`SELECT digest_email FROM members WHERE id = $1`, [sam]))[0].digest_email === false);
+  check('email choices save', (await db.query(`SELECT digest_email FROM members WHERE id = $1`, [sam]))[0].digest_email === true);
 
   await go('staff-money/');
   await page.waitForSelector('[data-staff]:not([hidden])');

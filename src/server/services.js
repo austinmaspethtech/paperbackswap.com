@@ -173,10 +173,13 @@ export async function withdrawListing(db, memberId, listingId) {
 
 export async function journal(db, memberId, now = new Date()) {
   await needService(db, memberId, 'book_journal', now);
-  const rows = await db.query(`SELECT id, title, author, finished_on, rating, notes FROM journal_entries WHERE member_id = $1 ORDER BY finished_on DESC NULLS LAST, id DESC LIMIT 500`, [memberId]);
+  const rows = await db.query(`SELECT id, title, author, finished_on, rating, notes, location, lent_to, lent_on FROM journal_entries WHERE member_id = $1 ORDER BY finished_on DESC NULLS LAST, id DESC LIMIT 5000`, [memberId]);
   const year = String(now.getUTCFullYear());
   return {
-    entries: rows.map((r) => ({ id: num(r.id), title: r.title, author: r.author, finishedOn: r.finished_on ? String(day(r.finished_on)) : null, rating: r.rating, notes: r.notes })),
+    entries: rows.map((r) => ({ id: num(r.id), title: r.title, author: r.author, finishedOn: r.finished_on ? String(day(r.finished_on)) : null, rating: r.rating, notes: r.notes,
+      location: r.location, lentTo: r.lent_to, lentOn: r.lent_on ? String(day(r.lent_on)) : null })),
+    locations: [...new Set(rows.map((r) => r.location).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    lentOut: rows.filter((r) => r.lent_to).length,
     thisYear: rows.filter((r) => r.finished_on && day(r.finished_on).startsWith(year)).length,
   };
 }
@@ -193,9 +196,26 @@ export async function addJournalEntry(db, memberId, e, lookup = {}, now = new Da
   const rating = e.rating == null || e.rating === '' ? null : Number(e.rating);
   if (rating != null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) throw new ClubError('bad_amount');
   const finished = e.finishedOn && /^\d{4}-\d{2}-\d{2}$/.test(e.finishedOn) ? e.finishedOn : null;
-  const r = one(await db.query(`INSERT INTO journal_entries (member_id, work_id, title, author, finished_on, rating, notes, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [memberId, workId, title, author, finished, rating, clean(e.notes, 5000) || null, now]));
+  const lentTo = clean(e.lentTo, 80) || null;
+  const r = one(await db.query(`INSERT INTO journal_entries (member_id, work_id, title, author, finished_on, rating, notes, location, lent_to, lent_on, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [memberId, workId, title, author, finished, rating, clean(e.notes, 5000) || null, clean(e.location, 80) || null, lentTo, lentTo ? now : null, now]));
   return { entryId: num(r.id) };
+}
+
+/** Move a book to another spot in the house, lend it to someone, or mark it back home. Private to the member. */
+export async function updateJournalEntry(db, memberId, id, patch = {}, now = new Date()) {
+  await needService(db, memberId, 'book_journal', now);
+  const sets = [], args = [id, memberId];
+  if ('location' in patch) { args.push(clean(patch.location, 80) || null); sets.push(`location = $${args.length}`); }
+  if ('lentTo' in patch) {
+    const who = clean(patch.lentTo, 80) || null;
+    args.push(who); sets.push(`lent_to = $${args.length}`);
+    args.push(who ? now : null); sets.push(`lent_on = $${args.length}`);
+  }
+  if (!sets.length) throw new ClubError('bad_request');
+  const r = await db.query(`UPDATE journal_entries SET ${sets.join(', ')} WHERE id = $1 AND member_id = $2 RETURNING id`, args);
+  if (!r.length) throw new ClubError('not_found', 404);
+  return { updated: true };
 }
 
 export async function removeJournalEntry(db, memberId, id) {
@@ -206,7 +226,8 @@ export async function removeJournalEntry(db, memberId, id) {
 
 // ---------- PBS Market ----------
 
-const FEE = Math.round(PRICES.kioskFee * 100);
+// Market orders are paid from PBS Money, and the 50¢ Kiosk fee isn't charged on PBS Money (Liese, Dec 17).
+const FEE = 0;
 
 export async function marketItems(db) {
   const rows = await db.query(`SELECT id, isbn, title, author, kind, price_cents, stock, blurb FROM market_items WHERE active AND stock > 0 ORDER BY kind, title LIMIT 200`);
@@ -227,7 +248,7 @@ export async function buyMarketItem(db, memberId, itemId, quantity = 1, now = ne
     const o = one(await t.query(`INSERT INTO market_orders (member_id, item_id, quantity, price_cents, fee_cents, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [memberId, itemId, q, item.price_cents, FEE, now]));
     await t.query(`UPDATE market_items SET stock = stock - $2 WHERE id = $1`, [itemId, q]);
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'market_purchase', $3)`, [memberId, -item.price_cents * q, o.id]);
-    await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'kiosk_fee', $3)`, [memberId, -FEE, o.id]);
+    if (FEE) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'kiosk_fee', $3)`, [memberId, -FEE, o.id]);
     return { orderId: num(o.id), totalCents: total };
   });
 }

@@ -175,3 +175,62 @@ Austin asked for 12 third-party Claude skills (repos checked at: taste-skill 952
 - The Reading Lamp is now a near-black page (#0E0F11) with off-white text (#ECEEF0, not pure white, to avoid glare), PBS blues lifted for the dark (headings #8FBCEE, links #9DC8FF) and neutral dark-grey panels. The old brown tones are gone. Austin: "it just goes like a weird brown... the background should be a black".
 - A faint warm glow comes in from every screen edge, a little stronger from the top-left, like a lamp beside the computer. It is dim amber-orange, not yellow, sits over the page without catching clicks, and turns off for print, high-contrast and forced-colors settings.
 - `npm run check` now reads the Lamp colors straight from `theme.css` and checks each pair both plain and under the glow, so the check can't drift from the theme.
+
+## 2026-12-17 (Liese's answers 1-14, C36) [Builder; rules as the system works today]
+Built (her answers):
+- **Welcome Credits**: 2 Book Credits and 2 Free Swaps when the 10th book is posted. No mailed or received book is needed first.
+- **Not Now** keeps the place, puts the wish on hold, and works once per book. Declining a wish-list offer removes the wish. An unanswered 48-hour offer also removes it.
+- **Limited**: each paid Limited year grants 30 Free Swaps. They don't reset on the membership date and unused ones carry over.
+- **Kiosk fee** (50 cents) is on every card purchase whatever is in the cart, and not on anything paid with PBS Money (so the PBS Market has none).
+- **No PBS Money gift certificates.** Gift certificates never expire.
+- **Membership refunds**: within 7 days of paying, none of the Book Credits used = full refund, 1 used = 50% of the yearly fee, 2 or more = nothing, none after 7 days. The Kiosk fee comes back only with a full refund. Unspent Free Swaps from a Limited year are taken back (up to 30). Staff can refund in full anyway, with a note. Closing an account: balances are not refunded, but a member may ask for a transfer to another member.
+- **Requestor Conditions** notes can't ask for contact or discussion and can't hold emails, phone numbers or links. A sender may decline a request for any reason.
+- **Daily Digest and offer emails start off** for new members (migration 023); nobody's saved choice changed.
+- **Registration promise** is 18+, a US-mail area, no previous account, will mail books on request, will mark received promptly. Condition is shown when posting: not an ARC, no writing or highlighting on text pages, no liquid damage, not excessively worn ("readable" is not a criterion).
+- Already matched, nothing to change: a problem report still credits the sender (the requester can ask for a refund); Wish List is date order with no points ranking; printable postage fee is waived once a month for Standard and once a quarter for Limited, and postage is paid only from PBS Money.
+Reviewer round 1 fixes: the refund counts Book Credits (not ledger rows) used on requests since paying; a part refund records `refunded_cents` (migration 151) and the member email, report and Staff Desk show it; Not Now and a manual hold withdraw other open offers on that wish and an expired offer never deletes a held wish.
+Round 2-3 fixes: Vacation Hold withdraws open offers and passes the copies on, and an expired offer never removes the wish of a member on vacation. Known and accepted: a copy passed on this way isn't offered to that member again when they un-hold (the wish keeps its place; they can request from the book page); a hold during an open offer doesn't use up Not Now (question in questions.md); a few stale comments in rules.js and rewards.js are left for a cleanup.
+Not built (gaps): Instant Credit (when built, a lost book must not take the credit back); Directed Delivery and requesting several copies, for both Limited and Standard.
+PROPOSED by Liese, NOT BUILT (her bracketed suggestions; Austin decides):
+- An unanswered 48-hour offer should act like Not Now (keep the place, hold the wish) instead of removing the wish.
+- Limited's 30 Free Swaps should expire with the membership.
+- We should sell PBS Money gift certificates.
+- Daily Digest and offer emails should be on by default, with an opt-out after members choose favorite genres.
+- Not Now once per ISBN (the site counts once per work).
+
+## 2026-12-17 (Liese's second email, questions 1-5) [Builder; rules as the system works today]
+Built:
+- **A new request reaches the sender an hour later** (migration 024, `requests.sender_sees_at`). The requester sees when, and can cancel or add books first. A personal message about the request skips the wait. The sender's list, counts and Daily Digest all wait.
+- **No cancel once the sender opens or prints the address.** The new site has no "printed" status, so the equivalent is `address_viewed_at`: set when the sender chooses Show address (the Member Card now asks first), prints the Wrapper, or buys Printable Postage. After that the requester gets `address_printed` and the button goes away. Staff can still cancel.
+- **A book nobody marks received is lost, no credit.** The exception for an inactive requester is built: if they haven't been seen for 14 days, they get a login reminder 7 and 2 days before the decision day; if they still haven't logged in on that day, the system marks it received (`received_by_system`) and the sender is credited.
+- **A lost book with other copies available goes on the Reminder List**, not the Wish List; with none available it goes back on the Wish List in its old place.
+- Already matched: one Free Swap per Printable Postage package (given to Limited members when the label is bought, taken back if it's voided; Standard members don't use Free Swaps).
+PROPOSED by Liese, NOT BUILT:
+- A sender button "the requestor asked me to cancel this", acting like staff's requestor cancel (the book returns to the sender's shelf, the request is canceled). For a sender who printed postage, it must tell them to ask the team for a postage refund. Members can't cancel printed postage because of fraud.
+Not built (gaps):
+- **Instant (guaranteed) credit**: the sender is credited when marking mailed with Printable Postage, even if the book is lost later; only for senders with good sending records.
+- **Adding more books to a request** during the hour so the sender gets one request for all of them.
+- Review round 1 fixes: the sender can't accept or decline during the hidden hour (not found); reminders are at least 2 days apart and the system marks a book received only if a reminder went out at least 1.5 days before; opening the address is one gated statement (needs an address on file, sender, accepted); migration 024 also backfills `address_viewed_at` for requests already accepted.
+- Cutover note: imported members have no last-seen date, so they count as inactive until their first sign-in. When importing, carry the last login over (or stamp it at cutover) so the inactive-requester rule doesn't mark their books received. Imported accepted requests also need `address_viewed_at` set.
+- Known: the sender-side request emails (`request_to_answer` etc.) are not queued today; senders learn through the Member Card and Daily Digest. Not changed here.
+- Known and accepted (round 2): during the hidden hour a sender who tries to take a copy down still gets "someone has requested it" (and the account-closing preview counts it), rather than a silent cancel; the Bookshelf tag and the lists stay hidden. The importer stamps `address_viewed_at` on imported accepted and mailed requests. The adding-books-to-a-request idea is not built (see gaps above).
+
+## 2026-12-17 (Liese's third email: the six Dec 16 club-rule questions) [Builder; rules as the system works today]
+Checked against the site and built where it differed:
+- **Canceling gives back the Swap Fee (99 cents) or the Free Swap that request used**, along with the Book Credit. The same happens when the sender declines, the request runs out, the sender cancels, or the book is lost (any request that ends without the book arriving).
+- **The wish comes back with its original date**, so it keeps its place in line, on any of those endings. (A lost book that can be had from another copy goes on the Reminder List instead, per her second email.) A copy is never offered straight back to a member whose request for it already ended.
+- **System action date.** The mailed date is day one, so a book is declared lost (or marked received for an inactive requester) on day 26, or day 35 if either member is outside the lower 48 (`systemActionDate`). Before, the site acted a day or two later.
+Already matched: Limited's 30 Free Swaps never reset (30 tokens per paid year); wish offers last 48 hours and an unanswered one removes the wish and passes the copy on.
+Not built (gap): **Directed Delivery** for Limited and Standard: the request goes to the closest, quickest-to-respond sender with the best sending record. It needs a sender ranking and a way to measure distance; it is the largest remaining gap from Liese's answers.
+Known: a late arrival (marked received after it was declared lost) does not take the refunded Swap Fee back. 
+PROPOSED by Liese, NOT BUILT (repeated from her earlier email): Limited's 30 Free Swaps should expire with the membership year and need a renewal to get 30 more; a missed Wish List offer should put the wish on hold (with its original date) instead of removing it.
+Review fixes: a restored wish is offered any copy already on the shelf; a late arrival removes the wish or Reminder List entry the loss put back. Known: a restored wish comes back with default settings (not on hold, auto-request off, any format) and isn't checked against the wish limit (it only ever returns what the member already had); the day-26 day is a UTC day; imported open requests have no fee rows, so a cancel after cutover gives no fee back unless the import records them.
+
+## 2026-12-17 (Liese's fourth email: answers 15-19) [Builder; as the system works today]
+- **Forums.** Added The Book Bazaar and Current Affairs and Politics (migration 025). Politics is members-only: guests get a 403 on its topics and topic pages, and it is left out of forum search for guests (it is also noindex like the rest of the test site). Politics is allowed only there, with a relaxed courtesy rule (community page rule text). Which other forums are members-only is Liese's call (questions.md); the flag is `forums.members_only`.
+- **Thank-you notes.** Liese: thanks belong in Mark Received, not a separate feature. Dropped the 60-day limit on the later note; the Mark Received thank-you step stays and the note can still be sent from My History without a deadline.
+- **Nicknames are permanent and unique.** Members can set one once (blank, imported) but never change it; staff change one on request from the Staff Desk (logged as `set_nickname`, needs a reason).
+- **Book Journal** is now a private house catalogue: where each book is kept, who it is lent to and since when (migration 027), with a location filter and a "lent out" list. It is still the $8 a year service.
+- **Books for Schools** replaces Books for Kids: gifts of Book Credits or PBS Money toward a vetted school's goal, PBS buys new books at the goal, no mailing, no receiving address. A credit is worth $5 toward a goal (the credit price). Yearly apples on the member page. Details: docs/features/books-for-kids.md.
+- PROPOSED by Liese, NOT BUILT: none new in this email (apples were her "would be great" and are built).
+- Review fixes (fourth email): the members-only Politics forum is hidden from guests on every public path: forum topics, topic, forum search, Home "talking about", Hot Topic (including staff picks) and its photos (404 for guests, private cache). Members-only checks now default to guest. A school that already holds gifts can't be closed or declined until books are bought; approving needs a goal; "bought"/"delivered" can only be recorded once. The apple is an inline SVG, not an emoji. Gifts past a goal are still accepted until staff mark the books bought (excess question logged). Staff can't "change" a nickname to the same one. The Bazaar blurb is neutral (whether members may sell there is Liese's call).

@@ -229,12 +229,12 @@ const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`;
 export async function queueDigests(db, now = new Date()) {
   const rows = await db.query(
     `SELECT m.id,
-       (SELECT count(*)::int FROM requests WHERE sender_id = m.id AND status = 'requested') AS answer,
+       (SELECT count(*)::int FROM requests WHERE sender_id = m.id AND status = 'requested' AND (sender_sees_at IS NULL OR sender_sees_at <= $1)) AS answer,
        (SELECT count(*)::int FROM requests WHERE sender_id = m.id AND status = 'accepted') AS mail,
        (SELECT count(*)::int FROM requests WHERE requester_id = m.id AND status = 'mailed') AS coming,
        (SELECT count(*)::int FROM wish_offers WHERE member_id = m.id AND status = 'open') AS offers,
        (SELECT count(*)::int FROM messages WHERE to_id = m.id AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden) AS unread
-     FROM members m WHERE m.status = 'active' AND m.digest_email`);
+     FROM members m WHERE m.status = 'active' AND m.digest_email`, [now]);
   let n = 0;
   for (const r of rows) {
     const items = [];

@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as kiosk from '../src/server/kiosk.js';
+import { MEMBERSHIPS } from '../src/lib/rules.js';
 import * as postage from '../src/server/postage.js';
 import * as email from '../src/server/email.js';
 import { requestCopy, moveRequestTo } from '../src/server/club.js';
@@ -78,7 +79,7 @@ describe('Kiosk: Book Credits', () => {
     const a = await h.member('a', { moneyCents: 600 });
     const r = await kiosk.startCheckout(h.db, a, { item: 'credits', quantity: 1, payWith: 'money' }, opts);
     expect(r.paid).toBe(true);
-    expect(await h.credits(a)).toMatchObject({ credits: 1, moneyCents: 50 });
+    expect(await h.credits(a)).toMatchObject({ credits: 1, moneyCents: 100 });
     await expect(kiosk.startCheckout(h.db, a, { item: 'credits', quantity: 1, payWith: 'money' }, opts)).rejects.toEqual(err('not_enough_money_kiosk'));
     await expect(kiosk.startCheckout(h.db, a, { item: 'money', amountCents: 1000, payWith: 'money' }, opts)).rejects.toEqual(err('bad_request'));
   });
@@ -220,15 +221,14 @@ describe('gift certificates', () => {
     expect(JSON.stringify(after.data)).not.toContain(code);
   });
 
-  it('gives a year of membership or PBS Money', async () => {
+  it('gives a year of membership, and does not sell PBS Money gift certificates', async () => {
     const buyer = await h.member('buyer');
     const friend = await h.member('friend', { level: 'alacarte' });
-    await payByTestCard(buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } });
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } }, opts)).rejects.toEqual(err('bad_request'));
     await payByTestCard(buyer, { item: 'gift', gift: { kind: 'standard_year', toEmail: 'x@example.test', fromName: 'B' } });
     const codes = (await outbox('gift_certificate')).map((g) => (typeof g.data === 'string' ? JSON.parse(g.data) : g.data).code);
     await kiosk.redeemGift(h.db, friend, codes[0], T0);
-    await kiosk.redeemGift(h.db, friend, codes[1], T0);
-    expect((await h.credits(friend)).moneyCents).toBe(1500);
+    expect((await h.credits(friend)).moneyCents).toBe(0);
     expect((await h.db.query(`SELECT level, source FROM memberships WHERE member_id = $1`, [friend]))[0]).toEqual({ level: 'standard', source: 'gift' });
   });
 
@@ -441,11 +441,12 @@ describe('email', () => {
     const sender = await h.member('sender');
     const reader = await h.member('reader', { credits: 1 });
     await h.member('quiet');
+    await h.db.query(`UPDATE members SET digest_email = true WHERE id = $1`, [sender]); // off until a member turns it on
     const { isbn } = await h.work('Birdie');
     const r = (await requestCopy(h.db, reader, await h.post(sender, isbn), T0)).requestId;
-    expect(await email.queueDigests(h.db, T0)).toBe(1);
+    expect(await email.queueDigests(h.db, new Date(T0.getTime() + 61 * 60000))).toBe(1); // a new request waits an hour
     expect(await h.lastMail(sender, 'daily_digest')).toMatchObject({ items: ['1 request to answer'] });
-    await moveRequestTo(h.db, sender, r, 'accepted', T0);
+    await moveRequestTo(h.db, sender, r, 'accepted', new Date(T0.getTime() + 2 * 3600e3));
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 1, didItArrive: 0 });
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 0, didItArrive: 0 });
     await moveRequestTo(h.db, sender, r, 'mailed', days(4));
@@ -486,5 +487,84 @@ describe('every email the site queues has a template', () => {
     for (const m of sql.matchAll(/ELSE '([a-z_]+)' END/g)) used.add(m[1]);
     expect(used.size).toBeGreaterThan(15);
     expect([...used].filter((t) => !TEMPLATES[t])).toEqual([]);
+  });
+});
+
+describe('membership refund schedule (Liese, Dec 17)', () => {
+  const later = (d) => new Date(T0.getTime() + d * 86400e3 + 7200e3);
+  // A member pays for a year from PBS Money (so the refund shows in the ledger), then makes `n` real requests.
+  async function paidAndRequested(name, item, n, { credits = 5 } = {}) {
+    const a = await h.member(name, { moneyCents: 10000, credits });
+    const sender = await h.member(name + '-sender');
+    const r = await kiosk.startCheckout(h.db, a, { item, payWith: 'money' }, opts);
+    for (let i = 0; i < n; i++) {
+      const { isbn } = await h.work(`Sample ${name} ${i}`);
+      await requestCopy(h.db, a, await h.post(sender, isbn), new Date(T0.getTime() + 3600e3));
+    }
+    return { a, id: r.paymentId };
+  }
+  const row = async (id) => (await h.db.query(`SELECT status, refunded_cents FROM payments WHERE id = $1`, [id]))[0];
+
+  it('gives all back with no credits used, half the fee with one, nothing with two', async () => {
+    const staff = await h.member('staff');
+    const s0 = await paidAndRequested('zero', 'standard', 0);
+    await kiosk.refundPayment(h.db, staff, s0.id, 'Changed my mind', { ...opts, now: later(2) });
+    expect(Number((await row(s0.id)).refunded_cents)).toBe(2500);
+    expect((await h.credits(s0.a)).moneyCents).toBe(10000);
+
+    const s1 = await paidAndRequested('one', 'standard', 1);
+    const res = await kiosk.refundPayment(h.db, staff, s1.id, 'Changed my mind', { ...opts, now: later(2) });
+    expect(res.refundedCents).toBe(1250);
+    expect((await kiosk.paymentsForStaff(h.db, { memberId: s1.a }))[0]).toMatchObject({ refundedCents: 1250, totalCents: 2500 });
+    expect((await h.credits(s1.a)).moneyCents).toBe(10000 - 2500 + 1250);
+
+    const s2 = await paidAndRequested('two', 'standard', 2);
+    await expect(kiosk.refundPayment(h.db, staff, s2.id, 'Changed my mind', { ...opts, now: later(2) })).rejects.toEqual(err('no_refund_due'));
+    await kiosk.refundPayment(h.db, staff, s2.id, 'Staff exception', { ...opts, now: later(2), override: true });
+    expect(Number((await row(s2.id)).refunded_cents)).toBe(2500);
+    expect((await h.db.query(`SELECT note FROM staff_actions ORDER BY id DESC LIMIT 1`))[0].note).toContain('override');
+  });
+
+  it('counts a Limited member’s one request as one credit, not two', async () => {
+    const staff = await h.member('staff');
+    const l = await paidAndRequested('lim', 'limited', 1);
+    const res = await kiosk.refundPayment(h.db, staff, l.id, 'Changed my mind', { ...opts, now: later(1) });
+    expect(res.refundedCents).toBe(Math.round(MEMBERSHIPS.limited.price * 100 / 2));
+  });
+
+  it('counts an audiobook as two credits, and ignores requests closed from before paying', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('book', { moneyCents: 10000, credits: 5 });
+    const sender = await h.member('sender2');
+    const { isbn } = await h.work('Sample Audio', 'audio_cd');
+    await requestCopy(h.db, a, await h.post(sender, isbn), new Date(T0.getTime() - 3600e3));
+    await h.db.query(`UPDATE ledger_entries SET created_at = $2 WHERE member_id = $1 AND reason = 'request_hold'`, [a, new Date(T0.getTime() - 3600e3)]);
+    const r = await kiosk.startCheckout(h.db, a, { item: 'standard', payWith: 'money' }, opts);
+    const { isbn: i2 } = await h.work('Sample Plain');
+    await requestCopy(h.db, a, await h.post(sender, i2), new Date(T0.getTime() + 3600e3));
+    await h.db.query(`UPDATE ledger_entries SET created_at = $2 WHERE member_id = $1 AND reason = 'request_hold' AND created_at > $2`, [a, new Date(T0.getTime() + 3600e3)]);
+    const res = await kiosk.refundPayment(h.db, staff, r.paymentId, 'x y z', { ...opts, now: later(1) });
+    expect(res.refundedCents).toBe(1250); // only the request made after paying counts
+
+    const b = await h.member('book2', { moneyCents: 10000, credits: 5 });
+    const r2 = await kiosk.startCheckout(h.db, b, { item: 'standard', payWith: 'money' }, opts);
+    const { isbn: i3 } = await h.work('Sample Audio 2', 'audio_cd');
+    await requestCopy(h.db, b, await h.post(sender, i3), new Date(T0.getTime() + 3600e3));
+    await expect(kiosk.refundPayment(h.db, staff, r2.paymentId, 'x y z', { ...opts, now: later(1) })).rejects.toEqual(err('no_refund_due')); // 2 credits
+  });
+
+  it('refunds nothing after 7 days unless staff override', async () => {
+    const staff = await h.member('staff');
+    const z = await paidAndRequested('late', 'standard', 0);
+    await expect(kiosk.refundPayment(h.db, staff, z.id, 'Too late', { ...opts, now: later(8) })).rejects.toEqual(err('no_refund_due'));
+  });
+
+  it('takes back unspent Free Swaps when a Limited year is refunded', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('a', { level: 'alacarte', moneyCents: 10000 });
+    const r = await kiosk.startCheckout(h.db, a, { item: 'limited', payWith: 'money' }, opts);
+    expect((await h.credits(a)).freeSwaps).toBe(30);
+    await kiosk.refundPayment(h.db, staff, r.paymentId, 'Changed my mind', { ...opts, now: later(1) });
+    expect((await h.credits(a)).freeSwaps).toBe(0);
   });
 });

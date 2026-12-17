@@ -23,7 +23,7 @@ const PROBLEMS = [
 
 // Thank-you lines, in the Librarian's voice, naming the other member.
 const DONE = {
-  accepted: (x) => `Thank you. ${x.to}’s address is with the book below. Please mail it by ${when(x.mailBy) || 'the date shown'}.`,
+  accepted: (x) => `Thank you. Open ${x.to}’s address below when you’re ready to mail it, by ${when(x.mailBy) || 'the date shown'}.`,
   declined: (x) => `Got it. ${x.to}’s Book Credit has gone back to them, and the next member in line will be offered a copy.`,
   mailed: (x) => `Thank you. ${x.to} has been told it’s on the way. You’ll earn your Book Credit when it arrives.`,
   received: (x) => `Lovely. ${x.from} thanks you, and has earned their Book Credit.`,
@@ -63,7 +63,7 @@ function senderItem(x) {
       ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')}</li>`;
   }
   if (x.status === 'accepted') {
-    return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>
+    return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:${x.addressHidden ? `<br><button type="button" class="btn btn-plain" data-show-address="${x.id}">Show ${esc(x.to)}’s address</button> <span class="muted">Once you open it, ${esc(x.to)} can no longer cancel this request.</span>` : `<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>`}
 ${noteFrom(x.to, x.requesterNote)}<br>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
       <label for="mn-${x.id}">A note for ${esc(x.to)} (optional)</label><br><input id="mn-${x.id}" data-mail-note="${x.id}" maxlength="500" style="width:100%" /><br>
@@ -94,8 +94,8 @@ function requesterItem(x) {
         <p><button type="button" class="btn btn-primary" data-receive="${x.id}" aria-label="Mark as received: ${esc(x.title)}">Mark as received</button></p>
       </div></li>`;
   }
-  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
-    ${btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
+  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.${x.reachesSenderAt ? ` ${esc(x.from)} will see your request in about an hour (${when(x.reachesSenderAt, true)}), so you can still cancel it until then.` : ''}` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
+    ${x.canCancel === false ? `<br><span class="muted">${esc(x.from)} has opened your address, so the request can’t be canceled here. Please send them a message if you need to.</span>` : btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
 }
 
 async function render(m) {
@@ -226,6 +226,15 @@ me().then(async (m) => {
       }
       say2(DONE[body.to](x) + (t?.ok ? ` Your thank-you note is on its way to ${x.from}.` : t ? ` Your note couldn’t be sent: ${say(t)}` : body.greatJob ? ` We’ll let ${x.from} know they did a great job.` : ''));
       if (!thanks && !problem) $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
+      return;
+    }
+    const sa = e.target.closest('[data-show-address]');
+    if (sa) {
+      if (!confirm('Open the address? Once you do, the requester can no longer cancel this request.')) return;
+      sa.disabled = true;
+      const r = await api(`requests/${sa.dataset.showAddress}/address`, { method: 'POST', body: {} });
+      if (!r.ok) { sa.disabled = false; say2(say(r)); return; }
+      await render(m);
       return;
     }
     const b = e.target.closest('[data-move]');

@@ -347,7 +347,7 @@ export async function reports(db, now = new Date()) {
   const revenue = await db.query(
     `SELECT item, count(*)::int AS n, coalesce(sum(total_cents), 0)::bigint AS cents, coalesce(sum(fee_cents), 0)::bigint AS fees
        FROM payments WHERE status IN ('paid', 'refunded') AND paid_at >= $1 AND method <> 'pbs_money' GROUP BY item ORDER BY cents DESC`, [since30]);
-  const [refunds] = await db.query(`SELECT count(*)::int AS n, coalesce(sum(total_cents), 0)::bigint AS cents FROM payments WHERE status = 'refunded' AND refunded_at >= $1`, [since30]);
+  const [refunds] = await db.query(`SELECT count(*)::int AS n, coalesce(sum(coalesce(refunded_cents, total_cents)), 0)::bigint AS cents FROM payments WHERE status = 'refunded' AND refunded_at >= $1`, [since30]);
   const [held] = await db.query(
     `SELECT coalesce(sum(amount) FILTER (WHERE kind = 'money_cents'), 0)::bigint AS money,
             coalesce(sum(amount) FILTER (WHERE kind = 'credit'), 0)::bigint AS credits,

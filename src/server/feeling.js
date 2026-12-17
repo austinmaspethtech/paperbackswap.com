@@ -38,7 +38,7 @@ export async function copyTravel(db, ids) {
 
 /**
  * The member who received a book leaves one short note for the member who mailed it.
- * Only for a book that arrived, once per swap, within THANKS.days of it arriving.
+ * Only for a book that arrived, once per swap. No time limit (Liese, Dec 17: thanks belong with Mark Received).
  */
 export async function sendThanks(db, memberId, requestId, text, now = new Date()) {
   const body = cleanText(text, THANKS.max);
@@ -46,7 +46,6 @@ export async function sendThanks(db, memberId, requestId, text, now = new Date()
   const r = one(await db.query(`SELECT requester_id, sender_id, status, closed_at FROM requests WHERE id = $1`, [requestId]));
   if (!r || num(r.requester_id) !== memberId) throw new ClubError('not_found', 404);
   if (!['received', 'received_with_problem'].includes(r.status)) throw new ClubError('not_arrived', 409);
-  if (r.closed_at && now - new Date(r.closed_at) > THANKS.days * 864e5) throw new ClubError('thanks_too_late', 409);
   const got = await db.query(
     `INSERT INTO thank_notes (request_id, from_id, to_id, body, created_at) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (request_id) DO NOTHING RETURNING id`, [requestId, memberId, num(r.sender_id), body, now]);
@@ -135,7 +134,7 @@ export async function grantedInfo(db, memberId, requestId, now = new Date()) {
     states: travel.states,
     mailedOn: day(r.mailed_at), arrivedOn: arrived ? day(r.closed_at) : null,
     thanked: r.thanked,
-    canThank: arrived && !r.thanked && (!r.closed_at || now - new Date(r.closed_at) <= THANKS.days * 864e5),
+    canThank: arrived && !r.thanked,
   };
 }
 

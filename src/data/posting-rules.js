@@ -21,10 +21,10 @@ export const POST_NOT_OK = [
   'Books that need something else to be usable, such as a missing decoder or game piece',
   'Anything that isn’t a book',
 ];
+// Liese, Dec 17: the condition summary members tick when they post a book (bookshelf page). It is not asked at joining.
 export const CONDITION = [
-  'No missing or loose pages, and a cover that’s still attached',
-  'No water damage, mold or mildew',
-  'No smoke, pet or musty smell',
-  'No heavy highlighting, underlining or writing in the text',
-  'Readable from start to finish: would you be happy to get it in your own mailbox?',
+  'The book is not an Advance Reader Copy (ARC)',
+  'It has no writing or highlighting on the text pages',
+  'It has no damage from liquid',
+  'It is not excessively worn',
 ];

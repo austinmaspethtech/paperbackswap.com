@@ -5,7 +5,7 @@
 // that prints a clearly marked TEST label and never touches USPS.
 
 import { ClubError, one, num } from './db.js';
-import { balances, membershipOf, moveRequestTo } from './club.js';
+import { balances, membershipOf, moveRequestTo, markAddressSeen } from './club.js';
 import { PRICES } from '../lib/rules.js';
 import { easypost, easypostMode } from './providers.js';
 import { sendEmail } from './email.js';
@@ -106,6 +106,7 @@ export async function buyLabel(db, memberId, requestId, body, { env = {}, fetch:
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'money_cents', $2, 'printable_postage', $3)`, [memberId, -((bought.cents || rate.cents) + feeCents), ref]);
     if (level !== 'standard') await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'free_swap', 1, 'postage_free_swap', $2)`, [memberId, ref]);
     await t.query(`UPDATE requests SET tracking = $2 WHERE id = $1`, [requestId, bought.tracking]);
+    await markAddressSeen(t, requestId, now); // a printed label: the requester can no longer cancel
     return num(l.id);
   });
 

@@ -72,17 +72,38 @@ describe('Book Journal', () => {
     await expect(svc.removeJournalEntry(h.db, other, entryId)).rejects.toEqual(err('not_found'));
     await svc.removeJournalEntry(h.db, m, entryId);
   });
+
+  it('catalogues the books in the house: where each is kept and who has it', async () => {
+    const s = await staff();
+    const m = await h.member('m');
+    const other = await h.member('other');
+    await svc.grantService(h.db, s, m, 'book_journal', 'Sample: testing', T0);
+    const { entryId } = await svc.addJournalEntry(h.db, m, { title: 'Sample Cookbook', location: 'Kitchen shelf' }, {}, T0);
+    await svc.addJournalEntry(h.db, m, { title: 'Sample Novel', location: 'Den', lentTo: 'Sample Neighbor' }, {}, T0);
+    let j = await svc.journal(h.db, m, T0);
+    expect(j.locations).toEqual(['Den', 'Kitchen shelf']);
+    expect(j.lentOut).toBe(1);
+    await svc.updateJournalEntry(h.db, m, entryId, { location: 'Bedroom', lentTo: 'Sample Cousin' }, T0);
+    j = await svc.journal(h.db, m, T0);
+    expect(j.entries.find((e) => e.id === entryId)).toMatchObject({ location: 'Bedroom', lentTo: 'Sample Cousin', lentOn: '2026-12-10' });
+    await svc.updateJournalEntry(h.db, m, entryId, { lentTo: '' }, T0); // back home
+    expect((await svc.journal(h.db, m, T0)).lentOut).toBe(1);
+    await expect(svc.updateJournalEntry(h.db, other, entryId, { location: 'x' }, T0)).rejects.toEqual(err('needs_book_journal'));
+    await svc.grantService(h.db, s, other, 'book_journal', 'Sample: testing', T0);
+    await expect(svc.updateJournalEntry(h.db, other, entryId, { location: 'x' }, T0)).rejects.toEqual(err('not_found'));
+    await expect(svc.updateJournalEntry(h.db, m, entryId, {}, T0)).rejects.toEqual(err('bad_request'));
+  });
 });
 
 describe('PBS Market', () => {
-  it('sells with PBS Money plus the 50¢ Kiosk fee, tracks stock, and refunds a canceled order', async () => {
+  it('sells with PBS Money (no Kiosk fee), tracks stock, and refunds a canceled order', async () => {
     const s = await staff();
     const m = await h.member('m', { moneyCents: 1000 });
     const { itemId } = await svc.addMarketItem(h.db, s, { title: 'Sample New Release', author: 'Sample Author', kind: 'new', priceCents: 399, stock: 2 }, 'Sample: stocking the Market');
     expect((await svc.marketItems(h.db)).items[0]).toMatchObject({ title: 'Sample New Release', priceCents: 399, stock: 2 });
     const { orderId, totalCents } = await svc.buyMarketItem(h.db, m, itemId, 2, T0);
-    expect(totalCents).toBe(399 * 2 + 50);
-    expect((await h.credits(m)).moneyCents).toBe(1000 - 848);
+    expect(totalCents).toBe(399 * 2);
+    expect((await h.credits(m)).moneyCents).toBe(1000 - 798);
     expect((await svc.marketItems(h.db)).items).toHaveLength(0); // sold out
     await expect(svc.buyMarketItem(h.db, m, itemId, 1, T0)).rejects.toEqual(err('sold_out'));
     expect(await svc.marketQueue(h.db)).toHaveLength(1);
@@ -93,7 +114,7 @@ describe('PBS Market', () => {
 
   it('refuses a purchase the member can’t afford', async () => {
     const s = await staff();
-    const m = await h.member('m', { moneyCents: 100 });
+    const m = await h.member('m', { moneyCents: 50 });
     const { itemId } = await svc.addMarketItem(h.db, s, { title: 'Sample MAB', author: 'Sample', kind: 'mab', priceCents: 99, stock: 5 }, 'Sample: MAB');
     await expect(svc.buyMarketItem(h.db, m, itemId, 1, T0)).rejects.toEqual(err('not_enough_money_market'));
   });

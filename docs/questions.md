@@ -8,6 +8,14 @@ Updated overnight, Nov 25, 2026. Until each one is answered, the site shows a "T
 - New-member bonus: post 10 or more books, get 2 free books. Confirmed.
 - Kiosk credit prices: $5.00, or $4.85 each for 3+, 30 a month (club-rules.md).
 
+## Answered by Liese (Dec 17, questions 1-14)
+Her answers settle the earlier "to be confirmed" items on: Wish List order (date, no points; points are SwapaDVD), Not Now and offers, Limited's Free Swaps (they carry over), the Kiosk fee, gift certificates, printable postage, closing accounts and refunds, Welcome Credits, email defaults, and the registration promise. What was built, her proposals (not built) and the gaps are in `decisions.md` under 2026-12-17. A second email of answers is still to come.
+
+- **Not Now once per book, and Hold.** Putting a wish on hold while an offer is open (or turning on Vacation Hold) withdraws the offer without using up Not Now, so a member can hold, un-hold and wait for the next copy. Is that OK, or should a hold during an open offer count as the one Not Now? (Builder: left as is.)
+
+- **Late arrival and the Swap Fee (Liese).** When a book declared lost turns up and the member marks it received, the refunded Swap Fee or Free Swap currently stays refunded. Should it be taken back? (Builder: left as is.)
+- **Day 26 in club time (Liese).** The system action date is counted in UTC days; for members in the US that is a few hours earlier than their local day 26. Is that fine?
+
 ## Club rules: research findings (Nov 25), not yet folded into the rules
 Source: Austin's research notes from the live site's Help pages and forums. Status: **Sourced** = a Help page or moderator says so; **Estimated** or **Assumed** = the research says so itself; **⚠️ Conflict** = pages disagree, so Liese needs to check the admin backend. Nothing here changes the test site until Austin says so.
 
@@ -84,6 +92,17 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 50. **Home figures (Austin):** $82M, 656K+ and 10K+ came from the current site (Dec 16). After Daniel's import, should "Books available" and "Members" switch to live counts? How was $82M worked out, so it can be kept current?
 51. **The club map and old history (Daniel, D-list):** the old site's map counted states from past swaps. Can the export include the requester's state at the time of each past swap, so members' maps and state Stamps carry over?
 52. **Book Clubs (Liese):** six to start (Mystery, Romance, Classic Series, Historical Fiction, Science Fiction and Fantasy, Classics). Which others, and should each have a Tour Guide host?
+- **Inactive-requester timing (Liese, Dec 17).** She described the rule but not the numbers. The builder chose: not seen for 14 days; reminder emails 7 and 2 days before the day the system decides (day 26, or 35 outside the contiguous US), at least 2 days apart; the system marks the book received only if a reminder went out at least 1.5 days earlier. Are those right?
+- **Instant (guaranteed) credit (Liese).** She described it (Printable Postage plus the feature enabled, good sending record). What counts as a good sending record, and how does a sender switch it on?
 48. **Help Center re-check (Liese), Dec 16.** Rechecked against the public Help pages (help_item.php?id=1, 313, 45, 62, 459). Fixed: sign-in (nickname/email and password), Printable Postage (built), lost books (system marks lost on day 26/35; wished book returns to the Wish List in its old place, now built), canceled-after-mailing (mark "It arrived after all"), forums and messages by level, one account per person, the wrong "credit is released if they forget" line. Still to confirm: (a) if a requester never marks a book received, does the sender ever get the credit, or only via "lost"? (b) the old site held a new request for 1 hour before the sender saw it (a personal message skipped the wait). Do we want that? Not built. (c) the old site let a requester cancel until the sender printed the label; the new one allows it until the sender marks it mailed. (d) do Free Swaps still come from Printable Postage labels (one per package)? (e) Help page 313 says a lost book goes to the Reminder List instead when other copies are available; the new site always restores the wish.
 49. **Terms, Privacy and posting rules (Austin, lawyer; Liese for posting) — C34 drafts at /terms/, /privacy/, /posting-rules/.** Needed: the legal company name and state, governing law, whether to keep any arbitration clause from the old terms, and whether closed accounts keep swap records (as drafted). Posting rules come from old Help page 451 (no ARCs, print-on-demand, magazines; no-ISBN books need 50+ pages): Liese to confirm, and say whether textbooks are allowed (the page doesn't say).
 53. **Help Center grows (C27), Dec 16 — Liese to check.** Help now has 72 answers in 10 topics (`src/data/help.js`), written from the club rules in `src/lib/rules.js`, the posting rules (old Help page 451) and how the new site works. Please check: Wish List sizes (500 / 200 / 100), the courtesy postage fee (Standard monthly, Limited quarterly), renewals by hand with 30- and 7-day reminders, the Books for Kids limits (1–200 books, 3 open pledges), and which questions come in most (L5) so they go first in each topic.
+
+## From Liese's fourth email (Dec 17)
+- Which forums besides Current Affairs and Politics should be members-only (not visible to Google or guests)? Only that one is today.
+- Books for Schools: the vetted school list lives on the old admin and needs checking (and the goal for each). Not read by Claude; Austin or Liese must supply it. Is $5 per Book Credit the right value toward a goal?
+- Book Journal: anything else from the old journal (reading log, reviews)? Today it keeps the reading log plus location and lent-to.
+- Politics: is it banned in other forums by moderators only, or does the posting agreement need a line? Added to the community rules text only.
+- Books for Schools: what happens to gifts above a school's goal (carry to another school, or refund)? What if a school with gifts must be dropped (refund the givers)?
+- Nicknames: after staff change one, should the old nickname stay reserved (fraud)?
+- The Book Bazaar: may members sell books there? The rules text still says no selling or advertising.

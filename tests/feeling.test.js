@@ -80,11 +80,11 @@ describe('thank-you notes', () => {
     expect((await feel.myThanks(h.db, s)).unread).toBe(0);
   });
 
-  it('closes the window after 60 days', async () => {
+  it('has no time limit on a thank-you note', async () => {
     const s = await memberIn('s', 'ME'), r = await memberIn('r', 'TX');
     const w = await h.work('Sample Late');
     const id = await swap(await h.post(s, w.isbn), s, r, new Date('2026-09-01T00:00:00Z'));
-    await expect(feel.sendThanks(h.db, r, id, 'Better late', T0)).rejects.toThrow(err('thanks_too_late'));
+    await expect(feel.sendThanks(h.db, r, id, 'Better late', T0)).resolves.toBeTruthy();
   });
 
   it('lets the sender report a note and staff hide it, logged', async () => {

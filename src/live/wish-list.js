@@ -10,9 +10,9 @@ const R = () => document.documentElement.dataset.root;
 
 function row(w) {
   const offer = w.offer
-    ? `<p class="notice"><strong>A copy is yours if you want it.</strong> Answer by ${deadline(w.offer.expiresAt)}.<br>
+    ? `<p class="notice"><strong>A copy is yours if you want it.</strong> Answer by ${deadline(w.offer.expiresAt)}. If you don’t answer, the book comes off your Wish List.<br>
        <button type="button" class="btn btn-primary" data-offer="${w.offer.id}" data-action="accept">Yes, send it</button>
-       ${w.notNowUsed ? '' : `<button type="button" class="btn btn-plain" data-offer="${w.offer.id}" data-action="not_now">Not now (keep my place)</button>`}
+       ${w.notNowUsed ? '' : `<button type="button" class="btn btn-plain" data-offer="${w.offer.id}" data-action="not_now">Not now (keep my place, put it on hold)</button>`}
        <button type="button" class="btn btn-plain" data-offer="${w.offer.id}" data-action="decline">No thanks (remove the wish)</button></p>`
     : '';
   const place = w.onHold ? 'On hold. You keep your place for when you return.' : w.place ? `You’re #${w.place} in line.` : '';

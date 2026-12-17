@@ -90,10 +90,11 @@ try {
   }
   // Books for Kids: two Sample schools so the page has somewhere to send books.
   if (!(await q(`SELECT 1 FROM kids_schools LIMIT 1`)).length) {
-    await q(`INSERT INTO kids_schools (name, city, state, ages, why, ship_to, status, decided_at) VALUES
-      ('Sample Elementary School', 'Macon', 'GA', 'K-5', 'Sample nomination: the library shelves are half empty.', 'Sample Elementary Library\nAttn: Sample Librarian\n100 Sample Lane\nMacon, GA 00000', 'approved', now()),
-      ('Sample Middle School', 'Tulsa', 'OK', 'Grades 6-8', 'Sample nomination: a new reading room with no books yet.', 'Sample Middle School\nAttn: Sample Teacher\n200 Sample Lane\nTulsa, OK 00000', 'approved', now())`);
+    await q(`INSERT INTO kids_schools (name, city, state, ages, why, ship_to, status, decided_at, target_cents) VALUES
+      ('Sample Elementary School', 'Macon', 'GA', 'K-5', 'Sample nomination: the library shelves are half empty.', 'Sample Elementary Library\nAttn: Sample Librarian\n100 Sample Lane\nMacon, GA 00000', 'approved', now(), 25000),
+      ('Sample Middle School', 'Tulsa', 'OK', 'Grades 6-8', 'Sample nomination: a new reading room with no books yet.', 'Sample Middle School\nAttn: Sample Teacher\n200 Sample Lane\nTulsa, OK 00000', 'approved', now(), 40000)`);
   }
+  await q(`UPDATE kids_schools SET target_cents = 25000 WHERE target_cents IS NULL AND name LIKE 'Sample%'`);
   // Nicknames are sign-in names now (Dec 16), so Sample ones follow the nickname rules: "SampleRosa", not "Rosa (Sample)".
   await q(`UPDATE members SET nickname = 'Sample' || first_name WHERE email LIKE 'sample-%@example.test' AND nickname = first_name || ' (Sample)'`);
   // Sample nicknames so the Honor Roll has someone on it once they mail books.

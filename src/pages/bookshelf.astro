@@ -9,7 +9,7 @@ import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
   <form class="panel" data-post>
     <fieldset style="border:0;padding:0">
       <legend><strong>The Golden Book Rule</strong>: would you be happy to get this book in the mail? <a href="../posting-rules/index.html">What you can post</a></legend>
-      <p><input type="checkbox" id="g1" required /> <label for="g1">No missing pages, water damage, smoke smell or heavy marking</label></p>
+      <p><input type="checkbox" id="g1" required /> <label for="g1">It’s not an Advance Reader Copy, has no writing or highlighting on the text pages, no liquid damage, and isn’t excessively worn</label></p>
       <p><input type="checkbox" id="g2" required /> <label for="g2">I’ll mail it within {DEADLINES.mailByDaysAfterAccept} days of saying yes</label></p>
     </fieldset>
     <p><label for="isbns">ISBNs, up to 200 (one per line)</label><br /><textarea id="isbns" rows="4" style="width:100%"></textarea></p>
@@ -30,7 +30,7 @@ import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
     <p><button class="btn btn-primary" type="submit">Post to my shelf</button></p>
     <div data-msg aria-live="polite"></div>
   </form>
-  <p class="muted">New members: your {NEW_MEMBER_BONUS.credits} Welcome Credits are added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
+  <p class="muted">New members: your {NEW_MEMBER_BONUS.credits} Welcome Credits are added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books, each with a Free Swap.</p>
   <details class="panel" data-no-isbn data-live-only>
     <summary><strong>No ISBN?</strong> Post an older book by its title and author</summary>
     <form data-no-isbn-form>

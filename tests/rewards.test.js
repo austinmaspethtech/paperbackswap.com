@@ -64,10 +64,12 @@ describe('Stamp, Book Passport and standing rules (pure)', () => {
   });
   it('lists Welcome Credit steps', () => {
     expect(welcomeSteps({ eligible: false })).toEqual({ eligible: false });
-    const s = welcomeSteps({ eligible: true, posted: 4, firstMailedOk: true });
-    expect(s).toMatchObject({ credits: 2, ready: false, steps: [{ done: false, have: 4 }, { done: true }] });
-    expect(welcomeSteps({ eligible: true, posted: 10, firstMailedOk: true }).ready).toBe(true);
-    expect(welcomeSteps({ eligible: true, given: true, posted: 10, firstMailedOk: true }).ready).toBe(false);
+    // Liese, Dec 17: 10 books posted is the only step, and each credit comes with a Free Swap.
+    const s = welcomeSteps({ eligible: true, posted: 4 });
+    expect(s).toMatchObject({ credits: 2, freeSwaps: 2, ready: false, steps: [{ done: false, have: 4 }] });
+    expect(s.steps).toHaveLength(1);
+    expect(welcomeSteps({ eligible: true, posted: 10 }).ready).toBe(true);
+    expect(welcomeSteps({ eligible: true, given: true, posted: 10 }).ready).toBe(false);
   });
 });
 
@@ -220,67 +222,44 @@ describe('Welcome Credits', () => {
     return v;
   }
 
-  it('waits for 10 posted books and a first book received by an established member', async () => {
+  it('gives 2 Welcome Credits and 2 Free Swaps when the 10th book is posted, once', async () => {
     const n = await newcomer();
-    const vet = await veteran();
     for (let i = 0; i < 9; i++) { const { isbn } = await h.work(`Sample Shelf ${i}`); await h.post(n, isbn); }
-    let w = await rw.welcomeStatus(h.db, n);
-    expect(w).toMatchObject({ eligible: true, given: false, ready: false });
-    await swap(n, vet, 'Sample First Mailing'); // the 10th book, mailed and received
-    expect((await h.credits(n)).credits).toBe(1 + 2); // the mailed credit, plus 2 Welcome Credits
-    w = await rw.welcomeStatus(h.db, n);
-    expect(w.given).toBe(true);
+    expect(await rw.welcomeStatus(h.db, n)).toMatchObject({ eligible: true, given: false, ready: false });
+    const { isbn } = await h.work('Sample Tenth Book');
+    const out = await postBook(h.db, n, isbn, { now: T0 });
+    expect(out.welcomeCredits).toBe(2);
+    expect(await h.credits(n)).toMatchObject({ credits: 2, freeSwaps: 2 });
+    expect((await rw.welcomeStatus(h.db, n)).given).toBe(true);
     // Never twice.
     expect((await rw.maybeGiveWelcomeCredits(h.db, n, T0)).given).toBe(false);
-    const [{ n: rows }] = await h.db.query(`SELECT count(*)::int AS n FROM ledger_entries WHERE member_id = $1 AND reason = 'new_member_bonus'`, [n]);
-    expect(rows).toBe(1);
+    const rows = await h.db.query(`SELECT kind FROM ledger_entries WHERE member_id = $1 AND reason LIKE 'new_member_bonus%' ORDER BY kind`, [n]);
+    expect(rows.map((r) => r.kind)).toEqual(['credit', 'free_swap']);
   });
 
-  it('does not count a book received with a problem, or sent to a brand-new member', async () => {
+  it('needs no mailed book first, so the first two books cost the new member nothing', async () => {
     const n = await newcomer();
+    await h.db.query(`UPDATE memberships SET level = 'limited' WHERE member_id = $1`, [n]); // Limited pays a Swap Fee unless a Free Swap covers it
+    for (let i = 0; i < 10; i++) { const { isbn } = await h.work(`Sample Shelf ${i}`); await h.post(n, isbn); }
+    await rw.maybeGiveWelcomeCredits(h.db, n, T0);
     const vet = await veteran();
-    const other = await h.member('other', { credits: 2 });
-    await address(other, '5 Sample Court');
-    for (let i = 0; i < 10; i++) { const { isbn } = await h.work(`Sample Shelf ${i}`); await h.post(n, isbn); }
-    await swap(n, vet, 'Sample Problem Book', 'received_with_problem');
-    await swap(n, other, 'Sample To A New Member');
-    expect((await rw.welcomeStatus(h.db, n)).steps[1].done).toBe(false);
-    expect((await h.credits(n)).credits).toBe(2); // just the two mailed credits
+    const a = await h.work('Sample Free One');
+    await requestCopy(h.db, n, await h.post(vet, a.isbn), T0);
+    expect(await h.credits(n)).toMatchObject({ credits: 1, freeSwaps: 1, moneyCents: 0 });
   });
 
-  it('does not count a book mailed to the same address, and gives one welcome per home', async () => {
+  it('gives one welcome per home, and imported members nothing', async () => {
     const n = await newcomer();
-    const sameHome = await veteran('same', '1 Sample Lane.');
     for (let i = 0; i < 10; i++) { const { isbn } = await h.work(`Sample Shelf ${i}`); await h.post(n, isbn); }
-    await swap(n, sameHome, 'Sample Same Home');
-    expect((await rw.welcomeStatus(h.db, n)).steps[1].done).toBe(false);
-
-    // A second joiner at an address that already had a welcome gets none.
-    const vet = await veteran('vet2', '7 Sample Way');
-    await swap(n, vet, 'Sample Real Swap');
-    expect((await rw.welcomeStatus(h.db, n)).given).toBe(true);
+    expect((await rw.maybeGiveWelcomeCredits(h.db, n, T0)).given).toBe(true);
     const twin = await h.member('twin');
     await h.db.query(`UPDATE members SET bonus_eligible = true WHERE id = $1`, [twin]);
     await address(twin, '1 sample lane');
     for (let i = 0; i < 10; i++) { const { isbn } = await h.work(`Sample Twin ${i}`); await h.post(twin, isbn); }
-    await swap(twin, vet, 'Sample Twin Swap');
     expect((await rw.welcomeStatus(h.db, twin)).ready).toBe(true);
-    expect((await rw.maybeGiveWelcomeCredits(h.db, twin, T0))).toMatchObject({ given: false, reason: 'address_had_welcome' });
-  });
-
-  it('gives imported members nothing, and pays when the 10th book is posted after the first mailing', async () => {
+    expect(await rw.maybeGiveWelcomeCredits(h.db, twin, T0)).toMatchObject({ given: false, reason: 'address_had_welcome' });
     const imported = await h.member('imported');
-    const vet = await veteran();
-    await swap(imported, vet, 'Sample Imported Swap');
     expect((await rw.welcomeStatus(h.db, imported)).eligible).toBe(false);
-
-    const n = await newcomer();
-    await swap(n, vet, 'Sample Early Mailing');
-    for (let i = 0; i < 8; i++) { const { isbn } = await h.work(`Sample Later ${i}`); await h.post(n, isbn); }
-    expect((await rw.welcomeStatus(h.db, n)).ready).toBe(false);
-    const { isbn } = await h.work('Sample Tenth Book');
-    const out = await postBook(h.db, n, isbn, { now: T0 });
-    expect(out.welcomeCredits).toBe(2);
   });
 });
 

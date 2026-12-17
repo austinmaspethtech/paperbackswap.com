@@ -60,6 +60,18 @@ Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Reading Lamp redone (Dec 17): near-black page, off-white text, lifted PBS blues, and a faint warm lamp glow from the screen edges (`theme.css`, `global.css`). Fixed along the way: pressed buttons and the state map kept dark text on dark blue in the Lamp. Contrast for every Lamp pair, with and without the glow, is checked in `npm run check`.
 - A person still needs to try joining (Turnstile) and the password flows once on the live test site.
 
+## Liese's answers 1-14 (Dec 17, C36)
+Built on branch `claude/c36-liese-answers`; see the 2026-12-17 section in `decisions.md` for each rule, her proposals (not built) and the gaps (Directed Delivery, multi-copy requests, Instant Credit). Migration 023. Her second email of answers is still to come.
+
+## Liese's second email (Dec 17, questions 1-5)
+Built on branch `claude/c36b-liese-answers-2` (on top of C36; migration 024): the one-hour wait before a sender sees a request, no requester cancel once the address is opened or printed, inactive-requester login reminders then system "received", a lost book to the Reminder List when other copies exist. Unbuilt: Instant Credit, adding books to a request, a sender "requestor asked me to cancel" button (proposal). See `decisions.md`.
+
+## Liese's third email (Dec 17, six club-rule questions)
+Same branch family (`claude/c36b-liese-answers-2`). Built: Swap Fee or Free Swap back on any request that ends without the book arriving; wish returns with its date; system action date is day 26/35 counting the mailed day as day one. Directed Delivery is still not built (see decisions.md).
+
+## Liese's fourth email (Dec 17, answers 15-19)
+Same branch. Built: Book Bazaar + members-only Current Affairs and Politics forums (migration 025); thank-you note 60-day limit dropped; nicknames permanent, staff change them (Staff Desk); Book Journal as a house catalogue with locations and lent-to (027); Books for Schools replaces Books for Kids (credits or PBS Money toward a school goal, PBS buys new books, yearly apples; 026). Open: the vetted school list (Austin/Liese), other members-only forums. See decisions.md.
+
 ## Tester feedback
 - Dec 17: Austin couldn't see the Sample sign-in code. Fixed: Sample members have their own high per-connection code limit in test mode (testing from one computer used up the shared 30 an hour), and a mistyped or closed Sample name now says so on the page. Reviewer: approve with fixes (all applied).
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
@@ -80,7 +92,7 @@ Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `ma
 - **Sign-in before launch (Austin):** the Workers Paid plan ($5/month), which password sign-in needs; the old-site password format from Daniel (D2). Consider Cloudflare Access on the test address: anyone can sign in as a Sample member there, including Sample staff. (Done Dec 16: Turnstile is on, Managed mode, keys saved as Worker secrets; checked live that joining and a 4th wrong password require it and fake tokens are refused.)
 - **Accounts:** Austin is creating Cloudflare and Neon now; then he adds the `DATABASE_URL` GitHub secret. Neon is on Austin's personal account for now. Stripe, EasyPost and Postmark are on Austin's personal email in test mode for now and move to PBS before launch; the exact keys are in `docs/keys.md`. Postmark also needs the paperbackswap.com DNS records (SPF, DKIM, DMARC) before real launch email.
 - **Database export** of members, books, balances, reviews and history. Daniel is pulling it (Len has left).
-- **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
+- **Club rules** still open (Liese and Richard): Directed Delivery tier, Instant Credit rules, the vetted school list, which forums are members-only, the founding year. Full list: `docs/questions.md`.
 - Before importing Len's export: remove the "Load sample data" CI step and delete the sample rows.
 - Before launch: move Neon, Stripe, EasyPost, Postmark and the Google Cloud project (Books key) from Austin's personal accounts to PBS company accounts.
 - Click-through check: a local run of the built site against the real API on in-memory Postgres, driven by a browser (order, accept, mail, problem report, staff reply, account, history, lists, giving). Not yet in CI.
