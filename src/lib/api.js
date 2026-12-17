@@ -104,6 +104,7 @@ export const SAY = {
   note_no_discussion: 'A condition can’t ask the sender to contact you or talk it over. State it plainly, such as “Paperbacks only.”',
   bad_amount: 'That amount isn’t allowed.',
   no_refund_due: 'The refund window has passed or the refund schedule gives nothing back. Staff can still refund with “Refund in full anyway”.',
+  address_printed: 'The sender has already opened or printed your address, so this can’t be canceled here. Please send them a message.',
   bad_status: 'That step isn’t possible for this request right now.',
   not_yours: 'That one belongs to another member.',
   not_found: 'We couldn’t find that. It may have been removed.',

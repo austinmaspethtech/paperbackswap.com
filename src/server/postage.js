@@ -5,7 +5,7 @@
 // that prints a clearly marked TEST label and never touches USPS.
 
 import { ClubError, one, num } from './db.js';
-import { balances, membershipOf, moveRequestTo } from './club.js';
+import { balances, membershipOf, moveRequestTo, markAddressSeen } from './club.js';
 import { PRICES } from '../lib/rules.js';
 import { easypost, easypostMode } from './providers.js';
 import { sendEmail } from './email.js';
@@ -109,6 +109,7 @@ export async function buyLabel(db, memberId, requestId, body, { env = {}, fetch:
     return num(l.id);
   });
 
+  await markAddressSeen(db, requestId, now); // a printed label: the requester can no longer cancel
   // Keep our own copy of the label in Cloudflare R2 (EasyPost's link expires), when the bucket is connected.
   if (env.LABELS && bought.labelUrl) {
     try {

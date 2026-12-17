@@ -101,6 +101,12 @@ export const TEMPLATES = {
     button: { label: 'Answer the request', path: '/member-card/' },
   }),
 
+  login_reminder: ({ x }) => x.r && x.r.status === 'mailed' && ({
+    subject: `Please log in: did ${x.r.title} arrive?`,
+    lines: [`${x.r.sender} mailed ${x.r.title} to you on ${longDay(x.r.mailedAt)}, and it hasn’t been marked received.`, 'We haven’t seen you sign in for a while. Please log in so we know your account is active, and tell us whether it arrived.', 'If we don’t see you before the day we have to decide whether it was lost, we will mark it received for you in your absence, so the sender gets their credit.'],
+    button: { label: 'Log in and check', path: '/member-card/' },
+  }),
+
   please_mail: ({ x }) => x.r && x.r.status === 'accepted' && ({
     subject: `${x.r.requester} is waiting for ${x.r.title}`,
     lines: [`${from(x.r.requester, x.r.requesterPlace)} is waiting for ${x.r.title}.`, `Please mail it by ${longDay(x.r.mailBy)}, then click Mailed on your Member Card so they know it’s coming.`],

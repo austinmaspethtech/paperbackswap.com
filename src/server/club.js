@@ -2,7 +2,7 @@
 // the member's row is locked, balances are read from the ledger, the pure rules in
 // src/lib/ledger.js decide, and the new rows and ledger entries are written together.
 import { openRequest, moveRequest, overdue } from '../lib/ledger.js';
-import { DEADLINES, MEMBERSHIPS } from '../lib/rules.js';
+import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER } from '../lib/rules.js';
 import { ClubError, one, num } from './db.js';
 import { maybeGiveWelcomeCredits } from './rewards.js';
 
@@ -75,8 +75,8 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
     try { plan = openRequest({ requestId: null, requesterId: memberId, book: { format: copy.format === 'audio_cd' ? 'Audio CD' : 'Paperback' }, membership, balances: await balances(t, memberId) }); }
     catch (e) { throw new ClubError(e.message); } // not_enough_credits, not_enough_money
     const req = one(await t.query(
-      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at, requester_note) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [copyId, memberId, copy.member_id, plan.credits, now, cleanNote(note)]));
+      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at, requester_note, sender_sees_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [copyId, memberId, copy.member_id, plan.credits, now, cleanNote(note), new Date(now.getTime() + REQUEST_DELAY_MINUTES * 60000)]));
     await writeEntries(t, plan.entries, req.id);
     if (offer) await t.query(`UPDATE wish_offers SET status = 'accepted', responded_at = $2 WHERE id = $1`, [offer.id, now]);
     // Any other open offer of this book to the same member closes: they've ordered it. The copy goes to the next in line.
@@ -104,14 +104,18 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
     if (!r) throw new ClubError('not_found', 404);
     const req = { id: num(r.id), requesterId: num(r.requester_id), senderId: num(r.sender_id), creditsHeld: r.credits_held, status: r.status };
-    const allowed = actor === 'system' ? role === 'system' : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
+    const allowed = actor === 'system' ? (role === 'system' || extra.systemReceived === true) : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
     if (!allowed) throw new ClubError('not_yours', 403);
     senderId = req.senderId;
+    // Once the sender has opened or printed the address the requester can't cancel: the book may already be in the mail
+    // (Liese, Dec 17). Staff can still cancel for them.
+    if (to === 'canceled_by_requester' && r.address_viewed_at && !extra.staff) throw new ClubError('address_printed', 409);
     let plan;
     try { plan = moveRequest(req, to); } catch { throw new ClubError('bad_status', 409); }
 
     const set = { status: to };
     if (to === 'accepted') { set.accepted_at = now; set.mail_by = dayStr(addDays(now, DEADLINES.mailByDaysAfterAccept)); }
+    if (to === 'received' && extra.systemReceived) set.received_by_system = true;
     if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); if (cleanNote(extra.note)) set.mail_note = cleanNote(extra.note); }
     if (!OPEN.includes(to)) set.closed_at = now;
     const cols = Object.keys(set);
@@ -134,13 +138,22 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     if (['declined', 'expired', 'canceled_by_requester'].includes(to) && r.status !== 'mailed') return num(r.copy_id);
     // Canceled by the sender means they no longer have it; a lost book is gone too.
     if (to === 'canceled_by_sender' || to === 'lost') await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
-    // A lost book that was wished for goes back on the Wish List in the member's old place (old Help page 313).
+    // A lost book that was wished for goes back on the Wish List in the member's old place (old Help page 313), unless
+    // other copies are available now: a book that can be had right now can't be an active wish, so it goes on the
+    // Reminder List instead (Liese, Dec 17).
     if (to === 'lost' && r.wished_since) {
-      await t.query(
-        `INSERT INTO wishes (member_id, work_id, added_at)
-         SELECT $1, e.work_id, $2 FROM editions e WHERE e.isbn = $3
-           AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.member_id = $1 AND w.work_id = e.work_id)`,
-        [req.requesterId, r.wished_since, r.isbn]);
+      const work = one(await t.query(`SELECT work_id FROM editions WHERE isbn = $1`, [r.isbn]));
+      if (work && (await availableCopies(t, num(work.work_id))).length) {
+        await t.query(
+          `INSERT INTO member_lists (member_id, work_id, list, added_at) VALUES ($1, $2, 'reminder', $3) ON CONFLICT (member_id, work_id, list) DO NOTHING`,
+          [req.requesterId, work.work_id, now]);
+      } else {
+        await t.query(
+          `INSERT INTO wishes (member_id, work_id, added_at)
+           SELECT $1, e.work_id, $2 FROM editions e WHERE e.isbn = $3
+             AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.member_id = $1 AND w.work_id = e.work_id)`,
+          [req.requesterId, r.wished_since, r.isbn]);
+      }
     }
     return null;
   });
@@ -315,12 +328,32 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
 export async function sweep(db, now = new Date()) {
   const out = { expiredRequests: 0, lost: 0, expiredOffers: 0 };
   const open = await db.query(
-    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at,
+    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices,
+            coalesce(rq.last_seen_at, rq.joined_on::timestamptz) AS seen_at,
             (a1.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a1.military OR a2.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a2.military) AS outside
-     FROM requests r LEFT JOIN member_addresses a1 ON a1.member_id = r.requester_id LEFT JOIN member_addresses a2 ON a2.member_id = r.sender_id
+     FROM requests r JOIN members rq ON rq.id = r.requester_id
+     LEFT JOIN member_addresses a1 ON a1.member_id = r.requester_id LEFT JOIN member_addresses a2 ON a2.member_id = r.sender_id
      WHERE r.status IN ${OPEN_SQL}`);
   for (const r of open) {
     const to = overdue({ status: r.status, requestedAt: r.requested_at, mailBy: r.mail_by && (typeof r.mail_by === 'string' ? r.mail_by : dayStr(new Date(r.mail_by))), mailedAt: r.mailed_at, outsideContiguous: !!r.outside }, now);
+    // A book on its way to a requester who has stopped logging in (Liese, Dec 17): as the day the system must decide
+    // whether it was lost nears, remind them to log in; if they still haven't, the system marks it received.
+    const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
+    if (r.status === 'mailed' && away) {
+      const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
+      const daysLeft = limit - (now - new Date(r.mailed_at)) / 864e5;
+      const due = INACTIVE_REQUESTER.noticeDaysBefore.filter((d) => daysLeft <= d).length; // how many reminders should have gone by now
+      if (!to && due > r.login_notices) {
+        await db.query(`UPDATE requests SET login_notices = $2, last_notice_at = $3 WHERE id = $1`, [r.id, r.login_notices + 1, now]);
+        await db.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'login_reminder', $2::jsonb)`, [r.requester_id, JSON.stringify({ requestId: num(r.id) })]);
+        out.loginReminders = (out.loginReminders || 0) + 1;
+      }
+      if (to === 'lost' && r.login_notices > 0) {
+        await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true });
+        out.receivedBySystem = (out.receivedBySystem || 0) + 1;
+        continue;
+      }
+    }
     if (!to) continue;
     await moveRequestTo(db, 'system', num(r.id), to, now);
     out[to === 'lost' ? 'lost' : 'expiredRequests']++;
@@ -344,14 +377,28 @@ export async function sweep(db, now = new Date()) {
   return out;
 }
 
+/** The sender opens (or prints) the mailing address. From here the requester can no longer cancel (Liese, Dec 17). */
+export async function markAddressSeen(q, requestId, now = new Date()) {
+  await q.query(`UPDATE requests SET address_viewed_at = coalesce(address_viewed_at, $2) WHERE id = $1`, [requestId, now]);
+}
+export async function viewAddress(db, memberId, requestId, now = new Date()) {
+  const r = one(await db.query(
+    `SELECT r.sender_id, r.status, rq.first_name || ' ' || rq.last_name AS name, a.line1, a.line2, a.city, a.state, a.zip
+     FROM requests r JOIN members rq ON rq.id = r.requester_id LEFT JOIN member_addresses a ON a.member_id = r.requester_id WHERE r.id = $1`, [requestId]));
+  if (!r || num(r.sender_id) !== memberId) throw new ClubError('not_found', 404);
+  if (r.status !== 'accepted') throw new ClubError('bad_status', 409);
+  await markAddressSeen(db, requestId, now);
+  return { shipTo: r.line1 ? { name: r.name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null };
+}
+
 /** Numbers for the at-a-glance strip. */
-export async function glance(db, memberId) {
+export async function glance(db, memberId, now = new Date()) {
   const b = await balances(db, memberId);
   const c = one(await db.query(
     `SELECT count(*) FILTER (WHERE sender_id = $1 AND status = 'accepted')::int AS to_mail,
             count(*) FILTER (WHERE requester_id = $1 AND status = 'mailed')::int AS to_receive,
-            count(*) FILTER (WHERE sender_id = $1 AND status = 'requested')::int AS to_answer
-     FROM requests WHERE sender_id = $1 OR requester_id = $1`, [memberId]));
+            count(*) FILTER (WHERE sender_id = $1 AND status = 'requested' AND (sender_sees_at IS NULL OR sender_sees_at <= $2))::int AS to_answer
+     FROM requests WHERE sender_id = $1 OR requester_id = $1`, [memberId, now]));
   const o = one(await db.query(
     // "Wishes granted" counts a wish only once the book has arrived, the same rule the Stamps use.
     `SELECT count(*) FILTER (WHERE o.status = 'open')::int AS open,

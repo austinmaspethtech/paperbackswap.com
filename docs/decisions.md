@@ -172,3 +172,16 @@ PROPOSED by Liese, NOT BUILT (her bracketed suggestions; Austin decides):
 - We should sell PBS Money gift certificates.
 - Daily Digest and offer emails should be on by default, with an opt-out after members choose favorite genres.
 - Not Now once per ISBN (the site counts once per work).
+
+## 2026-12-17 (Liese's second email, questions 1-5) [Builder; rules as the system works today]
+Built:
+- **A new request reaches the sender an hour later** (migration 024, `requests.sender_sees_at`). The requester sees when, and can cancel or add books first. A personal message about the request skips the wait. The sender's list, counts and Daily Digest all wait.
+- **No cancel once the sender opens or prints the address.** The new site has no "printed" status, so the equivalent is `address_viewed_at`: set when the sender chooses Show address (the Member Card now asks first), prints the Wrapper, or buys Printable Postage. After that the requester gets `address_printed` and the button goes away. Staff can still cancel.
+- **A book nobody marks received is lost, no credit.** The exception for an inactive requester is built: if they haven't been seen for 14 days, they get a login reminder 7 and 2 days before the decision day; if they still haven't logged in on that day, the system marks it received (`received_by_system`) and the sender is credited.
+- **A lost book with other copies available goes on the Reminder List**, not the Wish List; with none available it goes back on the Wish List in its old place.
+- Already matched: one Free Swap per Printable Postage package (given to Limited members when the label is bought, taken back if it's voided; Standard members don't use Free Swaps).
+PROPOSED by Liese, NOT BUILT:
+- A sender button "the requestor asked me to cancel this", acting like staff's requestor cancel (the book returns to the sender's shelf, the request is canceled). For a sender who printed postage, it must tell them to ask the team for a postage refund. Members can't cancel printed postage because of fraud.
+Not built (gaps):
+- **Instant (guaranteed) credit**: the sender is credited when marking mailed with Printable Postage, even if the book is lost later; only for senders with good sending records.
+- **Adding more books to a request** during the hour so the sender gets one request for all of them.

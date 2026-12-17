@@ -94,7 +94,7 @@ export async function settleRequest(db, staffId, requestId, to, note, now = new 
   if (!r) throw new ClubError('not_found', 404);
   // Staff act on behalf of whichever side the rules give the move to.
   const actor = { canceled_by_sender: num(r.sender_id), canceled_by_requester: num(r.requester_id), received: num(r.requester_id), received_with_problem: num(r.requester_id) }[to] ?? 'system';
-  await moveRequestTo(db, actor, requestId, to, now);
+  await moveRequestTo(db, actor, requestId, to, now, { staff: true });
   await log(db, staffId, 'settle_request', num(r.requester_id), `request ${requestId}: ${r.status} -> ${to}`, n);
   return { status: to };
 }

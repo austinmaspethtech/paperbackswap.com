@@ -22,6 +22,13 @@ export const PRICES = {
   kioskFee: 0.5, // flat fee on each Kiosk purchase, including PBS Market (club-rules.md)
 };
 
+// Liese, Dec 17 (second email): a new request reaches the sender after an hour, so the requester can change their
+// mind or add books; a personal message about it skips the wait.
+export const REQUEST_DELAY_MINUTES = 60;
+// A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then, as the
+// system action date nears, reminder emails go out and (no login) the system marks it received.
+export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2] };
+
 export const DEADLINES = {
   respondDays: 4, // sender has 4 full days to accept (FAQ 257)
   mailByDaysAfterAccept: 5,
