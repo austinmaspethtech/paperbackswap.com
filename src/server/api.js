@@ -76,8 +76,16 @@ const ROUTES = [
   // Sign-in
   ['GET', '/api/auth/options', 'public', async (c) => json({ humanCheckSiteKey: humanCheckOn(c.env) ? c.env.TURNSTILE_SITE_KEY : null, agreement: AGREEMENT })],
   ['POST', '/api/sign-in/start', 'public', async (c) => {
-    await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
-    return json(await startSignIn(c.db, c.mailer, await loginEmail(c.db, c.body.email), c.now));
+    const addr = await loginEmail(c.db, c.body.email);
+    // Test mode: Sample members (@example.test, never real people) skip the per-connection limit, so a
+    // day of testing from one computer can't lock testers out. Real addresses are always limited.
+    const testMode = c.mailer.mode === 'test-outbox';
+    if (!(testMode && addr.endsWith('@example.test'))) await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
+    const out = await startSignIn(c.db, c.mailer, addr, c.now);
+    // Test mode only: someone clearly reaching for a Sample member ("Sample Rosa", a typo) got no code. Say so
+    // instead of leaving them waiting for an email that never comes. Never sent once real email is on.
+    if (testMode && !out.testCode && /sample|example\.test/i.test(String(c.body.email || ''))) out.notASample = true;
+    return json(out);
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {
     const s = await passwordSignIn(c.db, await loginEmail(c.db, c.body.email), c.body.password, { env: c.env, ip: c.ip, fetch: c.fetch, humanToken: c.body.humanToken }, c.now);

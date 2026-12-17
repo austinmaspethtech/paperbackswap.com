@@ -329,6 +329,24 @@ describe('nicknames (Liese review, Dec 16)', () => {
     expect(fin.status).toBe(200);
   });
 
+  it('never locks Sample members out with the per-connection code limit, but still limits real addresses', async () => {
+    const a = await h.member('a');
+    await h.db.query(`UPDATE members SET nickname = 'SampleRosa' WHERE id = $1`, [a]);
+    const ip = { 'cf-connecting-ip': '198.51.100.9' };
+    for (let i = 0; i < 40; i++) {
+      const st = await (await handle(post('/api/sign-in/start', { email: 'SampleRosa' }, ip), opts())).json();
+      expect(st.testCode).toMatch(/^\d{6}$/);
+    }
+    // A Sample name with a space or typo matches nobody: the test site says so instead of leaving them waiting.
+    const typo = await (await handle(post('/api/sign-in/start', { email: 'Sample Rosa' }, { 'cf-connecting-ip': '198.51.100.11' }), opts())).json();
+    expect(typo).toEqual({ sent: true, notASample: true });
+    // Anyone else from the same connection is still held to 30 code asks an hour.
+    const statuses = [];
+    for (let i = 0; i < 31; i++) statuses.push((await handle(post('/api/sign-in/start', { email: `someone${i}@gmail.com` }, ip), opts())).status);
+    expect(statuses.slice(0, 30).every((s) => s === 200)).toBe(true);
+    expect(statuses[30]).toBe(429);
+  });
+
   it('answers an unknown nickname exactly like an unknown email', async () => {
     await withPassword('a');
     const st = await (await handle(post('/api/sign-in/start', { email: 'NoSuchReader' }), opts())).json();
