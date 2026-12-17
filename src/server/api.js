@@ -34,6 +34,9 @@ import * as life from './club-life.js';
 import * as tools from './staff-tools.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
 
+/** A nickname starting "Sample" or an @example.test address: what testers type for a Sample member. */
+const looksLikeSample = (raw) => { const t = String(raw || '').trim(); return /@example\.test$/i.test(t) || (!t.includes('@') && /^sample/i.test(t)); };
+
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
 export const API_HEADERS = {
   'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
@@ -77,14 +80,15 @@ const ROUTES = [
   ['GET', '/api/auth/options', 'public', async (c) => json({ humanCheckSiteKey: humanCheckOn(c.env) ? c.env.TURNSTILE_SITE_KEY : null, agreement: AGREEMENT })],
   ['POST', '/api/sign-in/start', 'public', async (c) => {
     const addr = await loginEmail(c.db, c.body.email);
-    // Test mode: Sample members (@example.test, never real people) skip the per-connection limit, so a
-    // day of testing from one computer can't lock testers out. Real addresses are always limited.
+    // Test mode: Sample members (@example.test, never real people) have their own, much higher per-connection
+    // limit, so a day of testing from one computer can't lock testers out. Real addresses keep the normal one.
     const testMode = c.mailer.mode === 'test-outbox';
-    if (!(testMode && addr.endsWith('@example.test'))) await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
+    if (testMode && addr.endsWith('@example.test')) await limit(c.db, 'code:ip:sample', c.ip, LIMITS.sampleCodePerIp, c.now);
+    else await limit(c.db, 'code:ip', c.ip, LIMITS.codePerIp, c.now);
     const out = await startSignIn(c.db, c.mailer, addr, c.now);
-    // Test mode only: someone clearly reaching for a Sample member ("Sample Rosa", a typo) got no code. Say so
-    // instead of leaving them waiting for an email that never comes. Never sent once real email is on.
-    if (testMode && !out.testCode && /sample|example\.test/i.test(String(c.body.email || ''))) out.notASample = true;
+    // Test mode only: someone clearly reaching for a Sample member ("Sample Rosa", a typo, a closed Sample
+    // account) got no code. Say so instead of leaving them waiting. Never sent once real email is on.
+    if (testMode && !out.testCode && looksLikeSample(c.body.email)) out.notASample = true;
     return json(out);
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {

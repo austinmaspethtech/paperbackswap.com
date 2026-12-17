@@ -11,6 +11,7 @@ export const LIMITS = {
   // [events allowed, window in minutes]
   joinPerIp: [10, 60],            // join codes asked for, per IP address
   codePerIp: [30, 60],            // sign-in or reset codes asked for, per IP address
+  sampleCodePerIp: [600, 60],     // test mode only: Sample member sign-in codes, per IP address
   passwordPerIp: [40, 15],        // password tries, per IP address
   failsBeforeCheck: [3, 15],      // wrong passwords for one email before the human check appears
   failsHardStop: [20, 60],        // wrong passwords for one email, even with the check: then emailed code only

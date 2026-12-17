@@ -20,7 +20,7 @@ No serious problems found. Two things must happen before launch (marked **Before
 ### Passwords and codes
 - New passwords: scrypt (N=2^15, r=8, p=3, 16-byte salt), compared in constant time; the settings live in each hash so they can be raised, and weaker hashes are re-hashed on the next good sign-in. See decisions.md (Argon2id isn't available in Cloudflare Workers).
 - Unknown emails take the same time as real ones (a dummy hash), and every sign-in, reset and join answer is the same whether or not the email is a member's.
-- 6-digit emailed codes: 15 minutes, 5 tries each, 5 codes an hour per email, 30 an hour per IP address; stored hashed.
+- 6-digit emailed codes: 15 minutes, 5 tries each, 5 codes an hour per email, 30 an hour per IP address (test mode only: Sample @example.test sign-in codes have their own 600-an-hour IP limit, so testing from one computer doesn't lock testers out); stored hashed.
 - Old-site passwords: a stub (`verifyLegacy` in `src/server/passwords.js`) until Daniel's export names the format (D2). Until then imported members use emailed codes.
 
 ### Rate limits and bot protection (C9)

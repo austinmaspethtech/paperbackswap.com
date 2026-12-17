@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import { outboxMailer } from '../src/server/mail.js';
+import { mailerFor } from '../src/server/email.js';
 import { passwordSignIn, startReset, finishReset, changePassword, memberForSession, passwordState } from '../src/server/auth.js';
 import { hashPassword, verifyPassword, needsRehash, passwordProblem } from '../src/server/passwords.js';
 import { startJoin, finishJoin } from '../src/server/join.js';
@@ -345,6 +346,29 @@ describe('nicknames (Liese review, Dec 16)', () => {
     for (let i = 0; i < 31; i++) statuses.push((await handle(post('/api/sign-in/start', { email: `someone${i}@gmail.com` }, ip), opts())).status);
     expect(statuses.slice(0, 30).every((s) => s === 200)).toBe(true);
     expect(statuses[30]).toBe(429);
+  });
+
+  it('only says "no Sample member" for Sample-looking names, and never once real email is on', async () => {
+    const real = await (await handle(post('/api/sign-in/start', { email: 'samples.jane@gmail.com' }, { 'cf-connecting-ip': '198.51.100.12' }), opts())).json();
+    expect(real).toEqual({ sent: true });
+    const live = { db: h.db, mailer: mailerFor(h.db, { POSTMARK_SERVER_TOKEN: 'tok', EMAIL_LIVE: 'yes' }), now: T0 };
+    const typo = await (await handle(post('/api/sign-in/start', { email: 'Sample Rosa' }, { 'cf-connecting-ip': '198.51.100.13' }), live)).json();
+    expect(typo).toEqual({ sent: true });
+  });
+
+  it('holds Sample members to the normal per-connection limit, with no code on screen, once real email is on', async () => {
+    const a = await h.member('a');
+    await h.db.query(`UPDATE members SET nickname = 'SampleRosa' WHERE id = $1`, [a]);
+    const live = { db: h.db, mailer: mailerFor(h.db, { POSTMARK_SERVER_TOKEN: 'tok', EMAIL_LIVE: 'yes' }), now: T0 };
+    const ip = { 'cf-connecting-ip': '198.51.100.14' };
+    for (let i = 0; i < 30; i++) {
+      const r = await handle(post('/api/sign-in/start', { email: `nobody${i}@gmail.com` }, ip), live);
+      expect(r.status).toBe(200);
+    }
+    const r = await handle(post('/api/sign-in/start', { email: 'SampleRosa' }, ip), live);
+    expect(r.status).toBe(429);
+    const other = await (await handle(post('/api/sign-in/start', { email: 'SampleRosa' }, { 'cf-connecting-ip': '198.51.100.15' }), live)).json();
+    expect(other).toEqual({ sent: true });
   });
 
   it('answers an unknown nickname exactly like an unknown email', async () => {

@@ -107,13 +107,18 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     const r = await api('sign-in/start', { method: 'POST', body: { email } });
     if (r.offline) { msg.textContent = 'Signing in works on the live test site, not in this preview.'; return; }
     if (!r.ok) { msg.textContent = say(r); return; }
+    if (r.data.notASample) {
+      // Test site: a Sample name with a space or typo (or a closed Sample account) gets no on-screen code.
+      // Stay on this step and say so. Nicknames are seeded in src/server/sample-swaps.js.
+      msg.textContent = `We couldn’t find an active Sample member called “${email}”. Sample nicknames are one word: SampleRosa, SampleLee, SampleAl, SampleSam, SampleShelby or SampleStella. Check the spelling and try again.`;
+      emailForm.email.focus();
+      return;
+    }
     show(codeForm);
     const who = email.includes('@') ? email : `the member called ${email}`;
     codeForm.querySelector('[data-sent]').textContent = r.data.testCode
       ? `Your code works for 15 minutes.`
-      : r.data.notASample
-        ? `No Sample member is called “${email}”, so no code was made. Sample nicknames are one word: SampleRosa, SampleLee, SampleAl, SampleSam, SampleShelby or SampleStella. Click “Use a different nickname or email” and try again.`
-        : `If ${who} is a member, a code is on its way to their email. It works for 15 minutes.`;
+      : `If ${who} is a member, a code is on its way to their email. It works for 15 minutes.`;
     const sample = codeForm.querySelector('[data-sample-code]');
     sample.hidden = !r.data.testCode;
     codeForm.querySelector('[data-sample-digits]').textContent = r.data.testCode || '';
