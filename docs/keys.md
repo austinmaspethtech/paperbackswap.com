@@ -1,4 +1,4 @@
-# Keys and settings (payments, postage, email, book covers)
+# Keys and settings for payments, postage, email and book details
 
 Everything below is added by Austin in the **Cloudflare dashboard** (Workers & Pages → `paperbackswap-com` → Settings → Variables and Secrets). Never in the repo, chat or project files. Each account is created under the PBS company email. (For now, Dec 16, Austin is using his personal email for the test accounts; they move to PBS before launch.)
 
@@ -40,7 +40,9 @@ The site doesn't need the webhook to work (the Kiosk also asks Stripe directly w
 
 ## Google Books (covers and descriptions, C20), free
 
-Made Dec 17: Google Cloud project "PaperBackSwap Test Site" on Austin's personal Google account for now (moves to PBS before launch), Books API only, no billing. To add it: Google Cloud console → APIs & Services → Credentials → "PBS test site - book covers" → Show key → copy. Add it as secret `GOOGLE_BOOKS_KEY`. Without it the site still works, but lookups share Google's small anonymous daily limit.
+Made Dec 17 on Austin's personal Google account (moves to PBS before launch): Google Cloud project "PaperBackSwap Test Site", Books API only, no billing. To add it: Google Cloud console → APIs & Services → Credentials → "PBS test site - book covers" → Show key → copy. Add it as secret `GOOGLE_BOOKS_KEY`. Without it the site still works, but lookups share Google's small anonymous daily limit.
+
+To replace it (if it leaks, or at the move to the PBS account): create a new key on the Credentials page, restricted to the Books API, paste it over the `GOOGLE_BOOKS_KEY` secret, then delete the old key. At the move, make the new project and key under the PBS account and delete this project afterwards.
 
 ## Other
 

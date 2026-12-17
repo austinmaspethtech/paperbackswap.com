@@ -74,6 +74,14 @@ describe('lookupBook', () => {
     expect(f.calls.length).toBeGreaterThan(n);
   });
 
+  it('sends the GOOGLE_BOOKS_KEY secret to Google Books only when it is set', async () => {
+    const f = fakeFetch();
+    await SOURCES.googlebooks(ISBN, { fetch: f, env: { GOOGLE_BOOKS_KEY: 'sample-key' } });
+    await SOURCES.googlebooks(ISBN, { fetch: f, env: {} });
+    expect(f.calls[0]).toContain('&key=sample-key');
+    expect(f.calls[1]).not.toContain('key=');
+  });
+
   it('only calls ISBNdb when a key is set', async () => {
     const f = fakeFetch({ ol: false, google: false });
     expect(await SOURCES.isbndb(ISBN, { fetch: f, env: {} })).toBeNull();

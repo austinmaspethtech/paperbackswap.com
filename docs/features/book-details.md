@@ -9,4 +9,4 @@
 **Done looks like:**
 - Every catalog book shows a real cover or the designed placeholder, never a broken image.
 - Covers copied to our own storage (Cloudflare R2), so we don't lean on Open Library's limits. (Not yet.)
-- A back-fill script that looks up the whole catalog once the export arrives. (Not yet.)
+- A back-fill of the whole catalog (C20, `src/server/backfill.js`): the 15-minute cron looks up `BACKFILL_PER_RUN` books (default 60) that have no details yet, Open Library first, then Google Books with the `GOOGLE_BOOKS_KEY` secret (added Dec 17). Runs on the full catalog once the export arrives.

@@ -4,7 +4,7 @@ Launch list C35, following section 6 of the launch to-do list. Owner: Austin. Ev
 
 ## Weeks before
 1. **Build done**: all C items finished, CI green on all three browsers, last QA round has nothing urgent.
-2. **Accounts ready** (Austin): PBS-owned Cloudflare (Workers Paid), GitHub, Neon (staging + production), Stripe, EasyPost, Postmark, with test keys. Settings: `docs/environments.md`.
+2. **Accounts ready** (Austin): PBS-owned Cloudflare (Workers Paid), GitHub, Neon (staging + production), Stripe, EasyPost, Postmark and a Google Cloud project with a Books-only key (`GOOGLE_BOOKS_KEY`, see `docs/keys.md`), with test keys. Settings: `docs/environments.md`.
 3. **Email set up early** (whoever runs DNS): Postmark's SPF, DKIM and DMARC records added to paperbackswap.com, merged with today's records so the old site's mail keeps working. Check: Postmark shows the domain verified.
 4. **Import fitted** (Claude): Daniel's real file layout arrives (D1); adjust `ALIASES` in `src/server/importer.js`; rehearse on the full-size invented export (`docs/import.md`). Check: 0 differences.
 5. **Rehearsal on real data** (Austin runs, Claude helps): full export into the **staging** database with `scripts/import-legacy.mjs --commit`. Check: 0 differences; the ledger check balances; Liese compares 20 members against the old admin (credits, PBS Money, Wish List places, open swaps).
