@@ -158,7 +158,7 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - That notice is decided from the address the name resolves to, so a real member whose nickname starts "Sample" is never told they don't exist. Trade-off, accepted because nicknames are public: on the test site, a "Sample…" name that gets no notice belongs to someone.
 
 ## 2026-12-17 (Design skills from Austin's list) [Austin asked; choices: Builder]
-Austin asked for 12 third-party Claude skills. Each was fetched, read and vetted for safety, license and fit with the PBS look (`docs/design.md`).
+Austin asked for 12 third-party Claude skills (repos checked at: taste-skill 952435f, hallmark 04977e1, juliobsz/skills 9532295, site-clone f01d396, react-bits 6d8aba2, awesome-design-md f263c87, oil-motion e89f234, animate 7e5eb56, anymachine 13dfead, blender-to-web 23c7eeb, blueprint 2d3463e). Each was fetched, read and vetted for safety, license and fit with the PBS look (`docs/design.md`).
 - **Added: Impeccable** (pbakaus/impeccable, Apache 2.0, commit `476a2f7`) as a project skill in `.claude/skills/impeccable/`, instructions only. Its engine (a launcher that downloads and runs a native binary) and its hook, live-browser and native-app files are left out, and a PBS section on top pins our look and forbids installs and settings changes. Use it for audit, critique, polish, harden, clarify and adapt passes. Details in its `SOURCE.md`.
 - **Skipped, and why:**
   - Site Clone (cth9191/site-clone): copies other sites' designs and content.
