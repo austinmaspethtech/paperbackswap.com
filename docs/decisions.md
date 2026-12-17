@@ -241,3 +241,6 @@ Review fixes: a restored wish is offered any copy already on the shelf; a late a
 
 ## 2026-12-17 Empty and hyphenated forums
 Members couldn't start a post in the Club forums (club-scifi, club-mysteries and so on) because the forum routes only accepted letters in the address, so those pages returned "not found" and showed no form. Routes now accept hyphens. Every forum, empty or not, shows "Start a new post" for signed-in members and "No posts here yet. Be the first to start one!" when empty. Politics stays members-only. Reviewed by a Fable subagent (the named reviewer agent didn't load in this session).
+
+## Dec 17: Live Swap Map card on Home
+Austin asked for the map on the front page, small, below the fold, clickable to enlarge. Chose a card in "This week at the club" that links to the existing `/swap-map/` page rather than a modal: no new code path for the privacy rules, which stay in `/api/swap-map`. The mini map is `aria-hidden` and `inert` (pins are not tappable there); the card title is the one link.

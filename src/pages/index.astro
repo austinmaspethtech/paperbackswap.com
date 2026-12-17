@@ -4,6 +4,7 @@ import Cover from '../components/Cover.astro';
 import { books } from '../data/catalog.js';
 import { SAMPLE_POSTS, CLUB_NUMBERS, SAMPLE_SPOTLIGHTS as SP, SAMPLE_STORIES } from '../lib/sample.js';
 import { rootFor, linkFrom } from '../lib/link.js';
+import { liveMapSvg } from '../lib/pinmap.js';
 import { HOME_STATS } from '../lib/club-life.js';
 import testimonials from '../data/testimonials.json';
 import { FEATURED_IN } from '../data/press-extras.js';
@@ -14,6 +15,8 @@ const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
 // Home carousel: the shorter testimonials, in full (never cut). The rest are on the Press & Media page.
 // Testimonials aren't dated, so Home leaves out any that quote a price or fee (prices have changed; QA round 7 #7).
 const shortTestimonials = testimonials.filter((t) => t.text.join(' ').length <= 450 && !/[$¢]/.test(t.text.join(' ')));
+const mapFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT', 'OH', 'arrived', 1], ['FL', 'WA', 'arrived', 2], ['GA', 'ME', 'mailed', 1]]
+  .map(([from, to, kind, books]) => ({ from, to, kind, books }));
 const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.bookOfWeek], ['Book of the Month', SP.bookOfMonth]];
 ---
 <Base title="Home" current="/">
@@ -79,6 +82,12 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
           <h3><a href={L(`/book/${SP.reviewOfWeek.slug}/`)}><em>{bySlug[SP.reviewOfWeek.slug].title}</em></a></h3>
           <blockquote>“{SP.reviewOfWeek.excerpt}”</blockquote>
           <p class="muted">{SP.reviewOfWeek.by} · {SP.reviewOfWeek.helpful} members found this helpful</p>
+        </div>
+        <div class="panel spot swap-card">
+          <p class="kind">Live Swap Map</p>
+          <h3><a href={L('/swap-map/')} class="swap-card-link">Books crossing the country</a></h3>
+          <div class="map-frame" aria-hidden="true" inert set:html={liveMapSvg(mapFlows)}></div>
+          <p class="muted">States only, a few hours behind. Open the big map.</p>
         </div>
       </div>
       <div class="spot-grid" data-live-only data-spotlights><p>Loading…</p></div>
@@ -192,6 +201,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
 <script>
   import { getState } from '../lib/store.js';
   import { me, api, esc, isLive, say } from '../lib/api.js';
+  import { liveMapSvg } from '../lib/pinmap.js';
   import { coverSrc } from '../lib/covers.js';
   import { smilies } from '../live/fun.js';
   import { greeting, anniversaryYears } from '../lib/club-life.js';
@@ -233,7 +243,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
         : '<li>Members’ stories will show here soon. Have one? We’d love to hear it.</li>';
     });
     const root = document.documentElement.dataset.root;
-    api('spotlights').then((r) => {
+    Promise.all([api('spotlights'), api('swap-map?hours=24')]).then(([r, m]) => {
       const box = document.querySelector('[data-spotlights]');
       const d = r.ok ? r.data : {};
       const card = (kind, inner) => `<div class="panel spot"><p class="kind">${kind}</p>${inner}</div>`;
@@ -245,6 +255,7 @@ const sampleBooks = [['Book of the Day', SP.bookOfDay], ['Book of the Week', SP.
         book('Book of the Day', d.bookOfDay), book('Book of the Week', d.bookOfWeek), book('Book of the Month', d.bookOfMonth),
         d.hotTopic && card('Hot Topic', `<h3><a href="${root}community/index.html?topic=${d.hotTopic.topicId}">${esc(d.hotTopic.title)}</a></h3><p class="muted">${esc(d.hotTopic.forum)} · ${plural(d.hotTopic.replies, 'reply', 'replies')}</p>${d.hotTopic.note ? `<p>${esc(d.hotTopic.note)}</p>` : ''}`),
         d.reviewOfWeek && card('Review of the Week', `<h3><a href="${root}book/index.html?isbn=${esc(d.reviewOfWeek.book?.isbn)}"><em>${esc(d.reviewOfWeek.book?.title)}</em></a></h3><blockquote>“${esc(d.reviewOfWeek.excerpt)}”</blockquote><p class="muted">${esc(d.reviewOfWeek.by)} · ${plural(d.reviewOfWeek.helpful, 'member')} found this helpful</p>`),
+        m.ok && card('Live Swap Map', `<h3><a href="${root}swap-map/index.html" class="swap-card-link">Books crossing the country</a></h3><div class="map-frame" aria-hidden="true" inert>${liveMapSvg(m.data.flows)}</div><p class="muted">${plural(m.data.mailed, 'book')} on the way, ${m.data.arrived} arrived lately. States only, a few hours behind. Open the big map.</p>`).replace('panel spot', 'panel spot swap-card'),
       ].filter(Boolean);
       box.innerHTML = cards.join('') || '<p>The club’s picks show here once members start swapping.</p>';
     });

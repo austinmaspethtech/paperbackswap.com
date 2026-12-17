@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 17: Live Swap Map on Home
+A small Live Swap Map card now sits in "This week at the club" on Home (sample and live). The whole card opens `/swap-map/`. Same rules: states only, 3+ hours late, opt-outs honored (all server-side in `/api/swap-map`). Reviewed by Fable, one duplicate-card bug fixed.
+
 ## Dec 17 catch-up
 The waiting patches (CLAUDE.md accounts line, sample sign-in code, Impeccable skill, Reading Lamp redo with review fixes) and Liese's answers, emails 1-4 (migrations 023-027, 151) are all on `rebuild-test-site`.
 

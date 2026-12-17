@@ -404,3 +404,9 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 html[data-lamp="on"] a:focus-visible, html[data-lamp="on"] button:focus-visible, html[data-lamp="on"] input:focus-visible, html[data-lamp="on"] select:focus-visible, html[data-lamp="on"] textarea:focus-visible, html[data-lamp="on"] summary:focus-visible, html[data-lamp="on"] [tabindex]:focus-visible { outline-color: var(--link); }
 html[data-lamp="on"] .big-stamp, html[data-lamp="on"] .check li.done::before, html[data-lamp="on"] .yib-big strong, html[data-lamp="on"] .kids-totals strong { color: var(--heading); }
 html[data-lamp="on"] .big-stamp { border-color: var(--heading); }
+
+/* Live Swap Map card on Home: the whole card opens the big map. */
+.swap-card { position: relative; }
+.swap-card .map-frame { border-width: 3px; pointer-events: none; }
+.swap-card-link::after { content: ''; position: absolute; inset: 0; }
+.swap-card:focus-within { outline: 3px solid var(--link, #1A5B8F); outline-offset: 2px; }
