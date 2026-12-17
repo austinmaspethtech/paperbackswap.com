@@ -168,7 +168,7 @@ export const TEMPLATES = {
 
   wish_offer: ({ x }) => x.offer && x.offer.status === 'open' && ({
     subject: `A copy of ${x.offer.title} is waiting for you`,
-    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours).`],
+    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours). If you don’t answer by then, the book comes off your Wish List.`],
     button: { label: 'See the offer', path: '/wish-list/' },
   }),
 

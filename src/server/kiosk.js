@@ -343,7 +343,7 @@ export async function redeemGift(db, memberId, code, now = new Date()) {
 const publicPayment = (p) => ({
   id: num(p.id), item: p.item, what: paymentLine({ ...p, details: parse(p.details) }), quantity: p.quantity,
   priceCents: p.price_cents, feeCents: p.fee_cents, totalCents: p.total_cents, method: p.method, status: p.status,
-  createdAt: p.created_at, paidAt: p.paid_at, refundedAt: p.refunded_at,
+  createdAt: p.created_at, paidAt: p.paid_at, refundedAt: p.refunded_at, refundedCents: p.refunded_cents == null ? null : Number(p.refunded_cents),
   giftTo: p.item === 'gift' ? (parse(p.details).toName || parse(p.details).toEmail) : undefined,
 });
 

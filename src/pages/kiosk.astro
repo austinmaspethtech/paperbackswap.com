@@ -50,7 +50,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
       <p><button type="button" class="btn btn-plain" data-buy="box_o_books">Box-O-Books, ${PRICES.boxOBooksYear.toFixed(2)}</button></p>
       <p><strong>Book Journal</strong>, ${PRICES.bookJournalYear.toFixed(2)} a year: a private log of what you’ve read. <span data-svc="book_journal"></span></p>
       <p><button type="button" class="btn btn-plain" data-buy="book_journal">Book Journal, ${PRICES.bookJournalYear.toFixed(2)}</button></p>
-      <p><strong>Gift certificates</strong> for Book Credits, memberships or PBS Money. <a href={L('/gift/')}>Give one, or use one you were given</a></p>
+      <p><strong>Gift certificates</strong> for Book Credits or memberships. <a href={L('/gift/')}>Give one, or use one you were given</a></p>
     </section>
   </div>
 
@@ -159,7 +159,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     const modeText = { 'stand-in': 'Test site: card payments use a pretend test card. No money changes hands.', 'stripe-test': 'Test site: cards go through Stripe’s test mode. Use the test card 4242 4242 4242 4242. No money changes hands.' }[info.payWithCard] || '';
     $('[data-mode]').textContent = modeText;
     $('[data-pay="card"]').hidden = !['stand-in', 'stripe-test', 'stripe-live'].includes(info.payWithCard);
-    $('[data-receipts]').innerHTML = info.receipts.map((x) => `<tr><td>${x.id}</td><td>${when(x.paidAt || x.createdAt)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${x.status === 'paid' ? (x.method === 'pbs_money' ? 'PBS Money' : x.method === 'test_card' ? 'Test card' : 'Card') : x.status === 'refunded' ? 'Refunded' : 'Waiting'}</td></tr>`).join('');
+    $('[data-receipts]').innerHTML = info.receipts.map((x) => `<tr><td>${x.id}</td><td>${when(x.paidAt || x.createdAt)}</td><td>${esc(x.what)}</td><td>${money(x.totalCents)}</td><td>${x.status === 'paid' ? (x.method === 'pbs_money' ? 'PBS Money' : x.method === 'test_card' ? 'Test card' : 'Card') : x.status === 'refunded' ? (x.refundedCents != null && x.refundedCents < x.totalCents ? `Refunded ${money(x.refundedCents)}` : 'Refunded') : 'Waiting'}</td></tr>`).join('');
     $('[data-receipts-box]').hidden = !info.receipts.length;
   }
 

@@ -164,9 +164,32 @@ describe('Wish List offers', () => {
     const o1 = await offerCopy(h.db, c1, T0);
     await offerCopy(h.db, c2, T0);
     await answerOffer(h.db, first, o1.offerId, 'not_now', T0);
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE copy_id = $1 AND member_id = $2`, [c2, first]))[0].status).toBe('withdrawn');
+    expect(Number((await h.db.query(`SELECT member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [c2]))[0]?.member_id)).not.toBe(first); // passed on
     await sweep(h.db, hours(49));
     const [w] = await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
     expect(w.on_hold).toBe(true); // still there, on hold
+  });
+
+  it('a manual hold or Vacation Hold with an offer open keeps the wish when the offer would have expired', async () => {
+    const { changeWish } = await import('../src/server/member.js');
+    const { setVacation } = await import('../src/server/account.js');
+    const { offerCopy } = await import('../src/server/club.js');
+    const { s, first, workId, isbn } = await line();
+    const o1 = await offerCopy(h.db, await h.post(s, isbn), T0);
+    const [wish] = await h.db.query(`SELECT id FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    await changeWish(h.db, first, Number(wish.id), { onHold: true }, T0);
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE id = $1`, [o1.offerId]))[0].status).toBe('withdrawn');
+    await sweep(h.db, hours(49));
+    expect(await h.db.query(`SELECT 1 FROM wishes WHERE id = $1`, [wish.id])).toHaveLength(1);
+
+    await changeWish(h.db, first, Number(wish.id), { onHold: false }, hours(50));
+    const o2 = await offerCopy(h.db, await h.post(s, isbn), hours(50));
+    expect(o2.memberId).toBe(first);
+    await setVacation(h.db, first, true, hours(51));
+    expect((await h.db.query(`SELECT status FROM wish_offers WHERE id = $1`, [o2.offerId]))[0].status).toBe('withdrawn');
+    await sweep(h.db, hours(120));
+    expect(await h.db.query(`SELECT 1 FROM wishes WHERE id = $1`, [wish.id])).toHaveLength(1);
   });
 
   it('accepting an offer orders the book and removes the wish', async () => {

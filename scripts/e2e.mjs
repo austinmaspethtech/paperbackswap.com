@@ -180,7 +180,7 @@ try {
   check('message sends by nickname', true);
 
   // Kiosk, Printable Postage, gift certificates and email choices (test mode stand-ins).
-  await db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 2000, 'opening_balance')`, [sam]);
+  await db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 5000, 'opening_balance')`, [sam]);
   await go('kiosk/');
   await page.waitForSelector('[data-mine]:not([hidden])');
   await page.click('[data-buy=credits]');

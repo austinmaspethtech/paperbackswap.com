@@ -339,7 +339,7 @@ export async function sweep(db, now = new Date()) {
   out.expiredOffers = stale.length;
   // Letting the 48 hours pass takes the book off the Wish List, like No thanks (Liese, Dec 17).
   const gone = stale.map((s) => s.wish_id).filter(Boolean);
-  if (gone.length) await db.query(`DELETE FROM wishes WHERE id = ANY($1::bigint[]) AND NOT on_hold`, [gone]);
+  if (gone.length) await db.query(`DELETE FROM wishes w WHERE w.id = ANY($1::bigint[]) AND NOT w.on_hold AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = w.member_id AND m.vacation_hold)`, [gone]);
   for (const s of stale) await offerCopy(db, num(s.copy_id), now);
   return out;
 }

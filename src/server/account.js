@@ -105,6 +105,11 @@ export async function setVacation(db, memberId, on, now = new Date()) {
     `UPDATE members SET vacation_hold = $2, vacation_since = CASE WHEN $2 THEN $3::timestamptz ELSE NULL END WHERE id = $1 AND status = 'active' RETURNING id`,
     [memberId, !!on, now]));
   if (!r) throw new ClubError('not_a_member', 403);
+  if (on) { // an open offer would run out and cost the wish its place; pass those copies on
+    const passOn = await db.query(
+      `UPDATE wish_offers SET status = 'withdrawn', responded_at = $2 WHERE member_id = $1 AND status = 'open' RETURNING copy_id`, [memberId, now]);
+    for (const x of passOn) await offerCopy(db, Number(x.copy_id), now);
+  }
   const offered = on ? 0 : await offerShelf(db, memberId, now);
   return { vacation: !!on, offered };
 }
