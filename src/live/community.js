@@ -82,6 +82,11 @@ function signInLine() {
 
 show().then((ok) => {
   if (!ok) return;
+  try { const n = sessionStorage.getItem('pbs-mod-note'); if (n) { sessionStorage.removeItem('pbs-mod-note'); const m = $('[data-forum-msg]'); if (m) m.textContent = n; } } catch {}
+  box().addEventListener('keydown', (e) => {
+    const r = e.target.closest?.('[data-mod-reason]');
+    if (r && e.key === 'Enter') { e.preventDefault(); box().querySelector(`[data-mod-go="${r.dataset.modReason}"]`)?.click(); }
+  });
   wireReactions(box(), (t) => { const m = $('[data-forum-msg]'); if (m) m.textContent = t; });
   wireSmilies(box());
   box().addEventListener('click', async (e) => {
@@ -98,7 +103,7 @@ show().then((ok) => {
       // Hide from the post itself (staff anywhere, Game Moderators in Games). A reason goes in the staff log.
       const key = `${mod.dataset.mod}-${mod.dataset.modId}`;
       if (!box().querySelector(`[data-mod-form="${key}"]`)) {
-        mod.insertAdjacentHTML('afterend', `<span data-mod-form="${key}"> <label for="mr-${key}">Reason</label> <input id="mr-${key}" maxlength="500" style="width:14em"> <button type="button" class="btn btn-primary" data-mod-go="${key}">Hide</button></span>`);
+        mod.insertAdjacentHTML('afterend', `<span data-mod-form="${key}"> <label for="mr-${key}">Reason</label> <input id="mr-${key}" data-mod-reason="${key}" maxlength="500" style="width:14em"> <button type="button" class="btn btn-primary" data-mod-go="${key}">Hide</button> <span role="status" aria-live="polite" data-mod-msg="${key}"></span></span>`);
       }
       $(`#mr-${key}`).focus();
       return;
@@ -106,12 +111,16 @@ show().then((ok) => {
     if (modGo) {
       const [kind, id] = modGo.dataset.modGo.split('-');
       const note = $(`#mr-${modGo.dataset.modGo}`).value.trim();
-      if (note.length < 3) { if (msg) msg.textContent = 'Please add a short reason. It goes in the staff log.'; return; }
+      const near = box().querySelector(`[data-mod-msg="${modGo.dataset.modGo}"]`);
+      if (note.length < 3) { near.textContent = 'Please add a short reason. It goes in the staff log.'; return; }
       const r = await api(`${kind === 'topic' ? 'topics' : 'posts'}/${id}/moderate`, { method: 'POST', body: { hidden: true, note } });
-      if (!r.ok) { if (msg) msg.textContent = say(r); return; }
-      if (kind === 'topic') { location.href = here({}); return; }
-      box().querySelector(`[data-post="${id}"]`)?.remove();
-      if (msg) msg.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
+      if (!r.ok) { near.textContent = say(r); return; }
+      if (kind === 'topic') { try { sessionStorage.setItem('pbs-mod-note', 'The topic is hidden. Staff can show it again from the Staff Desk.'); } catch {} location.href = here({}); return; }
+      const gone = box().querySelector(`[data-post="${id}"]`);
+      const line = document.createElement('p');
+      line.setAttribute('role', 'status'); line.className = 'muted'; line.tabIndex = -1;
+      line.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
+      if (gone) { gone.replaceWith(line); line.focus(); } else if (msg) msg.textContent = line.textContent;
       return;
     }
     if (watch) {

@@ -12,7 +12,7 @@ function tell(text) {
   m.hidden = !text;
 }
 
-const money = (c) => `$${(Number(c) / 100).toFixed(2)}`;
+const money = (c) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c)) / 100).toFixed(2)}`;
 const KIND = { credit: 'Book Credits', free_swap: 'Free Swaps', money_cents: 'PBS Money' };
 const SETTLE = { requested: ['expired', 'canceled_by_requester'], accepted: ['canceled_by_sender', 'canceled_by_requester', 'expired'], mailed: ['received', 'received_with_problem', 'lost'] };
 const LABEL = { expired: 'Expire', canceled_by_requester: 'Cancel (for requester)', canceled_by_sender: 'Cancel (for sender)', received: 'Mark received', received_with_problem: 'Received, problem', lost: 'Mark lost' };
@@ -74,8 +74,8 @@ async function overview() {
   const last = lc.ok && lc.data[0];
   if (last) {
     $('[data-ledger-check]').innerHTML = last.ok
-      ? `All balanced on ${esc(when(last.ranAt))}. ${esc(last.creditsTotal)} credits on Member Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
-      : `<strong>Needs a look (${esc(when(last.ranAt))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
+      ? `All balanced when checked ${esc(when(last.ranAt, true))} (numbers as of then). ${esc(last.creditsTotal)} credits on Member Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
+      : `<strong>Needs a look (${esc(when(last.ranAt, true))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
   }
 }
 
@@ -91,7 +91,7 @@ async function record(id) {
   $('#st-status').value = d.member.status;
   $('[data-rec-requests] tbody').innerHTML = d.requests.map((q) => `<tr><td>${q.id}</td><td>${esc(q.title)}</td><td>${q.role}</td><td>${esc(STATUS[q.status] || q.status)}</td>
     <td>${(SETTLE[q.status] || []).map((to) => `<button type="button" class="btn btn-plain" data-settle="${q.id}" data-to="${to}">${LABEL[to]}</button>`).join(' ') || '–'}</td></tr>`).join('') || '<tr><td colspan="5">No requests.</td></tr>';
-  $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(REASON[l.reason] || l.reason)}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
+  $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(REASON[l.reason] || String(l.reason).replace(/_/g, ' '))}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
   $('[data-rec-actions]').innerHTML = d.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';
   $('[data-record]').hidden = false;
   document.dispatchEvent(new CustomEvent('staff:record', { detail: d })); // notes and roles: live/staff-tools.js
@@ -139,7 +139,7 @@ me().then(async (m) => {
     e.preventDefault();
     const r = await api(`admin/members?q=${encodeURIComponent($('#find-q').value)}`);
     if (!r.ok) { tell(say(r)); return; }
-    $('[data-results] tbody').innerHTML = r.data.map((x) => `<tr><td><button type="button" class="linkish" data-open="${x.id}">${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</button></td><td>${esc(x.email)}</td><td>${esc(x.status)}</td><td>${esc(x.joinedOn)}</td></tr>`).join('') || '<tr><td colspan="4">Nobody found.</td></tr>';
+    $('[data-results] tbody').innerHTML = r.data.map((x) => `<tr><td><button type="button" class="linkish" data-open="${x.id}">${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</button></td><td>${esc(x.email)}</td><td>${esc(x.status)}</td><td>${esc(day(x.joinedOn))}</td></tr>`).join('') || '<tr><td colspan="4">Nobody found.</td></tr>';
     $('[data-results]').hidden = false;
   });
 
