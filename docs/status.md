@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
+Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
 ## Built
 - Front end, in Astro, following design.md and the Librarian voice: Home, Find Books, 20 book pages, My Wish List, Wish Granted, My Member Card, My Bookshelf, Kiosk, Community, Help, Your First Week, Import (design only), not-found page.
@@ -53,7 +53,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - Done since: C34 (draft Terms of Service, Privacy Policy and posting rules at `/terms/`, `/privacy/`, `/posting-rules/`, marked Draft until Austin and a lawyer approve), C28 (Staff Desk tools, `docs/features/staff-tools.md`, migration 022: notes on a member, volunteer roles, the Volunteer Desk for book data and merging, hide from the post itself, problem-report filter, Market shipping with tracking, Box-O-Books desk, reports), QA round 7 (migration 206 fixed the live 500s; see Migrations below).
 - C37 speed budget done (`docs/features/speed-budget.md`): a page-weight budget in `npm run check`, a slow-phone timing script, cache times for static files, the book page's cover loads first.
 - C27 Help Center: 72 answers in 10 topics (was 42 in 7), numbers from `src/lib/rules.js`; Liese to check and rank the common ones (questions.md #53).
-- Still to do here: C20, C36 (waits on Liese's answers), then the extras (saved searches, series alerts, Member of the Month, referrals, R2 covers).
+- Still to do here: C20 (code done; runs on the full catalog when the export arrives), C36 (waits on Liese's answers), then the extras (saved searches, series alerts, Member of the Month, referrals, R2 covers).
 - **Migrations:** never edit a migration after it is pushed. Neon runs each file once by name, so later edits are silently skipped (that caused QA round 7's 500s; `206_club_life_catch_up.sql` repeats what was added to 204). `scripts/migrate.mjs` now stores each file's sha256 and fails CI if an applied file changed. Only pushes to `rebuild-test-site` migrate Neon. Ranges: build thread under 100, sign-in 100–149, payments 150–199, rewards 200–249.
 - A person still needs to try joining (Turnstile) and the password flows once on the live test site.
 
@@ -65,7 +65,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 2. Austin adds the Stripe, EasyPost and Postmark **test** keys (`docs/keys.md`); then try a 4242 test card and a test label end to end.
 3. Import scripts for Len's export, with balance reconciliation.
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
-5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Google Books key (Dec 17): created in Google Cloud project "PaperBackSwap Test Site" (Austin's personal Google account, no billing, Books API only); Austin added it as the `GOOGLE_BOOKS_KEY` Worker secret on Dec 17. Checked on the live site: `/api/books/9780134685991` now gets its description from Google Books (cover from Open Library). The C20 back-fill code already uses it; nothing else to build for C20 until the full catalog arrives.
+5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Google Books key (Dec 17): created in Google Cloud project "PaperBackSwap Test Site" (Austin's personal Google account, no billing, Books API only); Austin added it as the `GOOGLE_BOOKS_KEY` Worker secret on Dec 17. Checked on the live test site after that: a lookup that needs Google (`/api/books/9780134685991`) succeeds with the key set and gets its description from Google Books (a bad key would have been refused). The project moves to the PBS account before launch. Known risk before the full catalog: when Open Library finds a book but Google is over its daily limit, the row is saved without Google's description or cover and the back-fill doesn't retry it (only a page visit after 30 days does). Check the project's real Books API daily quota in the Google Cloud console, and lower `BACKFILL_PER_RUN` or add a retry if it is below what the back-fill uses.
 
 6. QA round 7 items #3, #5, #6, #8, #12 and #15 fixed on the rewards branch (Dec 16). Next rewards migration is 207 (206 was used by the build thread). Never edit a migration once it is pushed.
 6b. Club life round (rewards branch, migration 204, Dec 16): grown-up classic in today's paperbackswap.com colors, Reading Lamp, Member Card rename, Book Passport, club map with state Stamps, standing, kudos, page tips, Guestbook, Photo Album, Mailbox Day, Member Videos, Creators, Book Clubs, Gatherings, Home figures, Staff Desk Club life panel. See docs/features/club-life.md. Waiting on the build thread to merge.
@@ -78,5 +78,5 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 - **Database export** of members, books, balances, reviews and history. Daniel is pulling it (Len has left).
 - **Club rules** still open (Liese and Richard): Directed Delivery tier, when Limited's 30 requests reset, Instant Credit rules, Swap Fee refunds, Book Journal contents, the founding year. Full list: `docs/questions.md`.
 - Before importing Len's export: remove the "Load sample data" CI step and delete the sample rows.
-- Before launch: move Neon from Austin's personal account to a PBS company account.
+- Before launch: move Neon, Stripe, EasyPost, Postmark and the Google Cloud project (Books key) from Austin's personal accounts to PBS company accounts.
 - Click-through check: a local run of the built site against the real API on in-memory Postgres, driven by a browser (order, accept, mail, problem report, staff reply, account, history, lists, giving). Not yet in CI.
