@@ -128,18 +128,20 @@ export async function decideSchool(db, staffId, schoolId, body = {}, now = new D
     target = Math.round(Number(body.targetDollars) * 100);
     if (!(target >= 500 && target <= 1000000)) throw new ClubError('bad_target');
   }
-  if (to !== 'approved') {
-    const [g] = await db.query(`SELECT count(*)::int AS n FROM kids_gifts WHERE school_id = $1`, [schoolId]);
-    const s0 = one(await db.query(`SELECT books_bought_at FROM kids_schools WHERE id = $1`, [schoolId]));
-    if (g.n > 0 && s0 && !s0.books_bought_at) throw new ClubError('school_has_gifts', 409);
-  }
-  if (to === 'approved' && target == null && !one(await db.query(`SELECT 1 FROM kids_schools WHERE id = $1 AND target_cents IS NOT NULL`, [schoolId]))) throw new ClubError('bad_target');
-  const r = await db.query(
-    `UPDATE kids_schools SET status = $2, decided_at = $3, ship_to = COALESCE($4, ship_to), ages = COALESCE($5, ages), target_cents = COALESCE($6, target_cents)
-      WHERE id = $1 RETURNING name, nominated_by`, [schoolId, to, now, shipTo, ages, target]);
-  if (!r.length) throw new ClubError('not_found', 404);
-  await log(db, staffId, `kids_school_${to}`, num(r[0].nominated_by), r[0].name, note);
-  return { status: to };
+  return db.tx(async (t) => {
+    const s0 = one(await t.query(`SELECT target_cents, delivered_at FROM kids_schools WHERE id = $1 FOR UPDATE`, [schoolId]));
+    if (!s0) throw new ClubError('not_found', 404);
+    if (to !== 'approved') {
+      const [g] = await t.query(`SELECT count(*)::int AS n FROM kids_gifts WHERE school_id = $1`, [schoolId]);
+      if (g.n > 0 && !s0.delivered_at) throw new ClubError('school_has_gifts', 409);
+    }
+    if (to === 'approved' && target == null && !s0.target_cents) throw new ClubError('bad_target');
+    const r = await t.query(
+      `UPDATE kids_schools SET status = $2, decided_at = $3, ship_to = COALESCE($4, ship_to), ages = COALESCE($5, ages), target_cents = COALESCE($6, target_cents)
+        WHERE id = $1 RETURNING name, nominated_by`, [schoolId, to, now, shipTo, ages, target]);
+    await log(t, staffId, `kids_school_${to}`, num(r[0].nominated_by), r[0].name, note);
+    return { status: to };
+  });
 }
 
 /** PBS ordered new books for a school whose target was reached, or the school has them. Staff only. */

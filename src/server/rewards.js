@@ -392,7 +392,7 @@ export async function chooseSpotlight(db, staffId, body = {}, now = new Date()) 
   const col = kind === 'member_week' ? 'member_id' : kind === 'topic_week' ? 'topic_id' : kind === 'review_week' ? 'review_id' : 'work_id';
   const exists = {
     member_id: `SELECT 1 FROM members WHERE id = $1 AND status = 'active' AND honor_roll AND nickname IS NOT NULL`,
-    topic_id: `SELECT 1 FROM forum_topics WHERE id = $1 AND NOT hidden`,
+    topic_id: `SELECT 1 FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden AND NOT f.members_only`,
     review_id: `SELECT 1 FROM reviews WHERE id = $1 AND NOT hidden`,
     work_id: `SELECT 1 FROM works WHERE id = $1`,
   }[col];

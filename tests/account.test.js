@@ -27,6 +27,7 @@ describe('My Account', () => {
     await acct.updateProfile(h.db, b, { firstName: 'Sample', lastName: 'B', nickname: 'SampleBee' });
     await expect(admin.setNickname(h.db, staff, a, 'samplebee', 'member asked')).rejects.toEqual(err('nickname_taken'));
     await admin.setNickname(h.db, staff, a, 'SampleNew', 'member asked');
+    await expect(admin.setNickname(h.db, staff, a, 'SampleNew', 'again')).rejects.toEqual(err('nothing_changed'));
     expect((await acct.account(h.db, a)).nickname).toBe('SampleNew');
     expect((await h.db.query(`SELECT 1 FROM staff_actions WHERE action = 'set_nickname' AND member_id = $1`, [a])).length).toBe(1);
     await expect(acct.updateAddress(h.db, a, { line1: '1 Sample Lane', city: 'Sampleton', state: 'ZZ', zip: '12345' })).rejects.toEqual(err('bad_state'));
