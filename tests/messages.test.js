@@ -132,3 +132,17 @@ describe('Forum edits and search', () => {
     expect((await photoFile(h.db, Number(photoId), { id: a })).public).toBe(false);
   });
 });
+
+describe('Empty forums with hyphenated names', () => {
+  it('opens the empty Club forums over the web and lets a member start the first post', async () => {
+    const { handle } = await import('../src/server/api.js');
+    const a = await h.member('a');
+    const url = 'https://x.test/api/forums/club-scifi';
+    const ctx = { db: h.db, mailer: { send: async () => {} }, env: {}, now: T0 };
+    const res = await handle(new Request(url), ctx);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(await res.json())).toContain("\"topics\":[]");
+    expect((await handle(new Request('https://x.test/api/forums/bazaar'), ctx)).status).toBe(200);
+    expect((await newTopic(h.db, a, 'club-scifi', 'Sample first post', 'Sample hello', T0)).topicId).toBeGreaterThan(0);
+  });
+});

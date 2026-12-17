@@ -50,8 +50,8 @@ async function show() {
       const { forum, topics } = r.data;
       html = nav + `<h2>${esc(forum.name)}</h2>
         <table><thead><tr><th scope="col">Topic</th><th scope="col">Started by</th><th scope="col">Replies</th><th scope="col">Last post</th></tr></thead>
-        <tbody>${topics.map((t) => `<tr><td><a href="${here({ topic: t.id })}">${esc(t.title)}</a></td><td>${esc(t.by)}</td><td>${t.replies}</td><td>${when(t.lastPost, true)}</td></tr>`).join('') || '<tr><td colspan="4">No topics yet. Start the first one.</td></tr>'}</tbody></table>
-        ${member ? `<form data-new-topic style="margin-top:16px"><h3>Start a topic</h3>
+        <tbody>${topics.map((t) => `<tr><td><a href="${here({ topic: t.id })}">${esc(t.title)}</a></td><td>${esc(t.by)}</td><td>${t.replies}</td><td>${when(t.lastPost, true)}</td></tr>`).join('') || '<tr><td colspan="4">No posts here yet. Be the first to start one!</td></tr>'}</tbody></table>
+        ${member ? `<form data-new-topic id="start-post" style="margin-top:16px"><h3>Start a new post</h3>
           <p><label for="ttitle">Topic title</label><br><input id="ttitle" maxlength="120" required style="width:100%"></p>
           <p><label for="tbody">Your post</label><br><textarea id="tbody" rows="4" maxlength="5000" required style="width:100%"></textarea></p>
           ${smiliePicker('tbody')}${photoField('tphotos')}

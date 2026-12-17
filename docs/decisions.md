@@ -238,3 +238,6 @@ Review fixes: a restored wish is offered any copy already on the shelf; a late a
 ## 2026-12-17 (Reading Lamp review fixes, applied when the waiting patches went in)
 - Reviewer (Fable) on the Reading Lamp redo: APPROVE_WITH_FIXES. Fixed: blue text and focus rings use the lifted blue in the Lamp, corner glow halved (to stop it reading as brown), more pairs plus a pointer-events check in `check-site.mjs`. Not changed: input border contrast (same as light mode) and the wood tones in look-2005.css (still brownish; Austin to look).
 - All six waiting patches plus branch `claude/c36b-liese-answers-2` (Liese emails 1-4) are now on `rebuild-test-site`. Migrations in order: 023, 024, 025, 026, 027, 151.
+
+## 2026-12-17 Empty and hyphenated forums
+Members couldn't start a post in the Club forums (club-scifi, club-mysteries and so on) because the forum routes only accepted letters in the address, so those pages returned "not found" and showed no form. Routes now accept hyphens. Every forum, empty or not, shows "Start a new post" for signed-in members and "No posts here yet. Be the first to start one!" when empty. Politics stays members-only. Reviewed by a Fable subagent (the named reviewer agent didn't load in this session).

@@ -139,7 +139,7 @@ const ROUTES = [
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
-  ['GET', '/api/forums/([a-z]{2,20})', 'public', async (c) => json(await topics(c.db, c.m[1], 50, !!c.me))],
+  ['GET', '/api/forums/([a-z][a-z-]{1,30})', 'public', async (c) => json(await topics(c.db, c.m[1], 50, !!c.me))],
   ['GET', `/api/topics/${ID}`, 'public', async (c) => {
     const t = await topic(c.db, num(c.m[1]), c.me?.id ?? null);
     if (c.me) t.watching = await fr.sawTopic(c.db, c.me.id, num(c.m[1]), c.now);
@@ -151,7 +151,7 @@ const ROUTES = [
   ['GET', '/api/forum-search', 'public', async (c) => json(await msg.searchForums(c.db, c.url.searchParams.get('q'), !!c.me))],
   ['POST', `/api/posts/${ID}/edit`, 'member', async (c) => json(await msg.editPost(c.db, c.me.id, num(c.m[1]), c.body.body, c.now))],
   ['POST', `/api/posts/${ID}/remove`, 'member', async (c) => json(await msg.removeOwnPost(c.db, c.me.id, num(c.m[1])))],
-  ['POST', '/api/forums/([a-z]{2,20})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now).then(async (t) => { await fr.watchTopic(c.db, c.me.id, t.topicId, true, c.now); return t; }))],
+  ['POST', '/api/forums/([a-z][a-z-]{1,30})', 'member', async (c) => json(await newTopic(c.db, c.me.id, c.m[1], c.body.title, c.body.body, c.now).then(async (t) => { await fr.watchTopic(c.db, c.me.id, t.topicId, true, c.now); return t; }))],
   ['POST', `/api/topics/${ID}`, 'member', async (c) => {
     const r = await reply(c.db, c.me.id, num(c.m[1]), c.body.body, c.now);
     await fr.notifyWatchers(c.db, num(c.m[1]), c.me.id, c.now);
