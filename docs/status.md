@@ -65,7 +65,7 @@ Updated 2026-12-16. Branch with the work: `rebuild-test-site` (not merged to `ma
 2. Austin adds the Stripe, EasyPost and Postmark **test** keys (`docs/keys.md`); then try a 4242 test card and a test label end to end.
 3. Import scripts for Len's export, with balance reconciliation.
 4. Decide on the remaining member-feedback proposals in `docs/features/`.
-5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Optional: a `GOOGLE_BOOKS_KEY` Cloudflare secret (free) so Google's shared daily limit doesn't block lookups.
+5. The full catalog from the export, a back-fill of covers and descriptions, and covers copied to Cloudflare R2. Google Books key (Dec 17): created in Google Cloud project "PaperBackSwap Test Site" (Austin's personal Google account, no billing, Books API only); waiting on Austin to paste it into the `GOOGLE_BOOKS_KEY` Worker secret. The C20 back-fill code already uses it; nothing else to build for C20 until the full catalog arrives.
 
 6. QA round 7 items #3, #5, #6, #8, #12 and #15 fixed on the rewards branch (Dec 16). Next rewards migration is 207 (206 was used by the build thread). Never edit a migration once it is pushed.
 6b. Club life round (rewards branch, migration 204, Dec 16): grown-up classic in today's paperbackswap.com colors, Reading Lamp, Member Card rename, Book Passport, club map with state Stamps, standing, kudos, page tips, Guestbook, Photo Album, Mailbox Day, Member Videos, Creators, Book Clubs, Gatherings, Home figures, Staff Desk Club life panel. See docs/features/club-life.md. Waiting on the build thread to merge.
