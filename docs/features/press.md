@@ -27,7 +27,7 @@ Press contact is press@paperbackswap.com. Cover scans stay as the old site shows
 1. **The 4 magazine cover scans** (`public/press/*.jpg`): the magazines own them. The old page showed them for years; confirm PBS is comfortable continuing, or swap for text.
 2. **The 11 TV clips:** the stations own them. They still play from the old server (`paperbackswap.com/pub/press_media/videos/`). Before cutover, copy them to our own storage (Cloudflare R2) if PBS has the stations' OK, or link to the stations instead.
 3. **People named in the releases and testimonials:** the 2007 and 2006 releases name members (the contest winners and a member quote), and testimonials show first name, last initial, nickname and town. Austin asked for them as published on the old site; Liese may want to check with long-time members.
-4. The **photo's caption** is set (Dec 17, Austin: it is his father, who started PBS over 20 years ago): "PaperBackSwap’s founder with a PBS mailer". No name or date, since neither was confirmed.
+4. The **photo's caption** is set (Dec 17, Austin: it is his father, who started PBS over 20 years ago): "Richard Pickering, PaperBackSwap’s founder, with a PBS mailer" (name added at Austin's ask, Dec 17). No date.
 
 ## Files
 - `src/data/press.json` (built by `scripts/build-press-data.mjs` from the scrape, which stays outside the repo because it holds full article text)
