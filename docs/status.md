@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 17 catch-up
+The waiting patches (CLAUDE.md accounts line, sample sign-in code, Impeccable skill, Reading Lamp redo with review fixes) and Liese's answers, emails 1-4 (migrations 023-027, 151) are all on `rebuild-test-site`.
+
 ## Built
 - Front end, in Astro, following design.md and the Librarian voice: Home, Find Books, 20 book pages, My Wish List, Wish Granted, My Member Card, My Bookshelf, Kiosk, Community, Help, Your First Week, Import (design only), not-found page.
 - Club rules in `src/lib/rules.js`: prices, limits, deadlines, Free Swaps, wish-list order, ISBN checks, search.

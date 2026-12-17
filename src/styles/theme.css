@@ -105,6 +105,6 @@ html[data-lamp="on"] {
   --shadow: rgba(0, 0, 0, .5);
   /* The lamp's glow (decoration only, never behind text it would weaken; see the contrast check) */
   --lamp-glow: rgba(255, 150, 70, .11);
-  --lamp-glow-corner: rgba(255, 160, 90, .10);
+  --lamp-glow-corner: rgba(255, 160, 90, .05);
   color-scheme: dark;
 }

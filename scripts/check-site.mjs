@@ -79,8 +79,9 @@ const lampPairs = [
   ['ink', 'panel-blue'], ['heading', 'panel-blue'], ['link', 'panel-blue'], ['ink-muted', 'panel-blue'],
   ['ink', 'panel-cream'], ['link', 'panel-cream'], ['ink-muted', 'surface-grey'], ['ink', 'surface-grey'], ['link', 'surface-grey'],
   ['ink', 'accent-soft'], ['link', 'accent-soft'], ['ink-muted', 'accent-soft'], ['on-light', 'brand-blue-light'],
-  ['ink', 'header-bg'], ['link', 'header-bg'], ['map-on-ink', 'map-on'], ['ink', 'map-visit'],
+  ['heading', 'panel-bg'], ['heading', 'accent-soft'], ['link', 'panel-bg'], ['ink', 'header-bg'], ['link', 'header-bg'], ['map-on-ink', 'map-on'], ['ink', 'map-visit'],
 ];
+if (!/body::after\s*\{[^}]*pointer-events:\s*none/.test(readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8'))) problems.push('Reading Lamp: the glow overlay must keep pointer-events: none or it blocks every click');
 const glows = [rgba(lamp['lamp-glow']), rgba(lamp['lamp-glow-corner'])];
 if (!glows[0] || !glows[1]) problems.push('Reading Lamp: --lamp-glow and --lamp-glow-corner must be rgba() colors in theme.css');
 for (const [fgName, bgName] of lampPairs) {

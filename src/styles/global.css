@@ -399,3 +399,8 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 .legal h2 { margin-top: 1.4em; }
 .rules-list dt { font-weight: bold; margin-top: .6em; }
 .rules-list dd { margin-left: 0; }
+
+/* Reading Lamp: blue used as text or as a focus ring needs the lifted blue to stay readable on the dark page (reviewer, Dec 17) */
+html[data-lamp="on"] a:focus-visible, html[data-lamp="on"] button:focus-visible, html[data-lamp="on"] input:focus-visible, html[data-lamp="on"] select:focus-visible, html[data-lamp="on"] textarea:focus-visible, html[data-lamp="on"] summary:focus-visible, html[data-lamp="on"] [tabindex]:focus-visible { outline-color: var(--link); }
+html[data-lamp="on"] .big-stamp, html[data-lamp="on"] .check li.done::before, html[data-lamp="on"] .yib-big strong, html[data-lamp="on"] .kids-totals strong { color: var(--heading); }
+html[data-lamp="on"] .big-stamp { border-color: var(--heading); }
