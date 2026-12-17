@@ -1,4 +1,4 @@
-# Keys and settings for payments, postage and email
+# Keys and settings (payments, postage, email, book covers)
 
 Everything below is added by Austin in the **Cloudflare dashboard** (Workers & Pages → `paperbackswap-com` → Settings → Variables and Secrets). Never in the repo, chat or project files. Each account is created under the PBS company email. (For now, Dec 16, Austin is using his personal email for the test accounts; they move to PBS before launch.)
 
@@ -37,6 +37,10 @@ The site doesn't need the webhook to work (the Kiosk also asks Stripe directly w
 3. Server → API Tokens → copy the **Server API token**. Add it as secret `POSTMARK_SERVER_TOKEN`.
 4. Add variable `EMAIL_TEST_ALLOW` with the addresses that may get real test email, comma-separated (Austin's, Liese's). Everyone else stays in the outbox.
 5. Server → Webhooks → add `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/postmark?token=…` with a long random token you make up, and tick **Bounce**, **Spam Complaint** and **Subscription Change**. Add the same token as secret `POSTMARK_WEBHOOK_TOKEN`.
+
+## Google Books (covers and descriptions, C20), free
+
+Made Dec 17: Google Cloud project "PaperBackSwap Test Site" on Austin's personal Google account for now (moves to PBS before launch), Books API only, no billing. To add it: Google Cloud console → APIs & Services → Credentials → "PBS test site - book covers" → Show key → copy. Add it as secret `GOOGLE_BOOKS_KEY`. Without it the site still works, but lookups share Google's small anonymous daily limit.
 
 ## Other
 
