@@ -140,7 +140,7 @@ export function describeHome(m) {
 /** The address sheet for a book the sender has said yes to. Only the sender can print it. */
 export async function wrapper(db, memberId, requestId, now = new Date()) {
   const r = one(await db.query(
-    `SELECT r.id, r.status, r.sender_id, r.mail_by, w.title, w.author, e.format,
+    `SELECT r.id, r.status, r.sender_id, r.mail_by, r.sender_sees_at, w.title, w.author, e.format,
             rq.first_name || ' ' || rq.last_name AS to_name, ra.line1 AS to1, ra.line2 AS to2, ra.city AS tocity, ra.state AS tostate, ra.zip AS tozip, ra.military,
             sd.first_name || ' ' || sd.last_name AS from_name, sa.line1 AS f1, sa.line2 AS f2, sa.city AS fcity, sa.state AS fstate, sa.zip AS fzip
      FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
@@ -148,6 +148,7 @@ export async function wrapper(db, memberId, requestId, now = new Date()) {
      LEFT JOIN member_addresses ra ON ra.member_id = r.requester_id LEFT JOIN member_addresses sa ON sa.member_id = r.sender_id
      WHERE r.id = $1`, [requestId]));
   if (!r || num(r.sender_id) !== memberId) throw new ClubError('not_found', 404);
+  if (r.status === 'requested' && r.sender_sees_at && new Date(r.sender_sees_at) > now) throw new ClubError('not_found', 404); // not visible to the sender yet
   if (!['accepted', 'mailed'].includes(r.status)) throw new ClubError('bad_status', 409);
   if (!r.to1) throw new ClubError('no_address', 409);
   const seen = one(await db.query(`UPDATE requests SET address_viewed_at = coalesce(address_viewed_at, $2) WHERE id = $1 AND status IN ('accepted', 'mailed') RETURNING id`, [requestId, now]));

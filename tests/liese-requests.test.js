@@ -47,6 +47,23 @@ describe('a new request reaches the sender an hour later', () => {
 });
 
 describe('the sender cannot answer during the hidden hour', () => {
+  it('through the real route: 404 inside the hour, 200 after; the requester can cancel inside it', async () => {
+    const { handle } = await import('../src/server/api.js');
+    const { openSession, AUTH } = await import('../src/server/auth.js');
+    const { sender, reader, requestId } = await swap();
+    const tok = async (id) => (await openSession(h.db, id, at(0))).token;
+    const post = async (token, now, to) => handle(new Request(`https://pbs.test/api/requests/${requestId}`, { method: 'POST', headers: { origin: 'https://pbs.test', 'content-type': 'application/json', cookie: `${AUTH.cookie}=${token}` }, body: JSON.stringify({ to }) }), { db: h.db, now });
+    const st = await tok(sender);
+    expect((await post(st, at(0, 0.5), 'accepted')).status).toBe(404);
+    expect((await post(st, at(0, 1.1), 'accepted')).status).toBe(200);
+  });
+
+  it('refuses to open the address or print the Wrapper for a request the sender cannot see yet', async () => {
+    const { sender, requestId } = await swap();
+    await expect(viewAddress(h.db, sender, requestId, at(0, 0.5))).rejects.toEqual(err('not_found'));
+    await expect(wrapper(h.db, sender, requestId, at(0, 0.5))).rejects.toEqual(err('not_found'));
+  });
+
   it('refuses accept and decline until the hour is up; staff and the clock are the only way in', async () => {
     const { sender, requestId } = await swap();
     await expect(assertSenderMaySee(h.db, sender, requestId, at(0, 0.5))).rejects.toEqual(err('not_found'));
@@ -84,6 +101,9 @@ describe('the requester cannot cancel once the sender has opened the address', (
   it('only the sender can open the address, and only once the request is accepted', async () => {
     const { sender, reader, requestId } = await swap();
     await expect(viewAddress(h.db, reader, requestId, at(1))).rejects.toEqual(err('not_found'));
+    await expect(viewAddress(h.db, sender, requestId, at(1))).rejects.toEqual(err('not_found')); // not answered yet
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(1));
+    await moveRequestTo(h.db, sender, requestId, 'mailed', at(1));
     await expect(viewAddress(h.db, sender, requestId, at(1))).rejects.toEqual(err('bad_status'));
   });
 
@@ -128,6 +148,16 @@ describe('a mailed book nobody marks received', () => {
     expect((await sweep(h.db, at(1 + 25.95))).loginReminders).toBe(1);
     await sweep(h.db, at(1 + 26.05));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
+  });
+
+  it('credits the sender when a requester goes inactive about 3 days before the decision and gets two reminders', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(1 + 23 - 14)); // unseen 14 days at day 23, 3 days before the decision day
+    let reminders = 0;
+    for (let t = 23; t <= 26.5; t += 0.25) reminders += (await sweep(h.db, at(1 + t))).loginReminders ?? 0;
+    expect(reminders).toBe(2);
+    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('received');
+    expect((await h.credits(s.sender)).credits).toBe(1);
   });
 
   it('sends login reminders to an inactive requester, then marks it received for them', async () => {

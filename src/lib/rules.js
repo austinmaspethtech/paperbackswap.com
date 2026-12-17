@@ -23,7 +23,7 @@ export const PRICES = {
 };
 
 // Liese, Dec 17 (second email): a new request reaches the sender after an hour, so the requester can change their
-// mind or add books; a personal message about it skips the wait.
+// mind; a personal message about it skips the wait.
 export const REQUEST_DELAY_MINUTES = 60;
 // A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then, as the
 // system action date nears, reminder emails go out and (no login) the system marks it received.

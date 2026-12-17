@@ -361,7 +361,7 @@ export async function sweep(db, now = new Date()) {
         if (sent) out.loginReminders = (out.loginReminders || 0) + 1;
       }
       // Marked received for them only if a reminder went out a real while before the decision day.
-      if (to === 'lost' && r.login_notices > 0 && sinceNotice >= INACTIVE_REQUESTER.minNoticeBeforeDecision) {
+      if (to === 'lost' && r.login_notices > 0 && (r.login_notices >= 2 || sinceNotice >= INACTIVE_REQUESTER.minNoticeBeforeDecision)) {
         await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true });
         out.receivedBySystem = (out.receivedBySystem || 0) + 1;
         continue;
@@ -404,6 +404,7 @@ export async function viewAddress(db, memberId, requestId, now = new Date()) {
   if (!r) {
     const own = one(await db.query(`SELECT status FROM requests WHERE id = $1 AND sender_id = $2`, [requestId, memberId]));
     if (!own) throw new ClubError('not_found', 404);
+    if (own.status === 'requested') throw new ClubError('not_found', 404); // not visible to the sender yet
     throw new ClubError(own.status === 'accepted' ? 'no_address' : 'bad_status', 409);
   }
   return { shipTo: { name: r.name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } };
