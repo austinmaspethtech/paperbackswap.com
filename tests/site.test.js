@@ -128,6 +128,13 @@ describe('Staff tools', () => {
     const rec = await admin.memberRecord(h.db, m);
     expect(rec.staffActions[0]).toMatchObject({ action: 'adjust_balance', target: 'credit +2', by: 'Sample' });
     expect(rec.ledger[0]).toMatchObject({ reason: 'staff_adjustment', amount: 2 });
+    expect(rec.member.joinedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('gives join dates as YYYY-MM-DD whether the database returns a Date or a string (QA round 8)', () => {
+    expect(admin.dayOf(new Date('2026-12-16T00:00:00Z'))).toBe('2026-12-16');
+    expect(admin.dayOf('2026-12-16')).toBe('2026-12-16');
+    expect(admin.dayOf(null)).toBe(null);
   });
 
   it('settles a stuck request, hides a post and freezes an account (signing it out)', async () => {

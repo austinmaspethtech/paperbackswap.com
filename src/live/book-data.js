@@ -12,6 +12,7 @@ function bookForm(b) {
   const f = (k) => `bk-${b.id}-${k}`;
   return `<form class="panel" data-book="${b.id}">
     <h3>Book ${b.id}: ${esc(b.title)}</h3>
+    ${b.editions[0]?.isbn ? `<p><a href="${document.documentElement.dataset.root}book/index.html?isbn=${encodeURIComponent(b.editions[0].isbn)}" target="_blank" rel="noopener">Open the book’s page</a> (new tab)</p>` : ''}
     <p class="muted">${b.editions.length} edition${b.editions.length === 1 ? '' : 's'} · ${b.wishes} wish${b.wishes === 1 ? '' : 'es'} · ${b.reviews} review${b.reviews === 1 ? '' : 's'}</p>
     <p style="display:flex;gap:12px;flex-wrap:wrap">
       <span><label for="${f('title')}">Title</label><br><input id="${f('title')}" data-k="title" value="${esc(b.title)}" maxlength="300" style="width:18em"></span>
@@ -89,10 +90,12 @@ $('[data-merge]').addEventListener('submit', async (e) => {
   const keepId = Number($('#mg-keep').value), mergeId = Number($('#mg-gone').value);
   const box = $('[data-merge-confirm]');
   if (box.hidden || box.dataset.pair !== `${keepId}:${mergeId}`) {
+    if (keepId === mergeId) { box.hidden = true; tell('Those are the same book. Please enter two different book numbers.'); return; }
     const [k, g] = await Promise.all([api(`volunteer/books?q=${keepId}`), api(`volunteer/books?q=${mergeId}`)]);
     const kb = k.ok && k.data[0], gb = g.ok && g.data[0];
-    if (!kb || !gb) { tell('Please check both book numbers: one wasn’t found.'); return; }
-    box.innerHTML = `<p>Keep <strong>${esc(kb.title)}</strong> by ${esc(kb.author)} (book ${kb.id}) and merge in <strong>${esc(gb.title)}</strong> by ${esc(gb.author)} (book ${gb.id}, ${gb.editions.length} editions, ${gb.wishes} wishes)? Press Merge again to confirm.</p>`;
+    if (!kb || !gb) { box.hidden = true; tell('Please check both book numbers: one wasn’t found.'); return; }
+    tell('');
+    box.innerHTML = `<p>Keep <strong>${esc(kb.title)}</strong> by ${esc(kb.author)} (book ${kb.id}) and merge in <strong>${esc(gb.title)}</strong> by ${esc(gb.author)} (book ${gb.id}, ${gb.editions.length} edition${gb.editions.length === 1 ? '' : 's'}, ${gb.wishes} wish${gb.wishes === 1 ? '' : 'es'})? Press Merge again to confirm.</p>`;
     box.dataset.pair = `${keepId}:${mergeId}`;
     box.hidden = false;
     return;
