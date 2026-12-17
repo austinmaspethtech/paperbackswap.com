@@ -65,6 +65,12 @@ describe('deadlines', () => {
     expect(overdue({ status: 'accepted', mailBy: '2026-12-10' }, at('2026-12-12T12:00:00Z'))).toBeNull();
     expect(overdue({ status: 'accepted', mailBy: '2026-12-10' }, at('2026-12-13T12:00:00Z'))).toBe('expired');
   });
+  it('acts on day 26 (the mailed date is day one), or day 35 outside the lower 48', () => {
+    expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T18:00:00Z' }, at('2026-11-25T23:59:00Z'))).toBeNull();
+    expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T18:00:00Z' }, at('2026-11-26T00:00:00Z'))).toBe('lost');
+    expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T18:00:00Z', outsideContiguous: true }, at('2026-12-04T23:59:00Z'))).toBeNull();
+    expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T18:00:00Z', outsideContiguous: true }, at('2026-12-05T00:00:00Z'))).toBe('lost');
+  });
   it('declares a book lost after 26 days, or 35 outside the lower 48', () => {
     expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T00:00:00Z' }, at('2026-11-28T00:00:00Z'))).toBe('lost');
     expect(overdue({ status: 'mailed', mailedAt: '2026-11-01T00:00:00Z', outsideContiguous: true }, at('2026-11-28T00:00:00Z'))).toBeNull();

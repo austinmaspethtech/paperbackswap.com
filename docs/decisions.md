@@ -189,3 +189,13 @@ Not built (gaps):
 - Cutover note: imported members have no last-seen date, so they count as inactive until their first sign-in. When importing, carry the last login over (or stamp it at cutover) so the inactive-requester rule doesn't mark their books received. Imported accepted requests also need `address_viewed_at` set.
 - Known: the sender-side request emails (`request_to_answer` etc.) are not queued today; senders learn through the Member Card and Daily Digest. Not changed here.
 - Known and accepted (round 2): during the hidden hour a sender who tries to take a copy down still gets "someone has requested it" (and the account-closing preview counts it), rather than a silent cancel; the Bookshelf tag and the lists stay hidden. The importer stamps `address_viewed_at` on imported accepted and mailed requests. The adding-books-to-a-request idea is not built (see gaps above).
+
+## 2026-12-17 (Liese's third email: the six Dec 16 club-rule questions) [Builder; rules as the system works today]
+Checked against the site and built where it differed:
+- **Canceling gives back the Swap Fee (99 cents) or the Free Swap that request used**, along with the Book Credit. The same happens when the sender declines, the request runs out, the sender cancels, or the book is lost (any request that ends without the book arriving).
+- **The wish comes back with its original date**, so it keeps its place in line, on any of those endings. (A lost book that can be had from another copy goes on the Reminder List instead, per her second email.) A copy is never offered straight back to a member whose request for it already ended.
+- **System action date.** The mailed date is day one, so a book is declared lost (or marked received for an inactive requester) on day 26, or day 35 if either member is outside the lower 48 (`systemActionDate`). Before, the site acted a day or two later.
+Already matched: Limited's 30 Free Swaps never reset (30 tokens per paid year); wish offers last 48 hours and an unanswered one removes the wish and passes the copy on.
+Not built (gap): **Directed Delivery** for Limited and Standard: the request goes to the closest, quickest-to-respond sender with the best sending record. It needs a sender ranking and a way to measure distance; it is the largest remaining gap from Liese's answers.
+Known: a late arrival (marked received after it was declared lost) does not take the refunded Swap Fee back. 
+PROPOSED by Liese, NOT BUILT (repeated from her earlier email): Limited's 30 Free Swaps should expire with the membership year and need a renewal to get 30 more; a missed Wish List offer should put the wish on hold (with its original date) instead of removing it.

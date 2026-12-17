@@ -64,6 +64,9 @@ Built on branch `claude/c36-liese-answers`; see the 2026-12-17 section in `decis
 ## Liese's second email (Dec 17, questions 1-5)
 Built on branch `claude/c36b-liese-answers-2` (on top of C36; migration 024): the one-hour wait before a sender sees a request, no requester cancel once the address is opened or printed, inactive-requester login reminders then system "received", a lost book to the Reminder List when other copies exist. Unbuilt: Instant Credit, adding books to a request, a sender "requestor asked me to cancel" button (proposal). See `decisions.md`.
 
+## Liese's third email (Dec 17, six club-rule questions)
+Same branch family (`claude/c36b-liese-answers-2`). Built: Swap Fee or Free Swap back on any request that ends without the book arriving; wish returns with its date; system action date is day 26/35 counting the mailed day as day one. Directed Delivery is still not built (see decisions.md).
+
 ## Tester feedback
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 

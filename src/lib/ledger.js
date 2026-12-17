@@ -50,13 +50,20 @@ export function moveRequest(req, to) {
 }
 
 /** Which open requests have run out of time, and what they become. */
+/** The system action date: the day the system decides a mailed book was lost (or marks it received for an inactive
+ *  requester). The mailed date is day one, so for 26 days it is day 26 (Liese, Dec 17). Returns midnight UTC of that day. */
+export function systemActionDate(mailedAt, limitDays) {
+  const m = new Date(mailedAt);
+  return new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() + limitDays - 1));
+}
+
 export function overdue(req, now) {
   const days = (a, b) => (b - a) / 864e5;
   if (req.status === 'requested' && days(new Date(req.requestedAt), now) > DEADLINES.respondDays) return 'expired';
   if (req.status === 'accepted' && req.mailBy && days(new Date(req.mailBy + 'T23:59:59Z'), now) > DEADLINES.markMailedGraceDays) return 'expired';
   if (req.status === 'mailed') {
     const limit = req.outsideContiguous ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
-    if (days(new Date(req.mailedAt), now) > limit) return 'lost';
+    if (now >= systemActionDate(req.mailedAt, limit)) return 'lost';
   }
   return null;
 }

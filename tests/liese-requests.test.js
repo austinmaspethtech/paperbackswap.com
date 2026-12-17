@@ -130,7 +130,7 @@ describe('a mailed book nobody marks received', () => {
   it('is declared lost with no credit when the requester is active', async () => {
     const s = await mailed();
     await seen(s.reader, at(26));
-    await sweep(h.db, at(28));
+    await sweep(h.db, at(27));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
     expect((await h.credits(s.sender)).credits).toBe(0); // no credit for a book that never arrived
   });
@@ -142,33 +142,36 @@ describe('a mailed book nobody marks received', () => {
     expect((await sweep(h.db, at(1 + 24.5))).loginReminders ?? 0).toBe(0);
   });
 
-  it('does not mark it received when the first reminder only just went out (a requester away about two weeks)', async () => {
-    const s = await mailed();
-    await seen(s.reader, at(1 + 25.95 - 14)); // crosses 14 days unseen just before the decision day
-    expect((await sweep(h.db, at(1 + 25.95))).loginReminders).toBe(1);
-    await sweep(h.db, at(1 + 26.05));
-    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
-  });
+  // The book is mailed on day 1 (Dec 2), so the system action date is day 26: 25.5 days after T0 at noon.
+  const A = 25.5;
 
   it('credits the sender when a requester goes inactive about 3 days before the decision and gets two reminders', async () => {
     const s = await mailed();
-    await seen(s.reader, at(1 + 23 - 14)); // unseen 14 days at day 23, 3 days before the decision day
+    await seen(s.reader, at(A - 3 - 14));
     let reminders = 0;
-    for (let t = 23; t <= 26.5; t += 0.25) reminders += (await sweep(h.db, at(1 + t))).loginReminders ?? 0;
+    for (let t = A - 3; t <= A + 1; t += 0.25) reminders += (await sweep(h.db, at(t))).loginReminders ?? 0;
     expect(reminders).toBe(2);
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('received');
     expect((await h.credits(s.sender)).credits).toBe(1);
   });
 
+  it('does not mark it received when the first reminder only just went out (a requester away about two weeks)', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(A - 0.06 - 14)); // a hair over 14 days unseen
+    expect((await sweep(h.db, at(A - 0.05))).loginReminders).toBe(1);
+    await sweep(h.db, at(A + 0.05));
+    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
+  });
+
   it('sends login reminders to an inactive requester, then marks it received for them', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    expect((await sweep(h.db, at(1 + 18))).loginReminders ?? 0).toBe(0); // not near the decision day yet
-    expect((await sweep(h.db, at(1 + 19.5))).loginReminders).toBe(1); // 6.5 days left
-    expect((await sweep(h.db, at(1 + 20))).loginReminders ?? 0).toBe(0); // not twice the same day
-    expect((await sweep(h.db, at(1 + 24.5))).loginReminders).toBe(1); // under 2 days left
+    expect((await sweep(h.db, at(A - 8))).loginReminders ?? 0).toBe(0); // not near the decision day yet
+    expect((await sweep(h.db, at(A - 6.5))).loginReminders).toBe(1);
+    expect((await sweep(h.db, at(A - 6))).loginReminders ?? 0).toBe(0); // not twice in a row
+    expect((await sweep(h.db, at(A - 1.5))).loginReminders).toBe(1);
     expect(await h.lastMail(s.reader, 'login_reminder')).toEqual({ requestId: s.requestId });
-    const r = await sweep(h.db, at(1 + 27));
+    const r = await sweep(h.db, at(A + 0.5));
     expect(r.receivedBySystem).toBe(1);
     const [row] = await h.db.query(`SELECT status, received_by_system FROM requests WHERE id = $1`, [s.requestId]);
     expect(row).toEqual({ status: 'received', received_by_system: true });
@@ -178,9 +181,9 @@ describe('a mailed book nobody marks received', () => {
   it('is lost if the requester logs in after the reminders but never marks it', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    await sweep(h.db, at(1 + 19.5));
-    await seen(s.reader, at(1 + 22));
-    await sweep(h.db, at(1 + 27.5));
+    await sweep(h.db, at(A - 6.5));
+    await seen(s.reader, at(A - 3));
+    await sweep(h.db, at(A + 1));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
   });
 });

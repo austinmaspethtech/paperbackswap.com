@@ -1,7 +1,7 @@
 // Requests and Wish List offers on the server. Every change happens in one transaction:
 // the member's row is locked, balances are read from the ledger, the pure rules in
 // src/lib/ledger.js decide, and the new rows and ledger entries are written together.
-import { openRequest, moveRequest, overdue } from '../lib/ledger.js';
+import { openRequest, moveRequest, overdue, systemActionDate } from '../lib/ledger.js';
 import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER } from '../lib/rules.js';
 import { ClubError, one, num } from './db.js';
 import { maybeGiveWelcomeCredits } from './rewards.js';
@@ -140,16 +140,19 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
       await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
       return null;
     }
-    // Declined or canceled before mailing: the copy is free again for the next wisher.
-    if (['declined', 'expired', 'canceled_by_requester'].includes(to) && r.status !== 'mailed') return num(r.copy_id);
     // Canceled by the sender means they no longer have it; a lost book is gone too.
     if (to === 'canceled_by_sender' || to === 'lost') await t.query(`UPDATE posted_copies SET removed_at = $2 WHERE id = $1`, [r.copy_id, now]);
-    // A lost book that was wished for goes back on the Wish List in the member's old place (old Help page 313), unless
-    // other copies are available now: a book that can be had right now can't be an active wish, so it goes on the
-    // Reminder List instead (Liese, Dec 17).
-    if (to === 'lost' && r.wished_since) {
+    // Any request that ends without the book arriving gives back the Swap Fee or Free Swap it used (Liese, Dec 17).
+    if (!OPEN.includes(to)) for (const [reason, kind, back, why] of [['swap_fee', 'money_cents', 'swap_fee_refund', 'fee'], ['free_swap_used', 'free_swap', 'free_swap_returned', 'swap']]) {
+      const used = one(await t.query(`SELECT -sum(amount)::int AS n FROM ledger_entries WHERE request_id = $1 AND member_id = $2 AND reason = $3`, [req.id, req.requesterId, reason]));
+      if (used && used.n > 0) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id, external_ref) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [req.requesterId, kind, used.n, back, req.id, `request:${req.id}:${why}_back`]);
+    }
+    // The wish comes back with the date it had, so it keeps its place in line (Liese, Dec 17). A lost book that can be had
+    // right now from another copy goes on the Reminder List instead, since an available book can't be an active wish.
+    if (r.wished_since && ['declined', 'expired', 'canceled_by_requester', 'canceled_by_sender', 'lost'].includes(to)) {
       const work = one(await t.query(`SELECT work_id FROM editions WHERE isbn = $1`, [r.isbn]));
-      if (work && (await availableCopies(t, num(work.work_id))).length) {
+      if (to === 'lost' && work && (await availableCopies(t, num(work.work_id))).length) {
         await t.query(
           `INSERT INTO member_lists (member_id, work_id, list, added_at) VALUES ($1, $2, 'reminder', $3) ON CONFLICT (member_id, work_id, list) DO NOTHING`,
           [req.requesterId, work.work_id, now]);
@@ -161,6 +164,8 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
           [req.requesterId, r.wished_since, r.isbn]);
       }
     }
+    // Declined or canceled before mailing: the copy is free again for the next wisher.
+    if (['declined', 'expired', 'canceled_by_requester'].includes(to) && r.status !== 'mailed') return num(r.copy_id);
     return null;
   });
   if (freed) await offerCopy(db, freed, now);
@@ -269,6 +274,7 @@ export async function offerCopy(db, copyId, now = new Date()) {
          WHERE w.work_id = $1 AND NOT w.on_hold AND m.status = 'active' AND (NOT m.vacation_hold OR w.auto_request)
            AND w.member_id <> $2 AND (w.formats IS NULL OR $4::book_format = ANY (w.formats))
            AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = $3 AND o.member_id = w.member_id)
+           AND NOT EXISTS (SELECT 1 FROM requests q WHERE q.copy_id = $3 AND q.requester_id = w.member_id)
            AND NOT EXISTS (SELECT 1 FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
                            WHERE r.requester_id = w.member_id AND e.work_id = $1 AND r.status IN ${OPEN_SQL})
          ORDER BY w.added_at, w.id LIMIT 1`, [copy.work_id, copy.member_id, copyId, copy.format]));
@@ -347,7 +353,7 @@ export async function sweep(db, now = new Date()) {
     const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
     if (r.status === 'mailed' && away) {
       const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
-      const daysLeft = limit - (now - new Date(r.mailed_at)) / 864e5;
+      const daysLeft = (systemActionDate(r.mailed_at, limit) - now) / 864e5;
       const due = INACTIVE_REQUESTER.noticeDaysBefore.filter((d) => daysLeft <= d).length; // how many reminders should have gone by now
       const sinceNotice = r.last_notice_at ? (now - new Date(r.last_notice_at)) / 864e5 : Infinity;
       if (!to && due > r.login_notices && sinceNotice >= INACTIVE_REQUESTER.minDaysBetween) {
