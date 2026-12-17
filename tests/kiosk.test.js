@@ -515,6 +515,7 @@ describe('membership refund schedule (Liese, Dec 17)', () => {
     const s1 = await paidAndRequested('one', 'standard', 1);
     const res = await kiosk.refundPayment(h.db, staff, s1.id, 'Changed my mind', { ...opts, now: later(2) });
     expect(res.refundedCents).toBe(1250);
+    expect((await kiosk.paymentsForStaff(h.db, { memberId: s1.a }))[0]).toMatchObject({ refundedCents: 1250, totalCents: 2500 });
     expect((await h.credits(s1.a)).moneyCents).toBe(10000 - 2500 + 1250);
 
     const s2 = await paidAndRequested('two', 'standard', 2);

@@ -55,6 +55,9 @@ describe('Requestor Conditions notes (Liese, Dec 17)', () => {
     expect(msg.conditionNoteProblem('see www.example.org')).toBe('note_no_contact');
     expect(msg.conditionNoteProblem('Please contact me first')).toBe('note_no_discussion');
     expect(msg.conditionNoteProblem('Please PM first')).toBe('note_no_discussion');
+    expect(msg.conditionNoteProblem('2125551234')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('12125551234')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('Read the text first')).toBeNull();
     for (const ok of ['ISBN 9780140449136 only', 'Only books printed 1990-2005', 'No books older than 1980. 2000 or later is best.']) expect(msg.conditionNoteProblem(ok)).toBeNull();
     expect(msg.conditionNoteProblem('let me know before mailing')).toBe('note_no_discussion');
   });

@@ -165,7 +165,9 @@ describe('Wish List offers', () => {
     await offerCopy(h.db, c2, T0);
     await answerOffer(h.db, first, o1.offerId, 'not_now', T0);
     expect((await h.db.query(`SELECT status FROM wish_offers WHERE copy_id = $1 AND member_id = $2`, [c2, first]))[0].status).toBe('withdrawn');
-    expect(Number((await h.db.query(`SELECT member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [c2]))[0]?.member_id)).not.toBe(first); // passed on
+    const next = await h.db.query(`SELECT member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [c2]);
+    expect(next).toHaveLength(1);
+    expect(Number(next[0].member_id)).not.toBe(first); // passed on to someone else
     await sweep(h.db, hours(49));
     const [w] = await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
     expect(w.on_hold).toBe(true); // still there, on hold

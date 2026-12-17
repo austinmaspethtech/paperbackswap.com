@@ -105,8 +105,8 @@ export async function conditions(db, memberId) {
  *  touch or talk it over, and carry no contact details (Liese, Dec 17). */
 export function conditionNoteProblem(note) {
   const t = String(note || '');
-  if (/[^\s@]+@[^\s@]+/.test(t) || /https?:|www\.|\.(com|net|org)\b/i.test(t) || /(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(t) || /\b[2-9]\d{2}[2-9]\d{6}\b/.test(t)) return 'note_no_contact';
-  if (/\b(contact|e-?mail|text|call|message|pm|dm|reach|talk|discuss|chat|write)\s+(me|us)\b|\b(pm|dm|email|e-mail) (me|first)\b|\btext me\b|\bsend me a message\b|\bget in touch\b|\blet me know\b|\bask me\b|\bwe can (talk|discuss)\b/i.test(t)) return 'note_no_discussion';
+  if (/[^\s@]+@[^\s@]+/.test(t) || /https?:|www\.|\.(com|net|org)\b/i.test(t) || /(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(t) || /(?<!\d)1?[2-9]\d{2}[2-9]\d{6}(?!\d)/.test(t)) return 'note_no_contact';
+  if (/\b(contact|e-?mail|text|call|message|pm|dm|reach|talk|discuss|chat|write)\s+(me|us)\b|\b(pm|dm|email|e-mail) (me|first)\b|\bsend me a message\b|\bget in touch\b|\blet me know\b|\bask me\b|\bwe can (talk|discuss)\b/i.test(t)) return 'note_no_discussion';
   return null;
 }
 

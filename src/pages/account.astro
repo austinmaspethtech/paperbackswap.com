@@ -147,7 +147,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked, profilePublic: f.profilePublic.checked }), () => 'Your choices are saved.');
     $('[data-vacation]').addEventListener('click', async () => {
       const on = !a.vacation;
-      if (on && !confirm('Start your Vacation Hold? Nobody can request your books until you come back.')) return;
+      if (on && !confirm('Start your Vacation Hold? Nobody can request your books until you come back. Any Wish List offer you have open is passed on, and the wish keeps its place.')) return;
       const r = await api('account/vacation', { method: 'POST', body: { on } });
       tell(r.ok ? (on ? 'Enjoy your time away. Your books are paused until you come back.' : `Welcome back. Your books are available again${r.data.offered ? `, and ${r.data.offered} ${r.data.offered === 1 ? 'has' : 'have'} been offered to members who were waiting` : ''}.`) : say(r));
       load();
