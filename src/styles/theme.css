@@ -42,6 +42,8 @@
   --shadow: rgba(31, 41, 55, .06);
   --error: #CC0000;
   --on-blue: #FFFFFF;
+  --on-light: #1F2937; /* text on light-blue pressed buttons (stays dark in the Reading Lamp) */
+  --logo-plate: transparent;
 
   --font: "Trebuchet MS", "Lucida Grande", Tahoma, Verdana, sans-serif;
   --text-scale: 1; /* member's text-size choice: 1, 1.2 or 1.4 */
@@ -60,41 +62,49 @@
 html[data-text-size="large"] { --text-scale: 1.2; }
 html[data-text-size="larger"] { --text-scale: 1.4; }
 
-/* Reading Lamp: a warm dark mode for evening reading, chosen next to the text size (remembered per browser). */
+/* Reading Lamp (redone Dec 17, Austin: "it just goes like a weird brown"): a near-black page with soft, high-contrast text,
+   PBS blues lifted for the dark, and a faint warm glow coming in from the screen edges, like a lamp beside the computer.
+   Text is off-white, not pure white, to avoid glare. No yellow: the glow is a dim amber-orange. Remembered per browser. */
 html[data-lamp="on"] {
-  --page-bg: #1C1A16;
-  --panel-cream: #25221C;
-  --panel-bg: #25221C;
-  --panel-blue: #232B36;
-  --panel-border: #3E5670;
-  --heading: #9DBDF5;
-  --surface-grey: #2E2A22;
-  --accent-soft: #26303C;
-  --accent: #3E5670;
-  --accent-strong: #9DBDF5;
-  --brand-blue-light: #9DBDF5;
-  --link: #A9C8FF;
-  --link-visited: #D2B4F5;
-  --ink: #F4EDE0;
-  --ink-soft: #E8DFCF;
-  --ink-muted: #C2B7A3;
-  --border: #4A4336;
-  --border-strong: #6A604E;
+  --page-bg: #0E0F11;
+  --panel-cream: #1A1C1F;
+  --panel-bg: #17191C;
+  --panel-blue: #142131;
+  --panel-border: #2E4B6B;
+  --heading: #8FBCEE;
+  --surface-grey: #1F2226;
+  --accent-soft: #162434;
+  --accent: #2E4B6B;
+  --accent-strong: #8FBCEE;
+  --brand-blue-light: #8FBCEE;
+  --link: #9DC8FF;
+  --link-visited: #D0B3F5;
+  --ink: #ECEEF0;
+  --ink-soft: #DADDE1;
+  --ink-muted: #AEB4BC;
+  --on-light: #0E0F11;
+  --border: #3A3F46;
+  --border-strong: #5A616A;
   --error: #FF9A8F;
-  --stamp-blue: #9DBDF5;
+  --stamp-blue: #8FBCEE;
   --stamp-red: #F0A29A;
   --stamp-green: #9FD0AE;
-  --map-on: #3E5670;
-  --map-off: #3A352B;
-  --map-board: #2A251D;
-  --map-land: #3A352B;
-  --map-line: #6A604E;
-  --map-visit: #2C3A4A;
+  --map-on: #2E4B6B;
+  --map-on-ink: #ECEEF0;
+  --map-off: #24272B;
+  --map-board: #1A1C1F;
+  --map-land: #24272B;
+  --map-line: #5A616A;
+  --map-visit: #1B2A3B;
   --pin-sent: #FB923C;
   --pin-got: #7DB3F0;
-  --pin-home: #F4EDE0;
-  --pin-plain: #C2B7A3;
-  --header-bg: #2A2418;
-  --shadow: rgba(0, 0, 0, .3);
+  --pin-home: #ECEEF0;
+  --pin-plain: #AEB4BC;
+  --header-bg: #121417;
+  --logo-plate: #E4E8EC; /* the logo is drawn for a light page; a soft plate, not glaring white */
+  --shadow: rgba(0, 0, 0, .5);
+  /* The lamp's glow (decoration only, never behind text it would weaken; see the contrast check) */
+  --lamp-glow: rgba(255, 150, 70, .11);
+  --lamp-glow-corner: rgba(255, 160, 90, .10);
   color-scheme: dark;
 }

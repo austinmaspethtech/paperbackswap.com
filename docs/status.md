@@ -57,6 +57,7 @@ Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `ma
 - C27 Help Center: 72 answers in 10 topics (was 42 in 7), numbers from `src/lib/rules.js`; Liese to check and rank the common ones (questions.md #53).
 - Still to do here: C36 (waits on Liese's answers), then the extras (saved searches, series alerts, Member of the Month, referrals, R2 covers). C20's back-fill is built and has its Google Books key; it waits only on the full catalog.
 - **Migrations:** never edit a migration after it is pushed. Neon runs each file once by name, so later edits are silently skipped (that caused QA round 7's 500s; `206_club_life_catch_up.sql` repeats what was added to 204). `scripts/migrate.mjs` now stores each file's sha256 and fails CI if an applied file changed. Only pushes to `rebuild-test-site` migrate Neon. Ranges: build thread under 100, sign-in 100–149, payments 150–199, rewards 200–249.
+- Reading Lamp redone (Dec 17): near-black page, off-white text, lifted PBS blues, and a faint warm lamp glow from the screen edges (`theme.css`, `global.css`). Fixed along the way: pressed buttons and the state map kept dark text on dark blue in the Lamp. Contrast for every Lamp pair, with and without the glow, is checked in `npm run check`.
 - A person still needs to try joining (Turnstile) and the password flows once on the live test site.
 
 ## Tester feedback

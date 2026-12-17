@@ -16,12 +16,12 @@
 html[data-lamp="on"] {
   --gloss-top: #3E5E84; --gloss-mid: #2A4566; --gloss-low: #233B58; --gloss-end: #2B4769; --gloss-line: #1A2C42;
   --bar-top: #34506F; --bar-end: #253C57; --bar-line: #1A2C42;
-  --tab-on-top: #2E2A22; --tab-on-end: #25221C; --tab-on-ink: #C9DCF7;
-  --stripe: #221F1A;
-  --box-top: #2A2620; --box-end: #25221C;
-  --wood-top: #5C4630; --wood-mid: #4A3825; --wood-end: #3A2B1C;
+  --tab-on-top: #1F2226; --tab-on-end: #17191C; --tab-on-ink: #C9DCF7;
+  --stripe: #111214;
+  --box-top: #1C1E22; --box-end: #17191C;
+  --wood-top: #4A3A2A; --wood-mid: #3A2D20; --wood-end: #2A2017;
   --burst: #C2410C;
-  --foot-top: #2E2A22; --foot-end: #25221C;
+  --foot-top: #17191C; --foot-end: #121417;
 }
 
 /* Page: a faint pinstripe, like the paper of the era. */
@@ -134,3 +134,6 @@ footer.site-foot p:first-child { font-family: var(--serif); font-style: italic; 
 .home-main .shelf { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 .shelf .t, .cover span { hyphens: auto; -webkit-hyphens: auto; }
 @media (max-width: 759px) { .glance li { border-right: 0; padding: 2px var(--s2) 2px 0; } }
+/* Reading Lamp: no bright bevel lines on dark boxes and buttons (they glare). */
+html[data-lamp="on"] .panel { box-shadow: 0 2px 6px var(--shadow), inset 0 1px 0 rgba(255,255,255,.06); }
+html[data-lamp="on"] .btn-plain { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 1px var(--shadow); }

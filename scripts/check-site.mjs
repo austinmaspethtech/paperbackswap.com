@@ -62,13 +62,36 @@ const pairs = [
   ['muted on page', '555C67', 'F9FAFB'], ['muted on panel-blue', '555C67', 'E6F2FF'], ['muted on surface', '555C67', 'EEF0F1'], ['muted on accent-soft', '555C67', 'EEF5FC'], ['ink on map-visit', '1F2937', 'DCEBFA'], ['visited on accent-soft', '551A8B', 'EEF5FC'],
   ['visited on panel-blue', '551A8B', 'E6F2FF'], ['error on panel-blue', 'CC0000', 'E6F2FF'],
   ['stamp blue on card', '1F4E8C', 'FFFDF8'], ['stamp red on card', '8A2F2F', 'FFFDF8'], ['stamp green on card', '2E5E3E', 'FFFDF8'],
-  // Reading Lamp.
-  ['lamp ink-soft on page', 'E8DFCF', '1C1A16'], ['lamp ink-soft on panel', 'E8DFCF', '25221C'], ['lamp ink on panel-blue', 'F4EDE0', '232B36'], ['lamp heading on panel-blue', '9DBDF5', '232B36'], ['lamp link on panel-blue', 'A9C8FF', '232B36'], ['lamp link on panel', 'A9C8FF', '25221C'],
-  ['lamp muted on surface', 'C2B7A3', '2E2A22'], ['lamp visited on panel', 'D2B4F5', '25221C'], ['lamp error on panel', 'FF9A8F', '25221C'],
-  ['lamp link on accent-soft', 'A9C8FF', '26303C'], ['lamp stamp red on panel', 'F0A29A', '25221C'], ['lamp ink on blue-light', '1A1A1A', '9DBDF5'],
-  ['lamp muted on accent-soft', 'C2B7A3', '26303C'], ['lamp ink on accent-soft', 'F4EDE0', '26303C'],
 ];
 for (const [name, fg, bg] of pairs) { const r = ratio(fg, bg); if (r < 4.5) problems.push(`contrast ${name}: ${r.toFixed(2)} (needs 4.5)`); }
+
+// Reading Lamp: read its colors straight from theme.css so the check can't drift from the theme.
+// Each pair is also checked where the lamp's warm glow is strongest (the screen edge and top-left corner).
+const themeCss = readFileSync(new URL('../src/styles/theme.css', import.meta.url), 'utf8');
+const lampBlock = themeCss.match(/html\[data-lamp="on"\]\s*\{([^}]*)\}/)?.[1] || '';
+const lamp = Object.fromEntries([...lampBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const hexOf = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.slice(1) : null);
+const rgba = (v) => { const m = (v || '').match(/rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/); return m ? [+m[1], +m[2], +m[3], +m[4]] : null; };
+const over = (hex, c) => { if (!c) return hex; const b = hex.match(/\w\w/g).map((x) => parseInt(x, 16)); return b.map((v, i) => Math.round(v * (1 - c[3]) + c[i] * c[3]).toString(16).padStart(2, '0')).join(''); };
+const lampPairs = [
+  ['ink', 'page-bg'], ['ink-soft', 'page-bg'], ['ink-muted', 'page-bg'], ['heading', 'page-bg'], ['link', 'page-bg'], ['link-visited', 'page-bg'],
+  ['ink-soft', 'panel-bg'], ['ink-muted', 'panel-bg'], ['link', 'panel-bg'], ['link-visited', 'panel-bg'], ['error', 'panel-bg'], ['stamp-red', 'panel-bg'], ['stamp-green', 'panel-bg'], ['stamp-blue', 'panel-bg'],
+  ['ink', 'panel-blue'], ['heading', 'panel-blue'], ['link', 'panel-blue'], ['ink-muted', 'panel-blue'],
+  ['ink', 'panel-cream'], ['link', 'panel-cream'], ['ink-muted', 'surface-grey'], ['ink', 'surface-grey'], ['link', 'surface-grey'],
+  ['ink', 'accent-soft'], ['link', 'accent-soft'], ['ink-muted', 'accent-soft'], ['on-light', 'brand-blue-light'],
+  ['ink', 'header-bg'], ['link', 'header-bg'], ['map-on-ink', 'map-on'], ['ink', 'map-visit'],
+];
+const glows = [rgba(lamp['lamp-glow']), rgba(lamp['lamp-glow-corner'])];
+if (!glows[0] || !glows[1]) problems.push('Reading Lamp: --lamp-glow and --lamp-glow-corner must be rgba() colors in theme.css');
+for (const [fgName, bgName] of lampPairs) {
+  const fg = hexOf(lamp[fgName]); const bg = hexOf(lamp[bgName]);
+  if (!fg || !bg) { problems.push(`Reading Lamp: --${fgName} or --${bgName} missing from theme.css`); continue; }
+  const lit = (h) => over(over(h, glows[0]), glows[1]); // the overlay lights text and background alike
+  for (const [where, f, b] of [['', fg, bg], [' under the glow', lit(fg), lit(bg)]]) {
+    const r = ratio(f, b); pairs.push([`lamp ${fgName} on ${bgName}${where}`]);
+    if (r < 4.5) problems.push(`contrast lamp ${fgName} on ${bgName}${where}: ${r.toFixed(2)} (needs 4.5)`);
+  }
+}
 
 console.log(`${pages.length} pages, ${links} internal links, ${pairs.length} color pairs checked.`);
 if (problems.length) { console.log(problems.join('\n')); process.exit(1); }

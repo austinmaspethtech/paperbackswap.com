@@ -36,7 +36,7 @@ main { padding: var(--s4) 0 var(--s5); }
 .nav { background: linear-gradient(var(--brand-blue), var(--brand-blue-dark)); border-top: 1px solid var(--brand-blue-edge); }
 .nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
 .nav a { display: block; color: var(--on-blue); text-decoration: none; font-weight: bold; padding: var(--s3); }
-.nav a:hover, .nav a[aria-current="page"] { background: var(--brand-blue-light); color: var(--ink); }
+.nav a:hover, .nav a[aria-current="page"] { background: var(--brand-blue-light); color: var(--on-light); }
 .menu-btn { display: none; }
 @media (max-width: 759px) {
   .menu-btn { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--on-blue); font: bold var(--fs-body) var(--font); padding: var(--s3); cursor: pointer; }
@@ -122,9 +122,9 @@ footer.site-foot a { color: var(--link); }
 /* Text-size control */
 .text-size { display: inline-flex; gap: var(--s1); align-items: center; }
 .text-size button { font: bold var(--fs-fine) var(--font); min-height: 32px; min-width: 40px; border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); color: var(--link); cursor: pointer; }
-.text-size button[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--ink); }
+.text-size button[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--on-light); }
 .lamp-btn { font: bold var(--fs-fine) var(--font); min-height: 32px; padding: 0 var(--s2); border: 2px solid var(--brand-blue); border-radius: var(--radius); background: var(--page-bg); color: var(--link); cursor: pointer; }
-.lamp-btn[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--ink); }
+.lamp-btn[aria-pressed="true"] { background: var(--brand-blue-light); color: var(--on-light); }
 
 /* Book titles are never cut off (member feedback, approved Dec 16) */
 h1, h2, h3, .t, td a, .shelf a { overflow-wrap: anywhere; white-space: normal; }
@@ -264,8 +264,17 @@ details.travel summary { cursor: pointer; color: var(--link); }
 main p, main li, main blockquote, main dd { max-width: 72ch; }
 .card { box-shadow: 0 1px 3px var(--shadow); }
 html[data-lamp="on"] .site-top { border-bottom-color: var(--accent); }
-html[data-lamp="on"] .logo img { background: var(--on-blue); border-radius: var(--radius); padding: 4px; }
-html[data-lamp="on"] img:not(.logo img) { filter: brightness(.92); }
+html[data-lamp="on"] .logo img { background: var(--logo-plate); border-radius: var(--radius); padding: 4px; }
+html[data-lamp="on"] img:not(.logo img) { filter: brightness(.88); }
+/* The lamp's glow: a faint warm ring from every edge, a little stronger from the top-left, as if the lamp stands there.
+   Fixed over the page, clicks pass through it, gone for print, high-contrast and forced-colors settings. */
+html[data-lamp="on"] body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483000;
+  box-shadow: inset 0 0 120px 24px var(--lamp-glow);
+  background: radial-gradient(ellipse 55% 45% at 0 0, var(--lamp-glow-corner), transparent 70%);
+}
+@media (max-width: 759px) { html[data-lamp="on"] body::after { box-shadow: inset 0 0 56px 10px var(--lamp-glow); background: radial-gradient(ellipse 80% 35% at 0 0, var(--lamp-glow-corner), transparent 70%); } }
+@media print, (prefers-contrast: more), (forced-colors: active) { html[data-lamp="on"] body::after { display: none; } }
 .due { display: inline-block; border: 2px solid var(--stamp-red); color: var(--stamp-red); border-radius: 4px; padding: 0 var(--s1); font-weight: bold; font-size: var(--fs-fine); letter-spacing: .04em; text-transform: uppercase; transform: rotate(-2deg); font-variant-numeric: tabular-nums; }
 
 /* Club map: two tile maps side by side, stacked on narrow screens (Liese, Dec 16). */

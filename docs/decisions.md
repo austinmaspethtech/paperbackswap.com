@@ -170,3 +170,8 @@ Austin asked for 12 third-party Claude skills (repos checked at: taste-skill 952
   - Oil Motion (oil-oil/oil-motion): AI-generated frame animation through paid image and video APIs with a local key-entry server.
   - Animate (cth9191/animate): makes short explainer videos, not site design. Could help a future "how swapping works" video; add then if wanted.
   - AnyMachine (apekshik/anymachine), Blender to Web (cth9191/blender-to-web), Blueprint (Nyxera0x/blueprint): 3D modeling in Blender (robots, 3D heroes, houses); Blueprint can also call ElevenLabs. Not relevant to PBS.
+
+## 2026-12-17 (Reading Lamp redone) [Austin asked; details chosen by Claude]
+- The Reading Lamp is now a near-black page (#0E0F11) with off-white text (#ECEEF0, not pure white, to avoid glare), PBS blues lifted for the dark (headings #8FBCEE, links #9DC8FF) and neutral dark-grey panels. The old brown tones are gone. Austin: "it just goes like a weird brown... the background should be a black".
+- A faint warm glow comes in from every screen edge, a little stronger from the top-left, like a lamp beside the computer. It is dim amber-orange, not yellow, sits over the page without catching clicks, and turns off for print, high-contrast and forced-colors settings.
+- `npm run check` now reads the Lamp colors straight from `theme.css` and checks each pair both plain and under the glow, so the check can't drift from the theme.
