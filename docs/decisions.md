@@ -156,3 +156,17 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 - Test mode only: Sample members' sign-in codes no longer share the 30-an-hour per-connection limit (all testing runs from Austin's computer, so it could lock everyone out); they have their own 600-an-hour limit. Real addresses keep the normal limits, and once real email is on, Sample members do too.
 - Test mode only: typing a Sample-looking name that matches no active Sample member ("Sample Rosa", a typo, a closed Sample account) now says so on the sign-in page with the six one-word nicknames, instead of waiting for an email that never comes.
 - That notice is decided from the address the name resolves to, so a real member whose nickname starts "Sample" is never told they don't exist. Trade-off, accepted because nicknames are public: on the test site, a "Sample…" name that gets no notice belongs to someone.
+
+## 2026-12-17 (Design skills from Austin's list) [Austin asked; choices: Builder]
+Austin asked for 12 third-party Claude skills. Each was fetched, read and vetted for safety, license and fit with the PBS look (`docs/design.md`).
+- **Added: Impeccable** (pbakaus/impeccable, Apache 2.0, commit `476a2f7`) as a project skill in `.claude/skills/impeccable/`, instructions only. Its engine (a launcher that downloads and runs a native binary) and its hook, live-browser and native-app files are left out, and a PBS section on top pins our look and forbids installs and settings changes. Use it for audit, critique, polish, harden, clarify and adapt passes. Details in its `SOURCE.md`.
+- **Skipped, and why:**
+  - Site Clone (cth9191/site-clone): copies other sites' designs and content.
+  - Awesome DESIGN.md (VoltAgent/awesome-design-md): design systems taken from other companies' sites; using them would be copying another brand's look.
+  - React Bits (DavidHDev/react-bits): a React animation component library, not a skill; MIT plus Commons Clause (limits selling it); flashy motion clashes with the grown-up 2005 look, and the site isn't React.
+  - Taste Skill (Leonxlnx/taste-skill): its frontmatter installs a Stop hook that runs its own Node scripts after every turn, and its house rules (one section per screen, hero entrance, hover motion, figma.com and x.ai as the bar) fight the approved look.
+  - Hallmark (Nutlope/hallmark): builds new landing pages from dealt themes, about 80 words a screen; PBS has a locked look and dense catalogue pages. Its comp step calls Together AI when a key is set, and it offers an edit hook. Overlaps Impeccable.
+  - /awwwards and /jury (juliobsz/skills): award-site spectacle (WebGL, loaders, smooth scroll); /jury scores blind against that bar and would mark down the intentional 2005 look. Our checks and Impeccable's audit cover accessibility and speed.
+  - Oil Motion (oil-oil/oil-motion): AI-generated frame animation through paid image and video APIs with a local key-entry server.
+  - Animate (cth9191/animate): makes short explainer videos, not site design. Could help a future "how swapping works" video; add then if wanted.
+  - AnyMachine (apekshik/anymachine), Blender to Web (cth9191/blender-to-web), Blueprint (Nyxera0x/blueprint): 3D modeling in Blender (robots, 3D heroes, houses); Blueprint can also call ElevenLabs. Not relevant to PBS.
