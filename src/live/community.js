@@ -118,9 +118,9 @@ show().then((ok) => {
       if (kind === 'topic') { try { sessionStorage.setItem('pbs-mod-note', 'The topic is hidden. Staff can show it again from the Staff Desk.'); } catch {} location.href = here({}); return; }
       const gone = box().querySelector(`[data-post="${id}"]`);
       const line = document.createElement('p');
-      line.setAttribute('role', 'status'); line.className = 'muted';
+      line.setAttribute('role', 'status'); line.className = 'muted'; line.tabIndex = -1;
       line.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
-      if (gone) gone.replaceWith(line); else if (msg) msg.textContent = line.textContent;
+      if (gone) { gone.replaceWith(line); line.focus(); } else if (msg) msg.textContent = line.textContent;
       return;
     }
     if (watch) {

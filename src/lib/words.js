@@ -10,7 +10,7 @@ export const REASON = {
   sample_reset_balance: 'Sample balance reset', kiosk_purchase: 'Kiosk purchase', kiosk_refund: 'Kiosk refund', money_top_up: 'PBS Money added', refund: 'Refund', duplicate_merge: 'Moved from a duplicate account',
   purchase: 'Kiosk purchase', staff_adjustment: 'Adjusted by staff', market_purchase: 'PBS Market order', kiosk_fee: 'Kiosk fee',
   market_refund: 'PBS Market refund', donation: 'Gift to a cause', new_member_bonus: 'Welcome Credits', member_of_week: 'Member of the Week', welcome_back: 'Welcome back thank-you',
-  postage_refund: 'Postage refund', printable_postage: 'Printable Postage', postage_free_swap: 'Free Swap used for postage', gift_certificate: 'Gift certificate', standing_thanks: 'Thank-you credit from staff',
+  postage_refund: 'Postage label voided and refunded', printable_postage: 'Printable Postage', postage_free_swap: 'Free Swap earned with Printable Postage', gift_certificate: 'Gift certificate', standing_thanks: 'Thank-you credit from staff',
 };
 export const LEVEL = { standard: 'Standard', limited: 'Limited', alacarte: 'A la Carte' };
 export const MEMBER_STATUS = { active: 'Active', frozen: 'Frozen', closed: 'Closed' };
