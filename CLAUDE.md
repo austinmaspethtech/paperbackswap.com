@@ -30,13 +30,13 @@ The replacement for paperbackswap.com, a US book-swapping club (since 2004, unco
 7. When approved and all tests pass, merge into `rebuild-test-site` (it auto-deploys the test site), push, and confirm the branch has the new commit.
 8. Start the next step. Don't wait for Austin's approval except on the list below; he wants work kept moving and only true blockers brought to him.
 
-**Decide it yourself** (Austin, Dec 17): don't ask Austin to approve decisions. This covers how to build things: take your recommended option, record it in `docs/decisions.md`, and keep going. The hard rules above still apply (club-rule questions still go to `docs/questions.md`), what version 1 must do (`docs/vision.md`) stays Austin's call, and the list below always needs him.
+**Decide it yourself** (Austin, Dec 17): don't ask Austin to approve decisions. This covers everything except three things: take your recommended option, record it in `docs/decisions.md`, and keep going. The exceptions: the hard rules above (club-rule questions still go to `docs/questions.md`), what version 1 must do (`docs/vision.md`) stays Austin's call, and the list below.
 
 **Ask Austin first, every time**
 - Spending money, or starting a service that could charge later. Always talk this through with him.
 - Going live: the real paperbackswap.com, a domain, or production.
 - Creating accounts (Austin creates them), or changing permissions or security settings.
-- Deleting anything that can't be undone (data, branches, databases).
+- Deleting data (Sample data excepted), or doing anything that can't be undone (deleting branches or databases, rewriting git history).
 - Emails or messages to real people, or real member data.
 If blocked on one of these, prepare everything, ask once, and keep going on work that doesn't depend on it.
 
