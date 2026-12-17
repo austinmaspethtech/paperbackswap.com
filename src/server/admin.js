@@ -78,6 +78,7 @@ export async function setNickname(db, staffId, memberId, nickname, note) {
   const n = needNote(note);
   const nick = String(nickname || '').trim().slice(0, 30);
   await checkNickname(db, memberId, nick);
+  if (one(await db.query(`SELECT 1 FROM members WHERE id = $1 AND nickname = $2`, [memberId, nick]))) throw new ClubError('nothing_changed');
   return db.tx(async (t) => {
     const was = one(await t.query(`SELECT nickname FROM members WHERE id = $1 FOR UPDATE`, [memberId]));
     if (!was) throw new ClubError('not_found', 404);

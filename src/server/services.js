@@ -173,7 +173,7 @@ export async function withdrawListing(db, memberId, listingId) {
 
 export async function journal(db, memberId, now = new Date()) {
   await needService(db, memberId, 'book_journal', now);
-  const rows = await db.query(`SELECT id, title, author, finished_on, rating, notes, location, lent_to, lent_on FROM journal_entries WHERE member_id = $1 ORDER BY finished_on DESC NULLS LAST, id DESC LIMIT 500`, [memberId]);
+  const rows = await db.query(`SELECT id, title, author, finished_on, rating, notes, location, lent_to, lent_on FROM journal_entries WHERE member_id = $1 ORDER BY finished_on DESC NULLS LAST, id DESC LIMIT 5000`, [memberId]);
   const year = String(now.getUTCFullYear());
   return {
     entries: rows.map((r) => ({ id: num(r.id), title: r.title, author: r.author, finishedOn: r.finished_on ? String(day(r.finished_on)) : null, rating: r.rating, notes: r.notes,

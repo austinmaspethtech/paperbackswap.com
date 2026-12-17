@@ -120,5 +120,15 @@ describe('Forum edits and search', () => {
     expect((await topic(h.db, topicId, a)).posts.length).toBe(1);
     expect(await msg.searchForums(h.db, 'election', false)).toEqual([]);
     expect((await msg.searchForums(h.db, 'election', true))[0].topicId).toBe(topicId);
+    // Nothing from it leaks to guests through Home, Hot Topic or its photos.
+    const { homeSections } = await import('../src/server/home.js');
+    const { spotlights } = await import('../src/server/rewards.js');
+    const { photoFile } = await import('../src/server/community-fun.js');
+    expect(JSON.stringify(await homeSections(h.db, T0))).not.toContain('election');
+    expect(JSON.stringify(await spotlights(h.db, T0))).not.toContain('election');
+    const [{ id: postId }] = await h.db.query(`SELECT id FROM forum_posts WHERE topic_id = $1`, [topicId]);
+    const [{ id: photoId }] = await h.db.query(`INSERT INTO photos (member_id, purpose, post_id, mime, bytes, status) VALUES ($1, 'post', $2, 'image/png', '\\x89504e47', 'approved') RETURNING id`, [a, postId]);
+    await expect(photoFile(h.db, Number(photoId), null)).rejects.toEqual(err('not_found'));
+    expect((await photoFile(h.db, Number(photoId), { id: a })).public).toBe(false);
   });
 });

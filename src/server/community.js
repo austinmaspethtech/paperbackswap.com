@@ -15,7 +15,7 @@ export async function forums(db) {
   return rows.map((r) => ({ slug: r.slug, name: r.name, blurb: r.blurb, membersOnly: r.members_only, topics: r.topics, lastPost: r.last_post ? iso(r.last_post) : null }));
 }
 
-export async function topics(db, slug, limit = 50, signedIn = true) {
+export async function topics(db, slug, limit = 50, signedIn = false) {
   const f = one(await db.query(`SELECT id, name, members_only FROM forums WHERE slug = $1`, [slug]));
   if (!f) throw new ClubError('not_found', 404);
   if (f.members_only && !signedIn) throw new ClubError('members_only', 403); // guests, and search engines, never see these

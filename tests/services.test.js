@@ -89,6 +89,8 @@ describe('Book Journal', () => {
     await svc.updateJournalEntry(h.db, m, entryId, { lentTo: '' }, T0); // back home
     expect((await svc.journal(h.db, m, T0)).lentOut).toBe(1);
     await expect(svc.updateJournalEntry(h.db, other, entryId, { location: 'x' }, T0)).rejects.toEqual(err('needs_book_journal'));
+    await svc.grantService(h.db, s, other, 'book_journal', 'Sample: testing', T0);
+    await expect(svc.updateJournalEntry(h.db, other, entryId, { location: 'x' }, T0)).rejects.toEqual(err('not_found'));
     await expect(svc.updateJournalEntry(h.db, m, entryId, {}, T0)).rejects.toEqual(err('bad_request'));
   });
 });

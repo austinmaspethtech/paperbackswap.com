@@ -103,3 +103,6 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 - Books for Schools: the vetted school list lives on the old admin and needs checking (and the goal for each). Not read by Claude; Austin or Liese must supply it. Is $5 per Book Credit the right value toward a goal?
 - Book Journal: anything else from the old journal (reading log, reviews)? Today it keeps the reading log plus location and lent-to.
 - Politics: is it banned in other forums by moderators only, or does the posting agreement need a line? Added to the community rules text only.
+- Books for Schools: what happens to gifts above a school's goal (carry to another school, or refund)? What if a school with gifts must be dropped (refund the givers)?
+- Nicknames: after staff change one, should the old nickname stay reserved (fraud)?
+- The Book Bazaar: may members sell books there? The rules text still says no selling or advertising.

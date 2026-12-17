@@ -63,6 +63,16 @@ describe('Books for Schools', () => {
     expect((await fr.memberPage(h.db, 'SampleApple', null, NOW)).apples).toEqual([2025, 2026]);
   });
 
+  it('will not close a school that holds gifts, and needs a goal to approve', async () => {
+    await expect(kids.decideSchool(h.db, staff, school, { to: 'approved', note: 'Vetted' }, NOW)).rejects.toEqual(err('bad_target'));
+    await kids.decideSchool(h.db, staff, school, { to: 'approved', note: 'Vetted', targetDollars: 10 }, NOW);
+    await kids.giveToSchool(h.db, a, { schoolId: school, kind: 'credit', amount: 1 }, NOW);
+    await expect(kids.decideSchool(h.db, staff, school, { to: 'closed', note: 'Stop' }, NOW)).rejects.toEqual(err('school_has_gifts'));
+    await kids.giveToSchool(h.db, a, { schoolId: school, kind: 'credit', amount: 1 }, NOW);
+    await kids.schoolStage(h.db, staff, school, 'bought', 'Ordered', NOW);
+    await expect(kids.schoolStage(h.db, staff, school, 'bought', 'Ordered again', NOW)).rejects.toEqual(err('bad_status'));
+  });
+
   it('checks nominations', async () => {
     await expect(kids.nominateSchool(h.db, a, { name: 'X', city: 'Y', state: 'Georgia' }, NOW)).rejects.toEqual(err('school_details'));
   });

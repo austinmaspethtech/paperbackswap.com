@@ -176,7 +176,7 @@ export async function removeOwnPost(db, memberId, postId) {
   return { removed: true };
 }
 
-export async function searchForums(db, q, signedIn = true) {
+export async function searchForums(db, q, signedIn = false) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
   if (!words.length) return [];
   const params = [];

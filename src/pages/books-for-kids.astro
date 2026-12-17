@@ -29,7 +29,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p style="display:flex;gap:16px;flex-wrap:wrap">
         <span><label for="gv-school">School</label><br /><select id="gv-school" data-school-pick required></select></span>
         <span><label for="gv-kind">Give</label><br /><select id="gv-kind"><option value="credit">Book Credits</option><option value="money_cents">PBS Money (dollars)</option></select></span>
-        <span><label for="gv-amount">How many</label><br /><input id="gv-amount" inputmode="decimal" required style="width:6em" value="1" /></span>
+        <span><label for="gv-amount">How many credits, or how many dollars</label><br /><input id="gv-amount" inputmode="decimal" required style="width:6em" value="1" /></span>
       </p>
       <p><button class="btn btn-primary" type="submit">Give</button></p>
     </form>
@@ -91,7 +91,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (!r.ok) return;
     const ap = $('[data-apples]');
     ap.hidden = !r.data.apples.length;
-    ap.innerHTML = r.data.apples.map((y) => `<span role="img" aria-label="Gave to a school in ${y}" title="${y}">🍎</span>`).join(' ') + ` <span class="muted">${r.data.apples.length === 1 ? 'One apple' : `${r.data.apples.length} apples`}, one for each year you gave.</span>`;
+    ap.innerHTML = r.data.apples.map((y) => `<span role="img" aria-label="Gave to a school in ${y}" title="${y}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="vertical-align:-4px"><path d="M10 6c-2-2-6-1-6 4 0 4 3 8 6 8s6-4 6-8c0-5-4-6-6-4z" fill="#b3261e"/><path d="M10 6c0-2 1-3 3-4" stroke="#336699" stroke-width="1.5" fill="none"/></svg></span>`).join(' ') + ` <span class="muted">${r.data.apples.length === 1 ? 'One apple' : `${r.data.apples.length} apples`}, one for each year you gave.</span>`;
     const ul = $('[data-mine]');
     ul.innerHTML = r.data.gifts.map((g) => `<li>${esc(g.on)} · ${g.kind === 'credit' ? `${g.amount} Book Credit${g.amount === 1 ? '' : 's'}` : usd(g.amount)} to <strong>${esc(g.school)}</strong></li>`).join('') || '<li>No gifts yet.</li>';
     if (r.data.nominations.length) ul.insertAdjacentHTML('beforeend', `<li class="muted">Schools you nominated: ${r.data.nominations.map((n) => `${esc(n.name)} (${n.status === 'nominated' ? 'being checked' : esc(n.status)})`).join(', ')}</li>`);
@@ -107,6 +107,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 
   $('[data-give]').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!confirm('Gifts to a school can’t be taken back. Give now?')) return;
     const kind = $('#gv-kind').value;
     const n = Number($('#gv-amount').value);
     const amount = kind === 'money_cents' ? Math.round(n * 100) : n;

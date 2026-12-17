@@ -236,11 +236,11 @@ export async function addPostPhoto(db, memberId, postId, body = {}, now = new Da
 /** The picture itself. Approved photos are public; a waiting one shows only to its owner and staff. */
 export async function photoFile(db, photoId, viewer = null) {
   const r = one(await db.query(
-    `SELECT ph.mime, ph.bytes, ph.status, ph.member_id, (p.id IS NOT NULL AND (p.hidden OR t.hidden)) AS post_hidden
-     FROM photos ph LEFT JOIN forum_posts p ON p.id = ph.post_id LEFT JOIN forum_topics t ON t.id = p.topic_id WHERE ph.id = $1`, [photoId]));
-  if (!r || r.status === 'removed' || (r.post_hidden && !viewer?.isStaff)) throw new ClubError('not_found', 404);
+    `SELECT ph.mime, ph.bytes, ph.status, ph.member_id, (p.id IS NOT NULL AND (p.hidden OR t.hidden)) AS post_hidden, coalesce(f.members_only, false) AS members_only
+     FROM photos ph LEFT JOIN forum_posts p ON p.id = ph.post_id LEFT JOIN forum_topics t ON t.id = p.topic_id LEFT JOIN forums f ON f.id = t.forum_id WHERE ph.id = $1`, [photoId]));
+  if (!r || r.status === 'removed' || (r.post_hidden && !viewer?.isStaff) || (r.members_only && !viewer)) throw new ClubError('not_found', 404);
   if (r.status !== 'approved' && !(viewer && (viewer.isStaff || viewer.id === num(r.member_id)))) throw new ClubError('not_found', 404);
-  return { mime: r.mime, bytes: r.bytes instanceof Uint8Array ? r.bytes : new Uint8Array(r.bytes), public: r.status === 'approved' };
+  return { mime: r.mime, bytes: r.bytes instanceof Uint8Array ? r.bytes : new Uint8Array(r.bytes), public: r.status === 'approved' && !r.members_only };
 }
 
 /** Photos for many posts, as the viewer may see them: { [postId]: [{ id, alt, status }] }. */

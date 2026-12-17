@@ -328,14 +328,14 @@ export async function spotlights(db, now = new Date()) {
   const topicOut = async (id, note, isChosen) => {
     const t = one(await db.query(
       `SELECT t.id, t.title, f.name AS forum, (SELECT count(*)::int - 1 FROM forum_posts p WHERE p.topic_id = t.id AND NOT p.hidden) AS replies
-       FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden`, [id]));
+       FROM forum_topics t JOIN forums f ON f.id = t.forum_id WHERE t.id = $1 AND NOT t.hidden AND NOT f.members_only`, [id]));
     return t && { topicId: num(t.id), title: t.title, forum: t.forum, replies: Math.max(0, t.replies), note, chosen: isChosen };
   };
   if (chosen.topic_week?.topic_id) out.hotTopic = await topicOut(chosen.topic_week.topic_id, chosen.topic_week.note, true);
   if (!out.hotTopic) {
     const t = one(await db.query(
-      `SELECT p.topic_id, count(DISTINCT p.member_id)::int AS people FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id
-       WHERE p.created_at >= $1 AND NOT p.hidden AND NOT t.hidden GROUP BY p.topic_id ORDER BY people DESC, max(p.created_at) DESC LIMIT 1`, [ago(7)]));
+      `SELECT p.topic_id, count(DISTINCT p.member_id)::int AS people FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forums f ON f.id = t.forum_id
+       WHERE p.created_at >= $1 AND NOT p.hidden AND NOT t.hidden AND NOT f.members_only GROUP BY p.topic_id ORDER BY people DESC, max(p.created_at) DESC LIMIT 1`, [ago(7)]));
     if (t) out.hotTopic = await topicOut(t.topic_id, `${t.people} ${t.people === 1 ? 'member' : 'members'} talking this week.`, false);
   }
 

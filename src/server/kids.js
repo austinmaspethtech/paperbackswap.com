@@ -69,7 +69,7 @@ export async function giveToSchool(db, memberId, body = {}, now = new Date()) {
   if (!Number.isFinite(amount) || amount < 1 || amount > (kind === 'credit' ? 100 : 100000)) throw new ClubError('bad_amount');
   return db.tx(async (t) => {
     if (!one(await t.query(`SELECT id FROM members WHERE id = $1 AND status = 'active' FOR UPDATE`, [memberId]))) throw new ClubError('not_a_member', 403);
-    const s = one(await t.query(`SELECT id, name FROM kids_schools WHERE id = $1 AND status = 'approved' AND books_bought_at IS NULL`, [Math.trunc(Number(body.schoolId))]));
+    const s = one(await t.query(`SELECT id, name FROM kids_schools WHERE id = $1 AND status = 'approved' AND books_bought_at IS NULL AND target_cents IS NOT NULL FOR UPDATE`, [Math.trunc(Number(body.schoolId))]));
     if (!s) throw new ClubError('school_not_open', 409);
     const b = await balances(t, memberId);
     if ((kind === 'credit' ? b.credits : b.moneyCents) < amount) throw new ClubError('not_enough_to_give');
@@ -128,6 +128,12 @@ export async function decideSchool(db, staffId, schoolId, body = {}, now = new D
     target = Math.round(Number(body.targetDollars) * 100);
     if (!(target >= 500 && target <= 1000000)) throw new ClubError('bad_target');
   }
+  if (to !== 'approved') {
+    const [g] = await db.query(`SELECT count(*)::int AS n FROM kids_gifts WHERE school_id = $1`, [schoolId]);
+    const s0 = one(await db.query(`SELECT books_bought_at FROM kids_schools WHERE id = $1`, [schoolId]));
+    if (g.n > 0 && s0 && !s0.books_bought_at) throw new ClubError('school_has_gifts', 409);
+  }
+  if (to === 'approved' && target == null && !one(await db.query(`SELECT 1 FROM kids_schools WHERE id = $1 AND target_cents IS NOT NULL`, [schoolId]))) throw new ClubError('bad_target');
   const r = await db.query(
     `UPDATE kids_schools SET status = $2, decided_at = $3, ship_to = COALESCE($4, ship_to), ages = COALESCE($5, ages), target_cents = COALESCE($6, target_cents)
       WHERE id = $1 RETURNING name, nominated_by`, [schoolId, to, now, shipTo, ages, target]);
@@ -147,8 +153,14 @@ export async function schoolStage(db, staffId, schoolId, to, note, now = new Dat
   if (!s) throw new ClubError('not_found', 404);
   if (to === 'bought' && (s.books_bought_at || !s.target_cents || s.raised < s.target_cents)) throw new ClubError('bad_status', 409);
   if (to === 'delivered' && (!s.books_bought_at || s.delivered_at)) throw new ClubError('bad_status', 409);
-  await db.query(`UPDATE kids_schools SET ${to === 'bought' ? 'books_bought_at' : 'delivered_at'} = $2 WHERE id = $1`, [schoolId, now]);
-  await log(db, staffId, `kids_school_${to}`, null, s.name, n);
+  const col = to === 'bought' ? 'books_bought_at' : 'delivered_at';
+  const done = await db.tx(async (t) => {
+    const u = await t.query(`UPDATE kids_schools SET ${col} = $2 WHERE id = $1 AND ${col} IS NULL RETURNING id`, [schoolId, now]);
+    if (!u.length) return false;
+    await log(t, staffId, `kids_school_${to}`, null, s.name, n);
+    return true;
+  });
+  if (!done) throw new ClubError('bad_status', 409);
   if (to === 'delivered') {
     const givers = await db.query(`SELECT DISTINCT member_id FROM kids_gifts WHERE school_id = $1`, [schoolId]);
     for (const g of givers) await sendEmail(db, { memberId: num(g.member_id), template: 'kids_books_delivered', data: { school: s.name } });
