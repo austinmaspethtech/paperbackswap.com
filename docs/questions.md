@@ -8,6 +8,9 @@ Updated overnight, Nov 25, 2026. Until each one is answered, the site shows a "T
 - New-member bonus: post 10 or more books, get 2 free books. Confirmed.
 - Kiosk credit prices: $5.00, or $4.85 each for 3+, 30 a month (club-rules.md).
 
+## Answered by Liese (Dec 17, questions 1-14)
+Her answers settle the earlier "to be confirmed" items on: Wish List order (date, no points; points are SwapaDVD), Not Now and offers, Limited's Free Swaps (they carry over), the Kiosk fee, gift certificates, printable postage, closing accounts and refunds, Welcome Credits, email defaults, and the registration promise. What was built, her proposals (not built) and the gaps are in `decisions.md` under 2026-12-17. A second email of answers is still to come.
+
 ## Club rules: research findings (Nov 25), not yet folded into the rules
 Source: Austin's research notes from the live site's Help pages and forums. Status: **Sourced** = a Help page or moderator says so; **Estimated** or **Assumed** = the research says so itself; **⚠️ Conflict** = pages disagree, so Liese needs to check the admin backend. Nothing here changes the test site until Austin says so.
 

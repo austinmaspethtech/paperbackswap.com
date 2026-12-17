@@ -78,7 +78,7 @@ describe('Kiosk: Book Credits', () => {
     const a = await h.member('a', { moneyCents: 600 });
     const r = await kiosk.startCheckout(h.db, a, { item: 'credits', quantity: 1, payWith: 'money' }, opts);
     expect(r.paid).toBe(true);
-    expect(await h.credits(a)).toMatchObject({ credits: 1, moneyCents: 50 });
+    expect(await h.credits(a)).toMatchObject({ credits: 1, moneyCents: 100 });
     await expect(kiosk.startCheckout(h.db, a, { item: 'credits', quantity: 1, payWith: 'money' }, opts)).rejects.toEqual(err('not_enough_money_kiosk'));
     await expect(kiosk.startCheckout(h.db, a, { item: 'money', amountCents: 1000, payWith: 'money' }, opts)).rejects.toEqual(err('bad_request'));
   });
@@ -220,15 +220,14 @@ describe('gift certificates', () => {
     expect(JSON.stringify(after.data)).not.toContain(code);
   });
 
-  it('gives a year of membership or PBS Money', async () => {
+  it('gives a year of membership, and does not sell PBS Money gift certificates', async () => {
     const buyer = await h.member('buyer');
     const friend = await h.member('friend', { level: 'alacarte' });
-    await payByTestCard(buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } });
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } }, opts)).rejects.toEqual(err('bad_request'));
     await payByTestCard(buyer, { item: 'gift', gift: { kind: 'standard_year', toEmail: 'x@example.test', fromName: 'B' } });
     const codes = (await outbox('gift_certificate')).map((g) => (typeof g.data === 'string' ? JSON.parse(g.data) : g.data).code);
     await kiosk.redeemGift(h.db, friend, codes[0], T0);
-    await kiosk.redeemGift(h.db, friend, codes[1], T0);
-    expect((await h.credits(friend)).moneyCents).toBe(1500);
+    expect((await h.credits(friend)).moneyCents).toBe(0);
     expect((await h.db.query(`SELECT level, source FROM memberships WHERE member_id = $1`, [friend]))[0]).toEqual({ level: 'standard', source: 'gift' });
   });
 
@@ -441,6 +440,7 @@ describe('email', () => {
     const sender = await h.member('sender');
     const reader = await h.member('reader', { credits: 1 });
     await h.member('quiet');
+    await h.db.query(`UPDATE members SET digest_email = true WHERE id = $1`, [sender]); // off until a member turns it on
     const { isbn } = await h.work('Birdie');
     const r = (await requestCopy(h.db, reader, await h.post(sender, isbn), T0)).requestId;
     expect(await email.queueDigests(h.db, T0)).toBe(1);
@@ -486,5 +486,46 @@ describe('every email the site queues has a template', () => {
     for (const m of sql.matchAll(/ELSE '([a-z_]+)' END/g)) used.add(m[1]);
     expect(used.size).toBeGreaterThan(15);
     expect([...used].filter((t) => !TEMPLATES[t])).toEqual([]);
+  });
+});
+
+describe('membership refund schedule (Liese, Dec 17)', () => {
+  const use = (a, n) => h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) SELECT $1, 'credit', -1, 'request_hold', $2 FROM generate_series(1, $3) g`, [a, new Date(T0.getTime() + 3600e3), n]);
+  const later = (d) => new Date(T0.getTime() + d * 86400e3 + 7200e3);
+
+  it('gives it all back with no credits used, half with one, nothing with two', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('a');
+    const id = await payByTestCard(a, { item: 'standard' });
+    await kiosk.refundPayment(h.db, staff, id, 'Changed my mind', { ...opts, now: later(2) });
+    expect((await h.db.query(`SELECT status FROM payments WHERE id = $1`, [id]))[0].status).toBe('refunded');
+
+    const b = await h.member('b');
+    const id2 = await payByTestCard(b, { item: 'standard' });
+    await use(b, 1);
+    await kiosk.refundPayment(h.db, staff, id2, 'Changed my mind', { ...opts, now: later(2) });
+    expect((await h.db.query(`SELECT status FROM payments WHERE id = $1`, [id2]))[0].status).toBe('refunded');
+
+    const c = await h.member('c');
+    const id3 = await payByTestCard(c, { item: 'standard' });
+    await use(c, 2);
+    await expect(kiosk.refundPayment(h.db, staff, id3, 'Changed my mind', { ...opts, now: later(2) })).rejects.toEqual(err('no_refund_due'));
+    await kiosk.refundPayment(h.db, staff, id3, 'Staff exception', { ...opts, now: later(2), override: true });
+  });
+
+  it('refunds nothing after 7 days unless staff override', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('a');
+    const id = await payByTestCard(a, { item: 'standard' });
+    await expect(kiosk.refundPayment(h.db, staff, id, 'Too late', { ...opts, now: later(8) })).rejects.toEqual(err('no_refund_due'));
+  });
+
+  it('takes back unspent Free Swaps when a Limited year is refunded', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('a', { level: 'alacarte' });
+    const id = await payByTestCard(a, { item: 'limited' });
+    expect((await h.credits(a)).freeSwaps).toBe(30);
+    await kiosk.refundPayment(h.db, staff, id, 'Changed my mind', { ...opts, now: later(1) });
+    expect((await h.credits(a)).freeSwaps).toBe(0);
   });
 });

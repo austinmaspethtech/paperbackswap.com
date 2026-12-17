@@ -50,7 +50,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <fieldset><legend>Books sent to you</legend>
         <p><input type="checkbox" id="c-wsmoke" name="wantSmokeFree" /> <label for="c-wsmoke">Please send only from smoke-free homes</label></p>
         <p><input type="checkbox" id="c-wpets" name="wantPetFree" /> <label for="c-wpets">Please send only from pet-free homes (allergies)</label></p>
-        <p><label for="c-note">Anything else senders should know (optional)</label><br /><input id="c-note" name="note" maxlength="300" style="width:100%" /></p>
+        <p><label for="c-note">Any other condition (optional)</label><br /><input id="c-note" name="note" maxlength="300" style="width:100%" aria-describedby="c-note-hint" /><br /><span class="muted" id="c-note-hint">State it plainly, such as “Hardcovers only.” Please don’t ask senders to contact you or discuss it, and leave out email addresses and phone numbers. A sender may decline a request for any reason.</span></p>
       </fieldset>
       <p><label for="c-sig">Forum signature (optional, shown under your forum posts)</label><br /><input id="c-sig" name="signature" maxlength="200" style="width:100%" /></p>
       <p><button class="btn btn-primary" type="submit">Save</button></p>

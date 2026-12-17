@@ -430,16 +430,7 @@ export async function welcomeStatus(db, memberId) {
   const posted = one(await db.query(
     `SELECT count(*)::int AS n FROM posted_copies pc WHERE pc.member_id = $1
        AND (pc.removed_at IS NULL OR EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${DONE}))`, [memberId])).n;
-  const firstMailedOk = !!one(await db.query(
-    `SELECT 1 FROM requests r JOIN members q ON q.id = r.requester_id
-     LEFT JOIN member_addresses a ON a.member_id = r.sender_id
-     LEFT JOIN member_addresses qa ON qa.member_id = r.requester_id
-     WHERE r.sender_id = $1 AND r.status = 'received'
-       AND q.joined_on <= (r.closed_at)::date - ${Number(WELCOME.requesterDaysInClub)}
-       AND (a.member_id IS NULL OR qa.member_id IS NULL OR
-            ${addrKey('a')} <> ${addrKey('qa')})
-     LIMIT 1`, [memberId]));
-  return welcomeSteps({ eligible: !!m.bonus_eligible, given: !!m.bonus_given_at, posted, firstMailedOk });
+  return welcomeSteps({ eligible: !!m.bonus_eligible, given: !!m.bonus_given_at, posted });
 }
 
 /**
@@ -462,7 +453,9 @@ export async function maybeGiveWelcomeCredits(db, memberId, now = new Date()) {
     const got = await t.query(`UPDATE members SET bonus_given_at = $2 WHERE id = $1 AND bonus_given_at IS NULL AND status = 'active' RETURNING id`, [memberId, now]);
     if (!got.length) return { given: false };
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'credit', $2, 'new_member_bonus', $3)`, [memberId, WELCOME.credits, now]);
-    return { given: true, credits: WELCOME.credits };
+    // Each Welcome Credit comes with a Free Swap, so the first two books need no Swap Fee (Liese, Dec 17).
+    if (WELCOME.freeSwaps) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'free_swap', $2, 'new_member_bonus_swaps', $3)`, [memberId, WELCOME.freeSwaps, now]);
+    return { given: true, credits: WELCOME.credits, freeSwaps: WELCOME.freeSwaps };
   });
 }
 

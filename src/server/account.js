@@ -147,7 +147,8 @@ const REASON = {
   kiosk_fee: 'Kiosk fee',
   market_refund: 'PBS Market refund',
   donation: 'Gift to a cause',
-  new_member_bonus: 'Welcome Credits',
+  new_member_bonus: 'Welcome Credits', membership_free_swaps: 'Limited Free Swaps',
+  new_member_bonus_swaps: 'Welcome Free Swaps',
   member_of_week: 'Member of the Week',
   welcome_back: 'Welcome back thank-you',
 };

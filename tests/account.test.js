@@ -24,7 +24,7 @@ describe('My Account', () => {
     expect((await acct.updateAddress(h.db, a, { line1: 'Unit 1 Box 2', city: 'APO', state: 'ae', zip: '09001' })).military).toBe(true);
     await acct.setPrefs(h.db, a, { digestEmail: false, honorRoll: true });
     const me = await acct.account(h.db, a, T0);
-    expect(me).toMatchObject({ nickname: 'SampleRosa', prefs: { digestEmail: false, offerEmail: true, honorRoll: true }, address: { state: 'AE', military: true } });
+    expect(me).toMatchObject({ nickname: 'SampleRosa', prefs: { digestEmail: false, offerEmail: false, honorRoll: true }, address: { state: 'AE', military: true } });
     expect(me.membership.level).toBe('standard');
   });
 });

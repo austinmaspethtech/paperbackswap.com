@@ -14,7 +14,7 @@ const levels = [
 <Base title="Join the Club">
   <h1>Join the Club</h1>
   <p class="lead">Swap the books you’ve finished for ones you’ll love. You mail books to members who want them, and earn a Book Credit for each one. Spend credits on books from other members, sent to you postage-paid.</p>
-  <p>We set aside {NEW_MEMBER_BONUS.credits} Welcome Credits for you the day you join. They’re added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books and the first book you mail has arrived.</p>
+  <p>We set aside {NEW_MEMBER_BONUS.credits} Welcome Credits for you the day you join. They’re added once you’ve posted {NEW_MEMBER_BONUS.postAtLeast} books to your Bookshelf. Each comes with a Free Swap, so your first {NEW_MEMBER_BONUS.credits} books are free.</p>
 
   <div class="panel notice" aria-labelledby="one-h" style="max-width:640px">
     <h2 id="one-h" style="margin-top:0">One account per member</h2>
@@ -81,7 +81,7 @@ const levels = [
       <ul>{AGREEMENT.points.map((p) => <li>{p}</li>)}</ul>
       <p><input type="checkbox" id="adult" name="adult" required /> <label for="adult">I am 18 or older.</label></p>
       <p><input type="checkbox" id="us" name="us" required /> <label for="us">My mailing address is in the US (including APO, FPO and DPO).</label></p>
-      <p><input type="checkbox" id="agree" name="agree" required /> <label for="agree">I agree to the PaperBackSwap promise above.</label></p>
+      <p><input type="checkbox" id="agree" name="agree" required /> <label for="agree">I agree to the PaperBackSwap promise above, including that I have not had an account before.</label></p>
 
       <p style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" type="submit">Join PaperBackSwap</button>

@@ -150,3 +150,23 @@ Approved choices only, newest at the bottom. Who approved is in brackets. Propos
 
 ## 2026-12-17 (Google Books key for covers, C20) [Austin asked Claude to create it]
 - **Google Books API key** for the cover and description back-fill. Google Cloud project "PaperBackSwap Test Site" (id `paperbackswap-test-site`, no organization) on Austin's personal Google account, like Neon, Stripe, EasyPost and Postmark for now; it moves to the PBS company account before launch. Only the Books API is enabled, the key works only for the Books API, and no billing account is attached, so it can't charge anything. No app restriction, because Cloudflare Workers have no fixed IP address. The key is kept in Google Cloud (where it can be shown again) and as the Worker secret `GOOGLE_BOOKS_KEY`, which Austin adds himself (Claude doesn't type keys into dashboards); it must never go in the repo, chat or project files (it appeared once in a session screenshot when created, see `docs/status.md`). [Austin; details: Builder]
+
+## 2026-12-17 (Liese's answers 1-14, C36) [Builder; rules as the system works today]
+Built (her answers):
+- **Welcome Credits**: 2 Book Credits and 2 Free Swaps when the 10th book is posted. No mailed or received book is needed first.
+- **Not Now** keeps the place, puts the wish on hold, and works once per book. Declining a wish-list offer removes the wish. An unanswered 48-hour offer also removes it.
+- **Limited**: each paid Limited year grants 30 Free Swaps. They don't reset on the membership date and unused ones carry over.
+- **Kiosk fee** (50 cents) is on every card purchase whatever is in the cart, and not on anything paid with PBS Money (so the PBS Market has none).
+- **No PBS Money gift certificates.** Gift certificates never expire.
+- **Membership refunds**: within 7 days of paying, none of the Book Credits used = full refund, 1 used = 50% of the yearly fee, 2 or more = nothing, none after 7 days. The Kiosk fee comes back only with a full refund. Unspent Free Swaps from a Limited year are taken back (up to 30). Staff can refund in full anyway, with a note. Closing an account: balances are not refunded, but a member may ask for a transfer to another member.
+- **Requestor Conditions** notes can't ask for contact or discussion and can't hold emails, phone numbers or links. A sender may decline a request for any reason.
+- **Daily Digest and offer emails start off** for new members (migration 023); nobody's saved choice changed.
+- **Registration promise** is 18+, a US-mail area, no previous account, will mail books on request, will mark received promptly. Condition is shown when posting: not an ARC, no writing or highlighting on text pages, no liquid damage, not excessively worn ("readable" is not a criterion).
+- Already matched, nothing to change: a problem report still credits the sender (the requester can ask for a refund); Wish List is date order with no points ranking; printable postage fee is waived once a month for Standard and once a quarter for Limited, and postage is paid only from PBS Money.
+Not built (gaps): Instant Credit (when built, a lost book must not take the credit back); Directed Delivery and requesting several copies, for both Limited and Standard.
+PROPOSED by Liese, NOT BUILT (her bracketed suggestions; Austin decides):
+- An unanswered 48-hour offer should act like Not Now (keep the place, hold the wish) instead of removing the wish.
+- Limited's 30 Free Swaps should expire with the membership.
+- We should sell PBS Money gift certificates.
+- Daily Digest and offer emails should be on by default, with an opt-out after members choose favorite genres.
+- Not Now once per ISBN (the site counts once per work).

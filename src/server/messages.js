@@ -101,7 +101,18 @@ export async function conditions(db, memberId) {
   return { homeSmokeFree: m.home_smoke_free, homePetFree: m.home_pet_free, wantSmokeFree: m.want_smoke_free, wantPetFree: m.want_pet_free, note: m.condition_note, signature: m.forum_signature };
 }
 
+/** Requestor Conditions notes state a condition, short and clear. They must not ask the sender to get in
+ *  touch or talk it over, and carry no contact details (Liese, Dec 17). */
+export function conditionNoteProblem(note) {
+  const t = String(note || '');
+  if (/[^\s@]+@[^\s@]+/.test(t) || /https?:|www\.|\.(com|net|org)\b/i.test(t) || /\d[\d\s().-]{6,}\d/.test(t)) return 'note_no_contact';
+  if (/\b(contact|e-?mail|text|call|message|pm|dm|reach|talk|discuss|chat|write)\s+(me|us)\b|\bget in touch\b|\blet me know\b|\bask me\b|\bwe can (talk|discuss)\b/i.test(t)) return 'note_no_discussion';
+  return null;
+}
+
 export async function setConditions(db, memberId, body = {}) {
+  const bad = conditionNoteProblem(body.note);
+  if (bad) throw new ClubError(bad);
   const tri = (v) => (v === true || v === false ? v : null);
   await db.query(
     `UPDATE members SET home_smoke_free = $2, home_pet_free = $3, want_smoke_free = $4, want_pet_free = $5, condition_note = $6, forum_signature = $7 WHERE id = $1`,

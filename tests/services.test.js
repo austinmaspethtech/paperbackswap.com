@@ -75,14 +75,14 @@ describe('Book Journal', () => {
 });
 
 describe('PBS Market', () => {
-  it('sells with PBS Money plus the 50¢ Kiosk fee, tracks stock, and refunds a canceled order', async () => {
+  it('sells with PBS Money (no Kiosk fee), tracks stock, and refunds a canceled order', async () => {
     const s = await staff();
     const m = await h.member('m', { moneyCents: 1000 });
     const { itemId } = await svc.addMarketItem(h.db, s, { title: 'Sample New Release', author: 'Sample Author', kind: 'new', priceCents: 399, stock: 2 }, 'Sample: stocking the Market');
     expect((await svc.marketItems(h.db)).items[0]).toMatchObject({ title: 'Sample New Release', priceCents: 399, stock: 2 });
     const { orderId, totalCents } = await svc.buyMarketItem(h.db, m, itemId, 2, T0);
-    expect(totalCents).toBe(399 * 2 + 50);
-    expect((await h.credits(m)).moneyCents).toBe(1000 - 848);
+    expect(totalCents).toBe(399 * 2);
+    expect((await h.credits(m)).moneyCents).toBe(1000 - 798);
     expect((await svc.marketItems(h.db)).items).toHaveLength(0); // sold out
     await expect(svc.buyMarketItem(h.db, m, itemId, 1, T0)).rejects.toEqual(err('sold_out'));
     expect(await svc.marketQueue(h.db)).toHaveLength(1);
@@ -93,7 +93,7 @@ describe('PBS Market', () => {
 
   it('refuses a purchase the member can’t afford', async () => {
     const s = await staff();
-    const m = await h.member('m', { moneyCents: 100 });
+    const m = await h.member('m', { moneyCents: 50 });
     const { itemId } = await svc.addMarketItem(h.db, s, { title: 'Sample MAB', author: 'Sample', kind: 'mab', priceCents: 99, stock: 5 }, 'Sample: MAB');
     await expect(svc.buyMarketItem(h.db, m, itemId, 1, T0)).rejects.toEqual(err('not_enough_money_market'));
   });

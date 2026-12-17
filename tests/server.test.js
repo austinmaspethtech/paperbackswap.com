@@ -141,7 +141,9 @@ describe('Wish List offers', () => {
     const r1 = await offerCopy(h.db, copy, T0);
     expect(r1.memberId).toBe(first);
     await answerOffer(h.db, first, r1.offerId, 'not_now', T0);
-    expect(await placeInLine(h.db, first, workId)).toBe(1); // keeps the wish and the place
+    const [kept] = await h.db.query(`SELECT on_hold, added_at FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    expect(kept).toBeTruthy(); // keeps the wish and its date (the place in line)
+    expect((await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]))[0].on_hold).toBe(true); // and puts it on hold
     const [o2] = await h.db.query(`SELECT id, member_id FROM wish_offers WHERE status = 'open'`);
     expect(Number(o2.member_id)).toBe(second);
     await answerOffer(h.db, second, Number(o2.id), 'decline', T0);
@@ -149,6 +151,7 @@ describe('Wish List offers', () => {
     const [o3] = await h.db.query(`SELECT id, member_id FROM wish_offers WHERE status = 'open'`);
     expect(Number(o3.member_id)).toBe(third);
     expect((await sweep(h.db, hours(49))).expiredOffers).toBe(1);
+    expect(await placeInLine(h.db, third, workId)).toBeNull(); // not answering in 48 hours takes it off the list too (Liese, Dec 17)
     // Everyone in line has had a turn with this copy, so it waits on the shelf.
     expect(await h.db.query(`SELECT 1 FROM wish_offers WHERE status = 'open'`)).toHaveLength(0);
     await expect(answerOffer(h.db, third, Number(o3.id), 'accept', hours(50))).rejects.toEqual(err('offer_closed'));

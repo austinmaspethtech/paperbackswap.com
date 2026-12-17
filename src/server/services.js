@@ -206,7 +206,8 @@ export async function removeJournalEntry(db, memberId, id) {
 
 // ---------- PBS Market ----------
 
-const FEE = Math.round(PRICES.kioskFee * 100);
+// Market orders are paid from PBS Money, and the 50¢ Kiosk fee isn't charged on PBS Money (Liese, Dec 17).
+const FEE = 0;
 
 export async function marketItems(db) {
   const rows = await db.query(`SELECT id, isbn, title, author, kind, price_cents, stock, blurb FROM market_items WHERE active AND stock > 0 ORDER BY kind, title LIMIT 200`);
@@ -227,7 +228,7 @@ export async function buyMarketItem(db, memberId, itemId, quantity = 1, now = ne
     const o = one(await t.query(`INSERT INTO market_orders (member_id, item_id, quantity, price_cents, fee_cents, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [memberId, itemId, q, item.price_cents, FEE, now]));
     await t.query(`UPDATE market_items SET stock = stock - $2 WHERE id = $1`, [itemId, q]);
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'market_purchase', $3)`, [memberId, -item.price_cents * q, o.id]);
-    await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'kiosk_fee', $3)`, [memberId, -FEE, o.id]);
+    if (FEE) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, market_order_id) VALUES ($1, 'money_cents', $2, 'kiosk_fee', $3)`, [memberId, -FEE, o.id]);
     return { orderId: num(o.id), totalCents: total };
   });
 }

@@ -46,6 +46,18 @@ describe('Personal messages', () => {
   });
 });
 
+describe('Requestor Conditions notes (Liese, Dec 17)', () => {
+  it('accepts plain conditions and refuses contact details or requests to talk', () => {
+    expect(msg.conditionNoteProblem('Hardcovers only')).toBeNull();
+    expect(msg.conditionNoteProblem('Sample: allergic to cats')).toBeNull();
+    expect(msg.conditionNoteProblem('email me at a@b.com')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('call 555-123-4567')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('see www.example.org')).toBe('note_no_contact');
+    expect(msg.conditionNoteProblem('Please contact me first')).toBe('note_no_discussion');
+    expect(msg.conditionNoteProblem('let me know before mailing')).toBe('note_no_discussion');
+  });
+});
+
 describe('Requestor Conditions and the Wrapper', () => {
   it('shows the requester’s wishes to the sender, and prints the Wrapper only for the sender after yes', async () => {
     const { s, a, requestId } = await swap();

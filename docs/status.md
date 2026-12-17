@@ -58,6 +58,9 @@ Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `ma
 - **Migrations:** never edit a migration after it is pushed. Neon runs each file once by name, so later edits are silently skipped (that caused QA round 7's 500s; `206_club_life_catch_up.sql` repeats what was added to 204). `scripts/migrate.mjs` now stores each file's sha256 and fails CI if an applied file changed. Only pushes to `rebuild-test-site` migrate Neon. Ranges: build thread under 100, sign-in 100–149, payments 150–199, rewards 200–249.
 - A person still needs to try joining (Turnstile) and the password flows once on the live test site.
 
+## Liese's answers 1-14 (Dec 17, C36)
+Built on branch `claude/c36-liese-answers`; see the 2026-12-17 section in `decisions.md` for each rule, her proposals (not built) and the gaps (Directed Delivery, multi-copy requests, Instant Credit). Migration 023. Her second email of answers is still to come.
+
 ## Tester feedback
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 

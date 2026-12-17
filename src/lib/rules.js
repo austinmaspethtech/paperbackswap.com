@@ -33,7 +33,9 @@ export const DEADLINES = {
 
 // Welcome Credits (the new-member bonus, reworked Dec 16): set aside at joining, added once the
 // member has posted 10 books AND their first mailed book has arrived. Details: src/lib/rewards.js.
-export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2, afterFirstMailing: true };
+// Liese, Dec 17: 2 Welcome Credits once a new member has posted 10 books; each comes with a Free Swap,
+// so the first two books cost nothing. No mailed-and-received book is needed first.
+export const NEW_MEMBER_BONUS = { postAtLeast: 10, credits: 2, freeSwaps: 2, afterFirstMailing: false };
 
 /** Credits a request costs: 1 per book, 2 for audiobooks on CD. */
 export function creditsFor(book) {
@@ -149,4 +151,14 @@ export function searchBooks(list, q, filters = {}) {
     const hay = `${b.title} ${b.author} ${b.genre}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
     return (words.length && words.every((w) => hay.includes(w))) || hay.replace(/ /g, '').includes(squashed);
   });
+}
+
+/** Membership refunds (Liese, Dec 17): cancel within 7 days of paying; the share given back depends on
+ *  how many Book Credits (requests) were used: none = all, one = half, two or more = nothing.
+ *  The share applies to the yearly fee only, not the Kiosk fee. Staff can override with a note. */
+export const MEMBERSHIP_REFUND = { windowDays: 7, shareByCreditsUsed: [1, 0.5, 0] };
+export function membershipRefundShare(daysSincePaid, creditsUsed) {
+  if (daysSincePaid > MEMBERSHIP_REFUND.windowDays) return 0;
+  const i = Math.min(Math.max(0, creditsUsed), MEMBERSHIP_REFUND.shareByCreditsUsed.length - 1);
+  return MEMBERSHIP_REFUND.shareByCreditsUsed[i];
 }

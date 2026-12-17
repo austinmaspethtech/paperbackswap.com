@@ -160,7 +160,7 @@ describe('joining', () => {
     const me = await memberForSession(h.db, s.token, T0);
     expect(me.nickname).toBe('SampleJoiner');
     const [m] = await h.db.query(`SELECT chosen_level, bonus_eligible, agreement_version, adult_confirmed_at FROM members WHERE id = $1`, [me.id]);
-    expect(m).toMatchObject({ chosen_level: 'standard', bonus_eligible: true, agreement_version: '2026-12-16' });
+    expect(m).toMatchObject({ chosen_level: 'standard', bonus_eligible: true, agreement_version: '2026-12-17' });
     expect(m.adult_confirmed_at).toBeTruthy();
     // Paid levels start once paid in the Kiosk; until then the member is A la Carte.
     expect((await h.db.query(`SELECT count(*)::int AS n FROM memberships WHERE member_id = $1`, [me.id]))[0].n).toBe(0);
@@ -216,12 +216,12 @@ describe('joining', () => {
 });
 
 describe('new-member bonus (Welcome Credits)', () => {
-  it('is set aside at joining but not paid for posting 10 books alone (needs a first mailed book too; see rewards tests)', async () => {
+  it('is paid when the 10th book is posted: 2 credits and 2 Free Swaps, with no mailed book needed', async () => {
     const a = await h.member('a');
     await h.db.query(`UPDATE members SET bonus_eligible = true WHERE id = $1`, [a]);
     const { isbn } = await h.work();
     for (let i = 0; i < 10; i++) await postBook(h.db, a, isbn, { now: T0 });
-    expect((await h.credits(a)).credits).toBe(0);
+    expect(await h.credits(a)).toMatchObject({ credits: 2, freeSwaps: 2 });
   });
 });
 
