@@ -168,7 +168,6 @@ try {
   check('sender sees the requester’s note', (await text('[data-live-tosend]')).includes('Sample note: thank you!'));
   await page.click('button:has-text("I can mail it")');
   await page.waitForSelector('[data-show-address]');
-  page.once('dialog', (d) => d.accept());
   await page.click('[data-show-address]');
   await page.waitForSelector('text=Print the Wrapper');
   check('sender sees the address after opening it', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
