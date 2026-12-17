@@ -99,13 +99,13 @@ export async function changeWish(db, memberId, wishId, change, now = new Date())
 }
 
 /** The member's Bookshelf: copies posted and not yet gone, with whether someone has asked. */
-export async function myShelf(db, memberId) {
+export async function myShelf(db, memberId, now = new Date()) {
   const rows = await db.query(
     `SELECT pc.id, pc.isbn, pc.condition_note, pc.posted_at, w.title, w.author,
-            (SELECT r.status FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed') LIMIT 1) AS req,
+            (SELECT r.status FROM requests r WHERE r.copy_id = pc.id AND r.status IN ('requested', 'accepted', 'mailed') AND (r.status <> 'requested' OR r.sender_sees_at IS NULL OR r.sender_sees_at <= $2) LIMIT 1) AS req,
             (SELECT count(*)::int FROM wishes x WHERE x.work_id = w.id AND x.member_id <> $1) AS wishers
      FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
-     WHERE pc.member_id = $1 AND pc.removed_at IS NULL ORDER BY pc.posted_at DESC`, [memberId]);
+     WHERE pc.member_id = $1 AND pc.removed_at IS NULL ORDER BY pc.posted_at DESC`, [memberId, now]);
   return rows.map((r) => ({ id: num(r.id), isbn: r.isbn, title: r.title, author: r.author, note: r.condition_note, postedOn: day(r.posted_at), requested: r.req, wishers: r.wishers }));
 }
 

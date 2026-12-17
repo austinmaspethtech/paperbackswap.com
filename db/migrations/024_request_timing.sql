@@ -6,3 +6,5 @@ ALTER TABLE requests ADD COLUMN IF NOT EXISTS address_viewed_at timestamptz;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS login_notices     int NOT NULL DEFAULT 0;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS last_notice_at    timestamptz;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS received_by_system boolean NOT NULL DEFAULT false;
+-- Requests already accepted showed the address under the old page, so they can't be canceled by the requester either.
+UPDATE requests SET address_viewed_at = coalesce(accepted_at, requested_at) WHERE status IN ('accepted', 'mailed') AND address_viewed_at IS NULL;

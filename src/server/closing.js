@@ -14,7 +14,7 @@ export async function closingPreview(db, memberId) {
   if (!m) throw new ClubError('not_a_member', 403);
   const q = async (sql) => one(await db.query(sql, [memberId])).n;
   const [toMail, onTheWay, boxTrades, marketOrders, shelf, wishes] = await Promise.all([
-    q(`SELECT count(*)::int AS n FROM requests WHERE sender_id = $1 AND status IN ('requested', 'accepted')`),
+    q(`SELECT count(*)::int AS n FROM requests WHERE sender_id = $1 AND (status = 'accepted' OR (status = 'requested' AND (sender_sees_at IS NULL OR sender_sees_at <= now())))`),
     q(`SELECT count(*)::int AS n FROM requests WHERE (requester_id = $1 AND status IN ('requested', 'accepted', 'mailed')) OR (sender_id = $1 AND status = 'mailed')`),
     q(`SELECT count(*)::int AS n FROM box_trades WHERE (owner_id = $1 OR offerer_id = $1) AND status = 'accepted'`),
     q(`SELECT count(*)::int AS n FROM market_orders WHERE member_id = $1 AND status = 'placed'`),

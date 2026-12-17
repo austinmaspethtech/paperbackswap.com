@@ -1,10 +1,11 @@
 // Liese's second email (Dec 17): the one-hour wait, no cancel once the address is open, inactive requesters, lost books.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
-import { requestCopy, moveRequestTo, viewAddress, sweep, glance, addWish } from '../src/server/club.js';
-import { myRequests } from '../src/server/member.js';
+import { requestCopy, moveRequestTo, viewAddress, sweep, glance, addWish, assertSenderMaySee } from '../src/server/club.js';
+import { myRequests, myShelf } from '../src/server/member.js';
 import { sendMessage, wrapper } from '../src/server/messages.js';
 import { queueDigests } from '../src/server/email.js';
+import * as postage from '../src/server/postage.js';
 
 let h;
 beforeEach(async () => { h = await freshDb(); });
@@ -45,6 +46,18 @@ describe('a new request reaches the sender an hour later', () => {
   });
 });
 
+describe('the sender cannot answer during the hidden hour', () => {
+  it('refuses accept and decline until the hour is up; staff and the clock are the only way in', async () => {
+    const { sender, requestId } = await swap();
+    await expect(assertSenderMaySee(h.db, sender, requestId, at(0, 0.5))).rejects.toEqual(err('not_found'));
+    await expect(assertSenderMaySee(h.db, sender, requestId, at(0, 1.1))).resolves.toBeUndefined();
+  });
+  it('does not show the request on the Bookshelf during the hour', async () => {
+    const { sender } = await swap();
+    expect((await myShelf(h.db, sender, at(0, 0.5)))[0].requested ?? false).toBeFalsy();
+  });
+});
+
 describe('the requester cannot cancel once the sender has opened the address', () => {
   it('lets them cancel before, blocks after opening the address, and staff can still cancel', async () => {
     const { sender, reader, requestId } = await swap();
@@ -55,6 +68,23 @@ describe('the requester cannot cancel once the sender has opened the address', (
     await expect(moveRequestTo(h.db, reader, requestId, 'canceled_by_requester', at(1))).rejects.toEqual(err('address_printed'));
     await moveRequestTo(h.db, reader, requestId, 'canceled_by_requester', at(1), { staff: true });
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [requestId]))[0].status).toBe('canceled_by_requester');
+  });
+
+  it('buying Printable Postage counts as printing the address', async () => {
+    const { sender, reader, requestId } = await swap();
+    await address(sender);
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 2000, 'opening_balance')`, [sender]);
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(1));
+    const opts = { env: {}, now: at(1) };
+    const q = await postage.quote(h.db, sender, requestId, 12, opts);
+    await postage.buyLabel(h.db, sender, requestId, { ounces: 12, rateId: q.rates[0].rateId }, opts);
+    await expect(moveRequestTo(h.db, reader, requestId, 'canceled_by_requester', at(1))).rejects.toEqual(err('address_printed'));
+  });
+
+  it('only the sender can open the address, and only once the request is accepted', async () => {
+    const { sender, reader, requestId } = await swap();
+    await expect(viewAddress(h.db, reader, requestId, at(1))).rejects.toEqual(err('not_found'));
+    await expect(viewAddress(h.db, sender, requestId, at(1))).rejects.toEqual(err('bad_status'));
   });
 
   it('printing the Wrapper counts as opening the address, and cancel works until then', async () => {
@@ -83,6 +113,21 @@ describe('a mailed book nobody marks received', () => {
     await sweep(h.db, at(28));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
     expect((await h.credits(s.sender)).credits).toBe(0); // no credit for a book that never arrived
+  });
+
+  it('does not send reminders to an active requester', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(20));
+    expect((await sweep(h.db, at(1 + 20))).loginReminders ?? 0).toBe(0);
+    expect((await sweep(h.db, at(1 + 24.5))).loginReminders ?? 0).toBe(0);
+  });
+
+  it('does not mark it received when the first reminder only just went out (a requester away about two weeks)', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(1 + 25.95 - 14)); // crosses 14 days unseen just before the decision day
+    expect((await sweep(h.db, at(1 + 25.95))).loginReminders).toBe(1);
+    await sweep(h.db, at(1 + 26.05));
+    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
   });
 
   it('sends login reminders to an inactive requester, then marks it received for them', async () => {

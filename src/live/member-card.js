@@ -94,7 +94,7 @@ function requesterItem(x) {
         <p><button type="button" class="btn btn-primary" data-receive="${x.id}" aria-label="Mark as received: ${esc(x.title)}">Mark as received</button></p>
       </div></li>`;
   }
-  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.${x.reachesSenderAt ? ` ${esc(x.from)} will see your request in about an hour (${when(x.reachesSenderAt)}), so you can still cancel it or add more books first.` : ''}` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
+  return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.${x.reachesSenderAt ? ` ${esc(x.from)} will see your request in about an hour (${when(x.reachesSenderAt, true)}), so you can still cancel it until then.` : ''}` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
     ${x.canCancel === false ? `<br><span class="muted">${esc(x.from)} has opened your address, so the request can’t be canceled here. Please send them a message if you need to.</span>` : btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
 }
 

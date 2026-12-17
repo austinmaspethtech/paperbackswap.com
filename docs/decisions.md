@@ -185,3 +185,6 @@ PROPOSED by Liese, NOT BUILT:
 Not built (gaps):
 - **Instant (guaranteed) credit**: the sender is credited when marking mailed with Printable Postage, even if the book is lost later; only for senders with good sending records.
 - **Adding more books to a request** during the hour so the sender gets one request for all of them.
+- Review round 1 fixes: the sender can't accept or decline during the hidden hour (not found); reminders are at least 2 days apart and the system marks a book received only if a reminder went out at least 1.5 days before; opening the address is one gated statement (needs an address on file, sender, accepted); migration 024 also backfills `address_viewed_at` for requests already accepted.
+- Cutover note: imported members have no last-seen date, so they count as inactive until their first sign-in. When importing, carry the last login over (or stamp it at cutover) so the inactive-requester rule doesn't mark their books received. Imported accepted requests also need `address_viewed_at` set.
+- Known: the sender-side request emails (`request_to_answer` etc.) are not queued today; senders learn through the Member Card and Daily Digest. Not changed here.

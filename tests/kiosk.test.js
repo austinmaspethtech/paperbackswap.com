@@ -444,9 +444,9 @@ describe('email', () => {
     await h.db.query(`UPDATE members SET digest_email = true WHERE id = $1`, [sender]); // off until a member turns it on
     const { isbn } = await h.work('Birdie');
     const r = (await requestCopy(h.db, reader, await h.post(sender, isbn), T0)).requestId;
-    expect(await email.queueDigests(h.db, T0)).toBe(1);
+    expect(await email.queueDigests(h.db, new Date(T0.getTime() + 61 * 60000))).toBe(1); // a new request waits an hour
     expect(await h.lastMail(sender, 'daily_digest')).toMatchObject({ items: ['1 request to answer'] });
-    await moveRequestTo(h.db, sender, r, 'accepted', T0);
+    await moveRequestTo(h.db, sender, r, 'accepted', new Date(T0.getTime() + 2 * 3600e3));
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 1, didItArrive: 0 });
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 0, didItArrive: 0 });
     await moveRequestTo(h.db, sender, r, 'mailed', days(4));

@@ -1,6 +1,5 @@
 // Personal messages between members, Requestor Conditions, the printable Wrapper, and forum edits and search.
 import { ClubError, one, num } from './db.js';
-import { markAddressSeen } from './club.js';
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const clean = (s, max) => String(s ?? '').replace(/\r/g, '').trim().slice(0, max);
@@ -151,7 +150,8 @@ export async function wrapper(db, memberId, requestId, now = new Date()) {
   if (!r || num(r.sender_id) !== memberId) throw new ClubError('not_found', 404);
   if (!['accepted', 'mailed'].includes(r.status)) throw new ClubError('bad_status', 409);
   if (!r.to1) throw new ClubError('no_address', 409);
-  await markAddressSeen(db, num(r.id), now); // printing the sheet counts: the requester can no longer cancel
+  const seen = one(await db.query(`UPDATE requests SET address_viewed_at = coalesce(address_viewed_at, $2) WHERE id = $1 AND status IN ('accepted', 'mailed') RETURNING id`, [requestId, now]));
+  if (!seen) throw new ClubError('bad_status', 409); // printing the sheet counts: the requester can no longer cancel
   return {
     requestId: num(r.id), title: r.title, author: r.author, format: r.format, mailBy: r.mail_by ? String(r.mail_by instanceof Date ? r.mail_by.toISOString() : r.mail_by).slice(0, 10) : null,
     to: { name: r.to_name, line1: r.to1, line2: r.to2, city: r.tocity, state: r.tostate, zip: r.tozip, military: r.military },

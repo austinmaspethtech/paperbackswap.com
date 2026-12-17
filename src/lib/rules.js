@@ -27,7 +27,7 @@ export const PRICES = {
 export const REQUEST_DELAY_MINUTES = 60;
 // A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then, as the
 // system action date nears, reminder emails go out and (no login) the system marks it received.
-export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2] };
+export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2], minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
 
 export const DEADLINES = {
   respondDays: 4, // sender has 4 full days to accept (FAQ 257)

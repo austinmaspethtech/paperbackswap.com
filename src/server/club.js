@@ -95,6 +95,12 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
   return out;
 }
 
+/** A sender can't answer a request during its first hour: they can't see it yet (Liese, Dec 17). Called by the API before it moves a request. */
+export async function assertSenderMaySee(db, memberId, requestId, now = new Date()) {
+  const r = one(await db.query(`SELECT sender_id, status, sender_sees_at FROM requests WHERE id = $1`, [requestId]));
+  if (r && num(r.sender_id) === memberId && r.status === 'requested' && r.sender_sees_at && new Date(r.sender_sees_at) > now) throw new ClubError('not_found', 404);
+}
+
 /** Move a request on (accept, decline, mailed, received, cancel). `actor` is a member id or 'system'. */
 export async function moveRequestTo(db, actor, requestId, to, now = new Date(), extra = {}) {
   const role = ACTOR[to];
@@ -104,7 +110,7 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
     if (!r) throw new ClubError('not_found', 404);
     const req = { id: num(r.id), requesterId: num(r.requester_id), senderId: num(r.sender_id), creditsHeld: r.credits_held, status: r.status };
-    const allowed = actor === 'system' ? (role === 'system' || extra.systemReceived === true) : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
+    const allowed = actor === 'system' ? (role === 'system' || (to === 'received' && extra.systemReceived === true)) : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
     if (!allowed) throw new ClubError('not_yours', 403);
     senderId = req.senderId;
     // Once the sender has opened or printed the address the requester can't cancel: the book may already be in the mail
@@ -328,7 +334,7 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
 export async function sweep(db, now = new Date()) {
   const out = { expiredRequests: 0, lost: 0, expiredOffers: 0 };
   const open = await db.query(
-    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices,
+    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices, r.last_notice_at,
             coalesce(rq.last_seen_at, rq.joined_on::timestamptz) AS seen_at,
             (a1.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a1.military OR a2.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a2.military) AS outside
      FROM requests r JOIN members rq ON rq.id = r.requester_id
@@ -343,12 +349,19 @@ export async function sweep(db, now = new Date()) {
       const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
       const daysLeft = limit - (now - new Date(r.mailed_at)) / 864e5;
       const due = INACTIVE_REQUESTER.noticeDaysBefore.filter((d) => daysLeft <= d).length; // how many reminders should have gone by now
-      if (!to && due > r.login_notices) {
-        await db.query(`UPDATE requests SET login_notices = $2, last_notice_at = $3 WHERE id = $1`, [r.id, r.login_notices + 1, now]);
-        await db.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'login_reminder', $2::jsonb)`, [r.requester_id, JSON.stringify({ requestId: num(r.id) })]);
-        out.loginReminders = (out.loginReminders || 0) + 1;
+      const sinceNotice = r.last_notice_at ? (now - new Date(r.last_notice_at)) / 864e5 : Infinity;
+      if (!to && due > r.login_notices && sinceNotice >= INACTIVE_REQUESTER.minDaysBetween) {
+        // One transaction, and only if nobody else got there first, so a reminder is counted only when it is queued.
+        const sent = await db.tx(async (t) => {
+          const u = one(await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1 AND login_notices = $3 RETURNING id`, [r.id, now, r.login_notices]));
+          if (!u) return false;
+          await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'login_reminder', $2::jsonb)`, [r.requester_id, JSON.stringify({ requestId: num(r.id) })]);
+          return true;
+        });
+        if (sent) out.loginReminders = (out.loginReminders || 0) + 1;
       }
-      if (to === 'lost' && r.login_notices > 0) {
+      // Marked received for them only if a reminder went out a real while before the decision day.
+      if (to === 'lost' && r.login_notices > 0 && sinceNotice >= INACTIVE_REQUESTER.minNoticeBeforeDecision) {
         await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true });
         out.receivedBySystem = (out.receivedBySystem || 0) + 1;
         continue;
@@ -382,13 +395,18 @@ export async function markAddressSeen(q, requestId, now = new Date()) {
   await q.query(`UPDATE requests SET address_viewed_at = coalesce(address_viewed_at, $2) WHERE id = $1`, [requestId, now]);
 }
 export async function viewAddress(db, memberId, requestId, now = new Date()) {
+  // One statement is the gate: it only marks the address seen if the request is still accepted and this is its sender.
   const r = one(await db.query(
-    `SELECT r.sender_id, r.status, rq.first_name || ' ' || rq.last_name AS name, a.line1, a.line2, a.city, a.state, a.zip
-     FROM requests r JOIN members rq ON rq.id = r.requester_id LEFT JOIN member_addresses a ON a.member_id = r.requester_id WHERE r.id = $1`, [requestId]));
-  if (!r || num(r.sender_id) !== memberId) throw new ClubError('not_found', 404);
-  if (r.status !== 'accepted') throw new ClubError('bad_status', 409);
-  await markAddressSeen(db, requestId, now);
-  return { shipTo: r.line1 ? { name: r.name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null };
+    `UPDATE requests r SET address_viewed_at = coalesce(r.address_viewed_at, $3)
+     FROM members rq, member_addresses a
+     WHERE r.id = $1 AND r.sender_id = $2 AND r.status = 'accepted' AND rq.id = r.requester_id AND a.member_id = r.requester_id
+     RETURNING rq.first_name || ' ' || rq.last_name AS name, a.line1, a.line2, a.city, a.state, a.zip`, [requestId, memberId, now]));
+  if (!r) {
+    const own = one(await db.query(`SELECT status FROM requests WHERE id = $1 AND sender_id = $2`, [requestId, memberId]));
+    if (!own) throw new ClubError('not_found', 404);
+    throw new ClubError(own.status === 'accepted' ? 'no_address' : 'bad_status', 409);
+  }
+  return { shipTo: { name: r.name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } };
 }
 
 /** Numbers for the at-a-glance strip. */
