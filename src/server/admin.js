@@ -3,6 +3,8 @@
 import { ClubError, one, num } from './db.js';
 import { balances, membershipOf, moveRequestTo } from './club.js';
 
+// A date column comes back as a Date (pg) or a string (PGlite): always YYYY-MM-DD.
+const dayOf = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 export async function requireStaff(db, memberId) {
@@ -27,7 +29,7 @@ export async function findMembers(db, q) {
     `SELECT id, email, first_name, last_name, nickname, status, joined_on FROM members
      WHERE id::text = $1 OR legacy_id::text = $1 OR email ILIKE $2 OR (first_name || ' ' || last_name) ILIKE $2 OR nickname ILIKE $2
      ORDER BY (lower(nickname) = lower($1)) DESC NULLS LAST, id LIMIT 25`, [s, `%${s.replace(/[%_\\]/g, '\\$&')}%`]);
-  return rows.map((r) => ({ id: num(r.id), email: r.email, name: `${r.first_name} ${r.last_name}`, nickname: r.nickname, status: r.status, joinedOn: String(r.joined_on).slice(0, 10) }));
+  return rows.map((r) => ({ id: num(r.id), email: r.email, name: `${r.first_name} ${r.last_name}`, nickname: r.nickname, status: r.status, joinedOn: dayOf(r.joined_on) }));
 }
 
 export async function memberRecord(db, memberId) {
@@ -41,7 +43,7 @@ export async function memberRecord(db, memberId) {
      WHERE r.requester_id = $1 OR r.sender_id = $1 ORDER BY r.id DESC LIMIT 50`, [memberId]);
   const actions = await db.query(`SELECT a.action, a.target, a.note, a.created_at, s.first_name AS by FROM staff_actions a JOIN members s ON s.id = a.staff_id WHERE a.member_id = $1 ORDER BY a.id DESC LIMIT 50`, [memberId]);
   return {
-    member: { id: num(m.id), legacyId: num(m.legacy_id), email: m.email, name: `${m.first_name} ${m.last_name}`, nickname: m.nickname, status: m.status, joinedOn: String(m.joined_on).slice(0, 10), vacation: m.vacation_hold, staff: m.is_staff },
+    member: { id: num(m.id), legacyId: num(m.legacy_id), email: m.email, name: `${m.first_name} ${m.last_name}`, nickname: m.nickname, status: m.status, joinedOn: dayOf(m.joined_on), vacation: m.vacation_hold, staff: m.is_staff },
     address: addr,
     membership: await membershipOf(db, memberId),
     balances: await balances(db, memberId),

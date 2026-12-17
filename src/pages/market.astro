@@ -34,7 +34,7 @@ import { PRICES } from '../lib/rules.js';
     if (member) {
       const o = await api('market/orders');
       if (o.ok) {
-        $('[data-orders]').innerHTML = o.data.map((x) => `<li>${esc(x.title)} × ${x.quantity}, ${money(x.totalCents)}, ordered ${when(x.orderedAt)}: <strong>${{ placed: 'on its way to our packing table', shipped: `shipped ${when(x.shippedAt)}`, canceled: 'canceled and refunded' }[x.status]}</strong></li>`).join('') || '<li>No orders yet.</li>';
+        $('[data-orders]').innerHTML = o.data.map((x) => `<li>${esc(x.title)} × ${x.quantity}, ${money(x.totalCents)}, ordered ${when(x.orderedAt)}: <strong>${{ placed: 'on its way to our packing table', shipped: `shipped ${when(x.shippedAt)}${x.tracking ? ` (${esc(x.carrier || 'tracking')} ${esc(x.tracking)})` : ''}`, canceled: 'canceled and refunded' }[x.status]}</strong></li>`).join('') || '<li>No orders yet.</li>';
         $('[data-orders-box]').hidden = false;
       }
     }
@@ -49,6 +49,7 @@ import { PRICES } from '../lib/rules.js';
       b.disabled = true;
       const r = await api(`market/${b.dataset.buy}/buy`, { method: 'POST', body: { quantity: Number($(`#qty-${b.dataset.buy}`).value) || 1 } });
       tell(r.ok ? `Thank you! ${money(r.data.totalCents)} came out of your PBS Money. We’ll let you know when it ships.` : say(r));
+      if (!r.ok && r.data?.error === 'not_enough_money_market') $('[data-msg]').innerHTML = `You don’t have enough PBS Money for this order. <a href="${document.documentElement.dataset.root}kiosk/index.html">Add some in the Kiosk</a>.`;
       load();
     });
   });

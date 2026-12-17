@@ -12,7 +12,7 @@ function tell(text) {
   m.hidden = !text;
 }
 
-const money = (c) => `$${(Number(c) / 100).toFixed(2)}`;
+const money = (c) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c)) / 100).toFixed(2)}`;
 const KIND = { credit: 'Book Credits', free_swap: 'Free Swaps', money_cents: 'PBS Money' };
 const SETTLE = { requested: ['expired', 'canceled_by_requester'], accepted: ['canceled_by_sender', 'canceled_by_requester', 'expired'], mailed: ['received', 'received_with_problem', 'lost'] };
 const LABEL = { expired: 'Expire', canceled_by_requester: 'Cancel (for requester)', canceled_by_sender: 'Cancel (for sender)', received: 'Mark received', received_with_problem: 'Received, problem', lost: 'Mark lost' };
@@ -74,8 +74,8 @@ async function overview() {
   const last = lc.ok && lc.data[0];
   if (last) {
     $('[data-ledger-check]').innerHTML = last.ok
-      ? `All balanced on ${esc(when(last.ranAt))}. ${esc(last.creditsTotal)} credits on Member Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
-      : `<strong>Needs a look (${esc(when(last.ranAt))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
+      ? `All balanced when checked ${esc(when(last.ranAt, true))} (numbers as of then). ${esc(last.creditsTotal)} credits on Member Cards, ${esc(last.creditsHeld)} held for books on the way, ${esc(money(last.moneyCents))} of PBS Money.`
+      : `<strong>Needs a look (${esc(when(last.ranAt, true))}):</strong> ` + last.problems.map((p) => `${esc(p.about)}: ${esc(p.count)} (for example ${esc(p.examples.join(', '))})`).join('; ') + '.';
   }
 }
 

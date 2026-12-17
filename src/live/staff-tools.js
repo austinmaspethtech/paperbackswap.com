@@ -1,10 +1,13 @@
 // Staff Desk (C28): notes and volunteer roles on a member's record, the Box-O-Books desk,
 // the volunteers list and the reports. Server side: src/server/staff-tools.js.
 import { api, say, esc, when } from '../lib/api.js';
+import { actionWords } from '../lib/words.js';
 
 const $ = (s) => document.querySelector(s);
 const tell = (t) => { const m = $('[data-staff-msg]'); m.textContent = t; m.hidden = !t; };
-const money = (c) => `$${(Number(c || 0) / 100).toFixed(2)}`;
+const money = (c) => `${Number(c) < 0 ? '−' : ''}$${(Math.abs(Number(c || 0)) / 100).toFixed(2)}`;
+const longDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 const ITEM = { standard: 'Standard memberships', limited: 'Limited memberships', upgrade: 'Upgrades', credits: 'Book Credits', money: 'PBS Money top-ups', box_o_books: 'Box-O-Books', book_journal: 'Book Journal', gift: 'Gift certificates' };
 const OUTCOME = { requested: 'Waiting for an answer', accepted: 'Accepted, not mailed yet', mailed: 'In the mail', received: 'Received', received_with_problem: 'Received with a problem', declined: 'Declined', canceled: 'Canceled', expired: 'Expired', lost: 'Lost in the mail' };
 let memberId = null;
@@ -24,13 +27,16 @@ document.addEventListener('staff:record', (e) => {
 
 async function reload() {
   const r = await api(`admin/members/${memberId}`);
-  if (r.ok) document.dispatchEvent(new CustomEvent('staff:record', { detail: r.data }));
+  if (!r.ok) return;
+  document.dispatchEvent(new CustomEvent('staff:record', { detail: r.data }));
+  // The member's own staff log, so a role change shows straight away.
+  $('[data-rec-actions]').innerHTML = r.data.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';
 }
 
 async function volunteers() {
   const r = await api('admin/volunteers');
   if (!r.ok) return;
-  $('[data-volunteers]').innerHTML = r.data.map((v) => `<li><strong>${esc(v.nickname)}</strong> (member ${v.memberId}): ${esc(v.name)}, since ${esc(v.since)}</li>`).join('') || '<li>No volunteers yet.</li>';
+  $('[data-volunteers]').innerHTML = r.data.map((v) => `<li><strong>${esc(v.nickname)}</strong> (member ${v.memberId}): ${esc(v.name)}, since ${longDay(v.since)}</li>`).join('') || '<li>No volunteers yet.</li>';
 }
 
 async function boxDesk() {
@@ -66,7 +72,7 @@ async function reports() {
     <div class="table-scroll"><table><thead><tr><th scope="col">Now</th><th scope="col">Requests</th><th scope="col">Share</th></tr></thead><tbody>
       ${d.outcomes90.lines.map((l) => `<tr><td>${esc(OUTCOME[l.status] || l.status)}</td><td>${l.count}</td><td>${pct(l.share)}</td></tr>`).join('') || '<tr><td colspan="3">No requests yet.</td></tr>'}
     </tbody></table></div>
-    <p>${d.mailDays == null ? '' : `Books take <strong>${d.mailDays}</strong> days on average from mailed to received. `}Swaps finished by month: ${d.swapsByMonth.map((m) => `${esc(m.month)}: ${m.count}`).join(' · ') || 'none yet'}.</p>
+    <p>${d.mailDays == null ? '' : `Books take <strong>${d.mailDays}</strong> days on average from mailed to received. `}Swaps finished by month: ${d.swapsByMonth.map((m) => `${monthName(m.month)}: ${m.count}`).join(' · ') || 'none yet'}.</p>
     <h3>The last 30 days</h3>
     <p>${d.club30.newMembers} new members · ${d.club30.booksPosted} books posted · ${d.club30.wishes} wishes on Wish Lists now · ${d.club30.openProblems} open problem reports</p>
     <p class="muted">As of ${when(d.asOf, true)}.</p>`;
