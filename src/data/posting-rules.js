@@ -21,7 +21,7 @@ export const POST_NOT_OK = [
   'Books that need something else to be usable, such as a missing decoder or game piece',
   'Anything that isn’t a book',
 ];
-// Liese, Dec 17: this is the summary members see when they post a book. It is not asked at joining.
+// Liese, Dec 17: the condition summary members tick when they post a book (bookshelf page). It is not asked at joining.
 export const CONDITION = [
   'The book is not an Advance Reader Copy (ARC)',
   'It has no writing or highlighting on the text pages',

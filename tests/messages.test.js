@@ -54,7 +54,18 @@ describe('Requestor Conditions notes (Liese, Dec 17)', () => {
     expect(msg.conditionNoteProblem('call 555-123-4567')).toBe('note_no_contact');
     expect(msg.conditionNoteProblem('see www.example.org')).toBe('note_no_contact');
     expect(msg.conditionNoteProblem('Please contact me first')).toBe('note_no_discussion');
+    expect(msg.conditionNoteProblem('Please PM first')).toBe('note_no_discussion');
+    for (const ok of ['ISBN 9780140449136 only', 'Only books printed 1990-2005', 'No books older than 1980. 2000 or later is best.']) expect(msg.conditionNoteProblem(ok)).toBeNull();
     expect(msg.conditionNoteProblem('let me know before mailing')).toBe('note_no_discussion');
+  });
+});
+
+describe('Requestor Conditions saving', () => {
+  it('refuses a note with contact details and keeps the old one', async () => {
+    const a = await h.member('a');
+    await msg.setConditions(h.db, a, { note: 'Hardcovers only' });
+    await expect(msg.setConditions(h.db, a, { note: 'call 555-123-4567' })).rejects.toMatchObject({ code: 'note_no_contact' });
+    expect((await msg.conditions(h.db, a)).note).toBe('Hardcovers only');
   });
 });
 

@@ -288,6 +288,7 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
   if (o.status !== 'open' || new Date(o.expires_at) <= now) throw new ClubError('offer_closed', 409);
   if (action === 'accept') return requestCopy(db, memberId, num(o.copy_id), now);
   if (action !== 'not_now' && action !== 'decline') throw new ClubError('bad_action');
+  let passOn = [];
   await db.tx(async (t) => {
     const cur = one(await t.query(`SELECT status FROM wish_offers WHERE id = $1 FOR UPDATE`, [offerId]));
     if (cur.status !== 'open') throw new ClubError('offer_closed', 409);
@@ -295,13 +296,18 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
       const w = o.wish_id && one(await t.query(`SELECT not_now_used FROM wishes WHERE id = $1`, [o.wish_id]));
       if (w && w.not_now_used) throw new ClubError('not_now_used');
       // Not Now keeps the place in line, puts the wish on hold, and works once per book (Liese, Dec 17).
-      if (w) await t.query(`UPDATE wishes SET not_now_used = true, on_hold = true WHERE id = $1`, [o.wish_id]);
+      if (w) {
+        await t.query(`UPDATE wishes SET not_now_used = true, on_hold = true WHERE id = $1`, [o.wish_id]);
+        // Another copy may have been offered for the same wish: withdraw it so the held wish isn't lost when it expires.
+        passOn = await t.query(`UPDATE wish_offers SET status = 'withdrawn', responded_at = $2 WHERE wish_id = $1 AND status = 'open' AND id <> $3 RETURNING copy_id`, [o.wish_id, now, offerId]);
+      }
     } else if (o.wish_id) {
       await t.query(`DELETE FROM wishes WHERE id = $1`, [o.wish_id]);
     }
     await t.query(`UPDATE wish_offers SET status = $2, responded_at = $3 WHERE id = $1`, [offerId, action === 'not_now' ? 'not_now' : 'declined', now]);
   });
   await offerCopy(db, num(o.copy_id), now);
+  for (const x of passOn) await offerCopy(db, num(x.copy_id), now);
   return { status: action };
 }
 
@@ -333,7 +339,7 @@ export async function sweep(db, now = new Date()) {
   out.expiredOffers = stale.length;
   // Letting the 48 hours pass takes the book off the Wish List, like No thanks (Liese, Dec 17).
   const gone = stale.map((s) => s.wish_id).filter(Boolean);
-  if (gone.length) await db.query(`DELETE FROM wishes WHERE id = ANY($1::bigint[])`, [gone]);
+  if (gone.length) await db.query(`DELETE FROM wishes WHERE id = ANY($1::bigint[]) AND NOT on_hold`, [gone]);
   for (const s of stale) await offerCopy(db, num(s.copy_id), now);
   return out;
 }

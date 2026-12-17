@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as kiosk from '../src/server/kiosk.js';
+import { MEMBERSHIPS } from '../src/lib/rules.js';
 import * as postage from '../src/server/postage.js';
 import * as email from '../src/server/email.js';
 import { requestCopy, moveRequestTo } from '../src/server/club.js';
@@ -490,42 +491,79 @@ describe('every email the site queues has a template', () => {
 });
 
 describe('membership refund schedule (Liese, Dec 17)', () => {
-  const use = (a, n) => h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) SELECT $1, 'credit', -1, 'request_hold', $2 FROM generate_series(1, $3) g`, [a, new Date(T0.getTime() + 3600e3), n]);
   const later = (d) => new Date(T0.getTime() + d * 86400e3 + 7200e3);
+  // A member pays for a year from PBS Money (so the refund shows in the ledger), then makes `n` real requests.
+  async function paidAndRequested(name, item, n, { credits = 5 } = {}) {
+    const a = await h.member(name, { moneyCents: 10000, credits });
+    const sender = await h.member(name + '-sender');
+    const r = await kiosk.startCheckout(h.db, a, { item, payWith: 'money' }, opts);
+    for (let i = 0; i < n; i++) {
+      const { isbn } = await h.work(`Sample ${name} ${i}`);
+      await requestCopy(h.db, a, await h.post(sender, isbn), new Date(T0.getTime() + 3600e3));
+    }
+    return { a, id: r.paymentId };
+  }
+  const row = async (id) => (await h.db.query(`SELECT status, refunded_cents FROM payments WHERE id = $1`, [id]))[0];
 
-  it('gives it all back with no credits used, half with one, nothing with two', async () => {
+  it('gives all back with no credits used, half the fee with one, nothing with two', async () => {
     const staff = await h.member('staff');
-    const a = await h.member('a');
-    const id = await payByTestCard(a, { item: 'standard' });
-    await kiosk.refundPayment(h.db, staff, id, 'Changed my mind', { ...opts, now: later(2) });
-    expect((await h.db.query(`SELECT status FROM payments WHERE id = $1`, [id]))[0].status).toBe('refunded');
+    const s0 = await paidAndRequested('zero', 'standard', 0);
+    await kiosk.refundPayment(h.db, staff, s0.id, 'Changed my mind', { ...opts, now: later(2) });
+    expect(Number((await row(s0.id)).refunded_cents)).toBe(2500);
+    expect((await h.credits(s0.a)).moneyCents).toBe(10000);
 
-    const b = await h.member('b');
-    const id2 = await payByTestCard(b, { item: 'standard' });
-    await use(b, 1);
-    await kiosk.refundPayment(h.db, staff, id2, 'Changed my mind', { ...opts, now: later(2) });
-    expect((await h.db.query(`SELECT status FROM payments WHERE id = $1`, [id2]))[0].status).toBe('refunded');
+    const s1 = await paidAndRequested('one', 'standard', 1);
+    const res = await kiosk.refundPayment(h.db, staff, s1.id, 'Changed my mind', { ...opts, now: later(2) });
+    expect(res.refundedCents).toBe(1250);
+    expect((await h.credits(s1.a)).moneyCents).toBe(10000 - 2500 + 1250);
 
-    const c = await h.member('c');
-    const id3 = await payByTestCard(c, { item: 'standard' });
-    await use(c, 2);
-    await expect(kiosk.refundPayment(h.db, staff, id3, 'Changed my mind', { ...opts, now: later(2) })).rejects.toEqual(err('no_refund_due'));
-    await kiosk.refundPayment(h.db, staff, id3, 'Staff exception', { ...opts, now: later(2), override: true });
+    const s2 = await paidAndRequested('two', 'standard', 2);
+    await expect(kiosk.refundPayment(h.db, staff, s2.id, 'Changed my mind', { ...opts, now: later(2) })).rejects.toEqual(err('no_refund_due'));
+    await kiosk.refundPayment(h.db, staff, s2.id, 'Staff exception', { ...opts, now: later(2), override: true });
+    expect(Number((await row(s2.id)).refunded_cents)).toBe(2500);
+    expect((await h.db.query(`SELECT note FROM staff_actions ORDER BY id DESC LIMIT 1`))[0].note).toContain('override');
+  });
+
+  it('counts a Limited member’s one request as one credit, not two', async () => {
+    const staff = await h.member('staff');
+    const l = await paidAndRequested('lim', 'limited', 1);
+    const res = await kiosk.refundPayment(h.db, staff, l.id, 'Changed my mind', { ...opts, now: later(1) });
+    expect(res.refundedCents).toBe(Math.round(MEMBERSHIPS.limited.price * 100 / 2));
+  });
+
+  it('counts an audiobook as two credits, and ignores requests closed from before paying', async () => {
+    const staff = await h.member('staff');
+    const a = await h.member('book', { moneyCents: 10000, credits: 5 });
+    const sender = await h.member('sender2');
+    const { isbn } = await h.work('Sample Audio', 'audio_cd');
+    await requestCopy(h.db, a, await h.post(sender, isbn), new Date(T0.getTime() - 3600e3));
+    await h.db.query(`UPDATE ledger_entries SET created_at = $2 WHERE member_id = $1 AND reason = 'request_hold'`, [a, new Date(T0.getTime() - 3600e3)]);
+    const r = await kiosk.startCheckout(h.db, a, { item: 'standard', payWith: 'money' }, opts);
+    const { isbn: i2 } = await h.work('Sample Plain');
+    await requestCopy(h.db, a, await h.post(sender, i2), new Date(T0.getTime() + 3600e3));
+    await h.db.query(`UPDATE ledger_entries SET created_at = $2 WHERE member_id = $1 AND reason = 'request_hold' AND created_at > $2`, [a, new Date(T0.getTime() + 3600e3)]);
+    const res = await kiosk.refundPayment(h.db, staff, r.paymentId, 'x y z', { ...opts, now: later(1) });
+    expect(res.refundedCents).toBe(1250); // only the request made after paying counts
+
+    const b = await h.member('book2', { moneyCents: 10000, credits: 5 });
+    const r2 = await kiosk.startCheckout(h.db, b, { item: 'standard', payWith: 'money' }, opts);
+    const { isbn: i3 } = await h.work('Sample Audio 2', 'audio_cd');
+    await requestCopy(h.db, b, await h.post(sender, i3), new Date(T0.getTime() + 3600e3));
+    await expect(kiosk.refundPayment(h.db, staff, r2.paymentId, 'x y z', { ...opts, now: later(1) })).rejects.toEqual(err('no_refund_due')); // 2 credits
   });
 
   it('refunds nothing after 7 days unless staff override', async () => {
     const staff = await h.member('staff');
-    const a = await h.member('a');
-    const id = await payByTestCard(a, { item: 'standard' });
-    await expect(kiosk.refundPayment(h.db, staff, id, 'Too late', { ...opts, now: later(8) })).rejects.toEqual(err('no_refund_due'));
+    const z = await paidAndRequested('late', 'standard', 0);
+    await expect(kiosk.refundPayment(h.db, staff, z.id, 'Too late', { ...opts, now: later(8) })).rejects.toEqual(err('no_refund_due'));
   });
 
   it('takes back unspent Free Swaps when a Limited year is refunded', async () => {
     const staff = await h.member('staff');
-    const a = await h.member('a', { level: 'alacarte' });
-    const id = await payByTestCard(a, { item: 'limited' });
+    const a = await h.member('a', { level: 'alacarte', moneyCents: 10000 });
+    const r = await kiosk.startCheckout(h.db, a, { item: 'limited', payWith: 'money' }, opts);
     expect((await h.credits(a)).freeSwaps).toBe(30);
-    await kiosk.refundPayment(h.db, staff, id, 'Changed my mind', { ...opts, now: later(1) });
+    await kiosk.refundPayment(h.db, staff, r.paymentId, 'Changed my mind', { ...opts, now: later(1) });
     expect((await h.credits(a)).freeSwaps).toBe(0);
   });
 });

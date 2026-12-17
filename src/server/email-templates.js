@@ -285,7 +285,7 @@ export const TEMPLATES = {
 
   refund: ({ x }) => x.payment && ({
     subject: `Refund for receipt ${x.payment.id}`,
-    lines: [`We’ve refunded ${money(x.payment.total_cents)} for ${paymentLine(x.payment).toLowerCase()}.`, x.payment.method === 'pbs_money' ? 'It’s back in your PBS Money.' : 'Card refunds can take 5 to 10 days to show on your statement.'],
+    lines: [`We’ve refunded ${money(x.payment.refunded_cents ?? x.payment.total_cents)} for ${paymentLine(x.payment).toLowerCase()}.`, x.payment.method === 'pbs_money' ? 'It’s back in your PBS Money.' : 'Card refunds can take 5 to 10 days to show on your statement.'],
     button: { label: 'See your Kiosk receipts', path: '/kiosk/' },
   }),
 

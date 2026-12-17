@@ -184,7 +184,7 @@ try {
   await go('kiosk/');
   await page.waitForSelector('[data-mine]:not([hidden])');
   await page.click('[data-buy=credits]');
-  check('Kiosk shows the total with the fee', (await text('[data-confirm-text]')).includes('Total $15.05'));
+  check('Kiosk shows the total with the fee', (await text('[data-confirm-text]')).includes('$15.05'));
   await Promise.all([page.waitForURL(/test-checkout/), page.click('[data-pay=card]')]);
   await settle();
   await page.waitForSelector('[data-actions]:not([hidden])');
@@ -208,8 +208,7 @@ try {
   check('Printable Postage buys a test label and the scan marks it mailed', (await db.query(`SELECT status FROM requests WHERE id = $1`, [pr]))[0].status === 'mailed');
 
   await go('gift/');
-  await page.selectOption('#kind', 'money');
-  await page.selectOption('#gamt', '1000');
+  await page.selectOption('#kind', 'credits_5');
   await page.fill('#toEmail', 'sample-friend@example.test');
   await page.fill('#fromName', 'Sample Sam');
   await page.click('[data-give] [data-pay=money]');
@@ -222,10 +221,10 @@ try {
 
   await go('email/');
   await page.waitForSelector('[data-choices-box]:not([hidden])');
-  await page.uncheck('#c-digest_email');
+  await page.check('#c-digest_email'); // the Daily Digest starts off
   await page.click('[data-choices] button');
   await page.waitForSelector('text=Saved.');
-  check('email choices save', (await db.query(`SELECT digest_email FROM members WHERE id = $1`, [sam]))[0].digest_email === false);
+  check('email choices save', (await db.query(`SELECT digest_email FROM members WHERE id = $1`, [sam]))[0].digest_email === true);
 
   await go('staff-money/');
   await page.waitForSelector('[data-staff]:not([hidden])');

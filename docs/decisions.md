@@ -163,6 +163,7 @@ Built (her answers):
 - **Daily Digest and offer emails start off** for new members (migration 023); nobody's saved choice changed.
 - **Registration promise** is 18+, a US-mail area, no previous account, will mail books on request, will mark received promptly. Condition is shown when posting: not an ARC, no writing or highlighting on text pages, no liquid damage, not excessively worn ("readable" is not a criterion).
 - Already matched, nothing to change: a problem report still credits the sender (the requester can ask for a refund); Wish List is date order with no points ranking; printable postage fee is waived once a month for Standard and once a quarter for Limited, and postage is paid only from PBS Money.
+Reviewer round 1 fixes: the refund counts Book Credits (not ledger rows) used on requests since paying; a part refund records `refunded_cents` (migration 151) and the member email, report and Staff Desk show it; Not Now and a manual hold withdraw other open offers on that wish and an expired offer never deletes a held wish.
 Not built (gaps): Instant Credit (when built, a lost book must not take the credit back); Directed Delivery and requesting several copies, for both Limited and Standard.
 PROPOSED by Liese, NOT BUILT (her bracketed suggestions; Austin decides):
 - An unanswered 48-hour offer should act like Not Now (keep the place, hold the wish) instead of removing the wish.

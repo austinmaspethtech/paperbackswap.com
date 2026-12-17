@@ -70,12 +70,11 @@ export async function priceFor(q, memberId, body, now = new Date()) {
       const g = body.gift || {};
       const kind = String(g.kind || '');
       if (!GIFTS[kind]) throw new ClubError('bad_request');
-      const moneyCents = null;
       const toEmail = clean(g.toEmail, 200).toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail)) throw new ClubError('bad_email');
       const fromName = clean(g.fromName, 60);
       if (fromName.length < 1) throw new ClubError('name_needed');
-      return { item, quantity: 1, priceCents: moneyCents ?? GIFTS[kind].cents, details: { kind, moneyCents, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
+      return { item, quantity: 1, priceCents: GIFTS[kind].cents, details: { kind, moneyCents: null, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
     }
     default: throw new ClubError('bad_request');
   }
@@ -451,14 +450,16 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
   let share = 1;
   if ((p.item === 'standard' || p.item === 'limited') && !override) {
     const paidAt = new Date(p.paid_at || p.created_at || now);
-    const used = Math.max(0, one(await db.query(
-      `SELECT count(*) FILTER (WHERE reason IN ('request_hold', 'free_swap_used'))::int
-            - count(*) FILTER (WHERE reason = 'request_return')::int AS n
-       FROM ledger_entries WHERE member_id = $1 AND created_at >= $2 AND kind IN ('credit', 'free_swap')`, [memberId, paidAt])).n);
+    // Book Credits used since paying: credits held for requests opened since then, less what came back for those same requests.
+    const used = Math.max(0, Number(one(await db.query(
+      `SELECT coalesce(sum(-h.amount), 0) - coalesce(sum((SELECT coalesce(sum(r.amount), 0) FROM ledger_entries r
+                WHERE r.request_id = h.request_id AND r.member_id = h.member_id AND r.kind = 'credit' AND r.reason = 'request_return')), 0) AS n
+         FROM ledger_entries h WHERE h.member_id = $1 AND h.kind = 'credit' AND h.reason = 'request_hold' AND h.created_at >= $2`, [memberId, paidAt])).n));
     share = membershipRefundShare((now - paidAt) / 86400000, used);
     if (share === 0) throw new ClubError('no_refund_due', 409);
   }
 
+  let back = 0;
   await db.tx(async (t) => {
     const again = one(await t.query(`SELECT status FROM payments WHERE id = $1 FOR UPDATE`, [paymentId]));
     if (again.status !== 'paid') throw new ClubError('bad_status', 409);
@@ -494,18 +495,18 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
       if (!g) throw new ClubError('gift_used', 409);
     }
     // Full refunds give back everything paid; a part refund gives back that share of the yearly fee only.
-    const back = share === 1 ? p.total_cents : Math.round(p.price_cents * share);
+    back = share === 1 ? p.total_cents : Math.round(p.price_cents * share);
     if (p.method === 'pbs_money') {
       await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'money_cents', $2, 'kiosk_refund', $3)`, [memberId, back, `payment:${p.id}:repaid`]);
     } else if (p.method === 'card') {
       if (!p.provider_payment) throw new ClubError('no_card_payment', 409);
       // Inside the transaction on purpose: if Stripe says no, nothing above is kept.
-      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: back, paymentId: num(p.id) }); // full charge, including any tax Stripe added
+      await stripe(env, fetchFn).refund({ paymentIntent: p.provider_payment, amountCents: back, paymentId: num(p.id) }); // the whole charge, or the part the refund schedule gives back
       // (amountCents is our total; when Stripe Tax is on, staff refund the tax part in the Stripe dashboard.)
     }
-    await t.query(`UPDATE payments SET status = 'refunded', refunded_at = $2, refund_note = $3 WHERE id = $1`, [p.id, now, n]);
-    await t.query(`INSERT INTO staff_actions (staff_id, action, member_id, target, note) VALUES ($1, 'refund', $2, $3, $4)`, [staffId, memberId, `payment ${p.id}`, n]);
+    await t.query(`UPDATE payments SET status = 'refunded', refunded_at = $2, refund_note = $3, refunded_cents = $4 WHERE id = $1`, [p.id, now, n, back]);
+    await t.query(`INSERT INTO staff_actions (staff_id, action, member_id, target, note) VALUES ($1, 'refund', $2, $3, $4)`, [staffId, memberId, `payment ${p.id}`, `${override ? '[full refund override] ' : ''}${money(back)} back. ${n}`.slice(0, 500)]);
     await sendEmail(t, { memberId, template: 'refund', data: { paymentId: num(p.id) } });
   });
-  return { refunded: true };
+  return { refunded: true, refundedCents: Number(back) };
 }

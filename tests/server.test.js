@@ -157,6 +157,18 @@ describe('Wish List offers', () => {
     await expect(answerOffer(h.db, third, Number(o3.id), 'accept', hours(50))).rejects.toEqual(err('offer_closed'));
   });
 
+  it('Not Now withdraws a second open offer for the same wish, so the held wish survives', async () => {
+    const { s, first, workId, isbn } = await line();
+    const { offerCopy } = await import('../src/server/club.js');
+    const c1 = await h.post(s, isbn), c2 = await h.post(s, isbn);
+    const o1 = await offerCopy(h.db, c1, T0);
+    await offerCopy(h.db, c2, T0);
+    await answerOffer(h.db, first, o1.offerId, 'not_now', T0);
+    await sweep(h.db, hours(49));
+    const [w] = await h.db.query(`SELECT on_hold FROM wishes WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    expect(w.on_hold).toBe(true); // still there, on hold
+  });
+
   it('accepting an offer orders the book and removes the wish', async () => {
     const { s, first, workId, isbn } = await line();
     const copy = await h.post(s, isbn);

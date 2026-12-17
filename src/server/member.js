@@ -83,7 +83,13 @@ export async function changeWish(db, memberId, wishId, change, now = new Date())
     });
     return { removed: true };
   }
-  if (typeof change.onHold === 'boolean') await db.query(`UPDATE wishes SET on_hold = $2 WHERE id = $1`, [wishId, change.onHold]);
+  if (typeof change.onHold === 'boolean') {
+    await db.query(`UPDATE wishes SET on_hold = $2 WHERE id = $1`, [wishId, change.onHold]);
+    if (change.onHold) { // an open offer would otherwise run out and take the wish with it
+      const passOn = await db.query(`UPDATE wish_offers SET status = 'withdrawn', responded_at = $2 WHERE wish_id = $1 AND status = 'open' RETURNING copy_id`, [wishId, now]);
+      for (const x of passOn) await offerCopy(db, num(x.copy_id), now);
+    }
+  }
   if (typeof change.autoRequest === 'boolean') await db.query(`UPDATE wishes SET auto_request = $2 WHERE id = $1`, [wishId, change.autoRequest]);
   return { ok: true };
 }
