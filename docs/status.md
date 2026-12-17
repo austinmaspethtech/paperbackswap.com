@@ -59,6 +59,7 @@ Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `ma
 - A person still needs to try joining (Turnstile) and the password flows once on the live test site.
 
 ## Tester feedback
+- Dec 17: Austin couldn't see the Sample sign-in code. Fixed: Sample members have their own high per-connection code limit in test mode (testing from one computer used up the shared 30 an hour), and a mistyped or closed Sample name now says so on the page. Reviewer: approve with fixes (all applied).
 - 2026-12-16, Liese (first look, via Austin): likes the clear, separated layout and the readability, and especially the at-a-glance summary (books to mail, books on the way). No changes asked for yet. More to come after she clicks around.
 
 ## Next

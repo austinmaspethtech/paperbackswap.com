@@ -371,6 +371,28 @@ describe('nicknames (Liese review, Dec 16)', () => {
     expect(other).toEqual({ sent: true });
   });
 
+  it('never tells a real member whose nickname starts "Sample" that they are not a Sample member', async () => {
+    await h.db.query(`INSERT INTO members (email, first_name, last_name, nickname) VALUES ('tester@gmail.com', 'Tess', 'Ter', 'SampleTester')`);
+    const r = await (await handle(post('/api/sign-in/start', { email: 'SampleTester' }, { 'cf-connecting-ip': '198.51.100.16' }), opts())).json();
+    expect(r).toEqual({ sent: true });
+  });
+
+  it('tells a tester when a Sample account is closed', async () => {
+    const a = await h.member('a');
+    await h.db.query(`UPDATE members SET nickname = 'Bob', status = 'closed' WHERE id = $1`, [a]);
+    const r = await (await handle(post('/api/sign-in/start', { email: 'Bob' }, { 'cf-connecting-ip': '198.51.100.17' }), opts())).json();
+    expect(r).toEqual({ sent: true, notASample: true });
+  });
+
+  it('still caps Sample code asks per connection, just much higher (600 an hour)', async () => {
+    const a = await h.member('a');
+    await h.db.query(`UPDATE members SET nickname = 'SampleRosa' WHERE id = $1`, [a]);
+    const ip = { 'cf-connecting-ip': '198.51.100.18' };
+    let last;
+    for (let i = 0; i < 601; i++) last = await handle(post('/api/sign-in/start', { email: 'SampleRosa' }, ip), opts());
+    expect(last.status).toBe(429);
+  }, 60000);
+
   it('answers an unknown nickname exactly like an unknown email', async () => {
     await withPassword('a');
     const st = await (await handle(post('/api/sign-in/start', { email: 'NoSuchReader' }), opts())).json();

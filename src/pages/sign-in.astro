@@ -109,8 +109,8 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (!r.ok) { msg.textContent = say(r); return; }
     if (r.data.notASample) {
       // Test site: a Sample name with a space or typo (or a closed Sample account) gets no on-screen code.
-      // Stay on this step and say so. Nicknames are seeded in src/server/sample-swaps.js.
-      msg.textContent = `We couldn’t find an active Sample member called “${email}”. Sample nicknames are one word: SampleRosa, SampleLee, SampleAl, SampleSam, SampleShelby or SampleStella. Check the spelling and try again.`;
+      // Stay on this step and say so. Nicknames are seeded in scripts/seed-sample.mjs (Sample + first name).
+      msg.textContent = `We couldn’t find an active Sample member called “${email}”. Sample nicknames are one word: SampleRosa, SampleLee, SampleAl, SampleSam, SampleShelby or SampleStella. Check the spelling, or use the Sample member’s example.test email from the tester guide.`;
       emailForm.email.focus();
       return;
     }

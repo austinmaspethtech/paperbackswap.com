@@ -9,7 +9,7 @@ import * as imp from './import-list.js';
 import * as browse from './browse.js';
 import { health } from './health.js';
 import { readOnlyState, setReadOnly, ALLOWED as ALLOWED_READ_ONLY } from './read-only.js';
-import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState, loginEmail } from './auth.js';
+import { AUTH, startSignIn, finishSignIn, memberForSession, signOut, passwordSignIn, startReset, finishReset, changePassword, passwordState, loginEmail, UNKNOWN_NICKNAME } from './auth.js';
 import { startJoin, finishJoin, AGREEMENT } from './join.js';
 import { closingPreview, closeAccount } from './closing.js';
 import { LIMITS, limit, humanCheckOn } from './human.js';
@@ -33,9 +33,6 @@ import * as feel from './feeling.js';
 import * as life from './club-life.js';
 import * as tools from './staff-tools.js';
 import { SPOTLIGHTS } from '../lib/rewards.js';
-
-/** A nickname starting "Sample" or an @example.test address: what testers type for a Sample member. */
-const looksLikeSample = (raw) => { const t = String(raw || '').trim(); return /@example\.test$/i.test(t) || (!t.includes('@') && /^sample/i.test(t)); };
 
 // Every API answer: never indexed, never cached unless a route says so, never sniffed or framed.
 export const API_HEADERS = {
@@ -88,7 +85,9 @@ const ROUTES = [
     const out = await startSignIn(c.db, c.mailer, addr, c.now);
     // Test mode only: someone clearly reaching for a Sample member ("Sample Rosa", a typo, a closed Sample
     // account) got no code. Say so instead of leaving them waiting. Never sent once real email is on.
-    if (testMode && !out.testCode && looksLikeSample(c.body.email)) out.notASample = true;
+    // Decided from the resolved address, so a real member whose nickname starts "Sample" is never told this.
+    const typedSample = addr === UNKNOWN_NICKNAME && /^sample/i.test(String(c.body.email || '').trim());
+    if (testMode && !out.testCode && (addr.endsWith('@example.test') || typedSample)) out.notASample = true;
     return json(out);
   }],
   ['POST', '/api/sign-in/password', 'public', async (c) => {
