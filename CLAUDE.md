@@ -6,7 +6,7 @@ The replacement for paperbackswap.com, a US book-swapping club (since 2004, unco
 
 **Hard rules**
 - Never touch the live PaperBackSwap site, its admin or its database. Read nothing from them without Austin asking that session.
-- Every account (GitHub, Cloudflare, Neon, Stripe, EasyPost, Postmark) stays under the PBS company email and is created by Austin. Exception for now: Neon is on Austin's personal account and must move to a PBS account before launch (see docs/decisions.md). No secrets in the repo.
+- Every account (GitHub, Cloudflare, Neon, Stripe, EasyPost, Postmark) stays under the PBS company email and is created by Austin. Exceptions for now: Neon, the Stripe, EasyPost and Postmark test accounts, and the Google Cloud project for the Books key are on Austin's personal accounts and must move to PBS accounts before launch (see docs/decisions.md and docs/keys.md). No secrets in the repo.
 - Stack: Astro on Cloudflare Pages, managed Postgres. Payments, postage and email run in test mode behind `src/server/providers.js` until Austin approves launch (keys: `docs/keys.md`).
 - No real member data in the repo, chat or project files. Sample data is labeled "Sample".
 - Keep noindex and the blocking robots.txt until cutover. Aim for WCAG 2.1 AA. No member-facing AI.
