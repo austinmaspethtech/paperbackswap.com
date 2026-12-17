@@ -34,7 +34,7 @@ import { PRICES } from '../lib/rules.js';
     if (member) {
       const o = await api('market/orders');
       if (o.ok) {
-        $('[data-orders]').innerHTML = o.data.map((x) => `<li>${esc(x.title)} × ${x.quantity}, ${money(x.totalCents)}, ordered ${when(x.orderedAt)}: <strong>${{ placed: 'on its way to our packing table', shipped: `shipped ${when(x.shippedAt)}${x.tracking ? ` (${esc(x.carrier || 'tracking')} ${esc(x.tracking)})` : ''}`, canceled: 'canceled and refunded' }[x.status]}</strong></li>`).join('') || '<li>No orders yet.</li>';
+        $('[data-orders]').innerHTML = o.data.map((x) => `<li>${esc(x.title)} × ${x.quantity}, ${money(x.totalCents)}, ordered ${when(x.orderedAt)}: <strong>${{ placed: 'on its way to our packing table', shipped: `shipped ${when(x.shippedAt)}${x.tracking ? `, by ${esc(x.carrier || 'mail')}, tracking ${esc(x.tracking)}` : ''}`, canceled: 'canceled and refunded' }[x.status]}</strong></li>`).join('') || '<li>No orders yet.</li>';
         $('[data-orders-box]').hidden = false;
       }
     }

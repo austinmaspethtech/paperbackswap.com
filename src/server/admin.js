@@ -4,7 +4,7 @@ import { ClubError, one, num } from './db.js';
 import { balances, membershipOf, moveRequestTo } from './club.js';
 
 // A date column comes back as a Date (pg) or a string (PGlite): always YYYY-MM-DD.
-const dayOf = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
+export const dayOf = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 export async function requireStaff(db, memberId) {

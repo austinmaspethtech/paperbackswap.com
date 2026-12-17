@@ -116,8 +116,11 @@ show().then((ok) => {
       const r = await api(`${kind === 'topic' ? 'topics' : 'posts'}/${id}/moderate`, { method: 'POST', body: { hidden: true, note } });
       if (!r.ok) { near.textContent = say(r); return; }
       if (kind === 'topic') { try { sessionStorage.setItem('pbs-mod-note', 'The topic is hidden. Staff can show it again from the Staff Desk.'); } catch {} location.href = here({}); return; }
-      box().querySelector(`[data-post="${id}"]`)?.remove();
-      if (msg) msg.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
+      const gone = box().querySelector(`[data-post="${id}"]`);
+      const line = document.createElement('p');
+      line.setAttribute('role', 'status'); line.className = 'muted';
+      line.textContent = `Post #${id} is hidden. Staff can show it again from the Staff Desk.`;
+      if (gone) gone.replaceWith(line); else if (msg) msg.textContent = line.textContent;
       return;
     }
     if (watch) {
