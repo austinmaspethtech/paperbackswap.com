@@ -106,6 +106,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   const msg = $('[data-msg]');
   const tell = (t) => { msg.textContent = t; msg.hidden = !t; msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   let a;
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   async function load() {
     const r = await api('account');
     if (!r.ok) return false;
@@ -127,7 +128,6 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (!m || !(await load())) return;
     $('[data-gate]').hidden = true;
     $('[data-member-area]').hidden = false;
-    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const form = (sel, path, body, ok) => $(sel).addEventListener('submit', async (e) => {
       e.preventDefault();
       const r = await api(path, { method: 'POST', body: body(e.target) });

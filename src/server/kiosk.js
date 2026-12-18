@@ -25,6 +25,7 @@ export const GIFTS = {
 };
 const MONEY_MIN = 500, MONEY_MAX = 10000;
 const wholeDollars = (c) => Number.isInteger(c) && c >= MONEY_MIN && c <= MONEY_MAX && c % 100 === 0;
+const GIFT_MONEY = [1000, 2500, 5000, 10000]; // the amounts the Gift page offers
 
 /** Credits bought this calendar month (paid, or started in the last hour). */
 export async function creditsBoughtThisMonth(q, memberId, now = new Date()) {
@@ -71,7 +72,7 @@ export async function priceFor(q, memberId, body, now = new Date()) {
       const kind = String(g.kind || '');
       if (!GIFTS[kind]) throw new ClubError('bad_request');
       const moneyCents = kind === 'money' ? Number(g.moneyCents) : null;
-      if (kind === 'money' && !wholeDollars(moneyCents)) throw new ClubError('bad_amount');
+      if (kind === 'money' && !(wholeDollars(moneyCents) && GIFT_MONEY.includes(moneyCents))) throw new ClubError('bad_amount');
       const toEmail = clean(g.toEmail, 200).toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail)) throw new ClubError('bad_email');
       const fromName = clean(g.fromName, 60);
@@ -194,7 +195,7 @@ async function markPaidIn(t, paymentId, { providerPayment = null, now }) {
 /** The day this member's Free Swaps from a Limited year run out, or null (none, or from an imported year that doesn't expire). */
 export async function freeSwapsExpireOn(q, memberId, now = new Date()) {
   const r = one(await q.query(
-    `SELECT max(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, day(now)]));
+    `SELECT min(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, day(now)]));
   return r?.e ? day(r.e) : null;
 }
 
@@ -315,7 +316,7 @@ export async function membershipDaily(db, now = new Date()) {
 export async function expireFreeSwaps(db, now = new Date()) {
   const today = day(now);
   const due = await db.query(
-    `SELECT s.id, s.member_id, s.starts_on, s.free_swaps_granted FROM memberships s
+    `SELECT s.id, s.member_id, s.starts_on, s.ends_on, s.free_swaps_granted FROM memberships s
      WHERE s.free_swaps_granted > 0 AND s.free_swaps_expired_at IS NULL AND s.ends_on < $1 ORDER BY s.ends_on LIMIT 500`, [today]);
   let total = 0;
   for (const s of due) {
@@ -323,8 +324,8 @@ export async function expireFreeSwaps(db, now = new Date()) {
       const mine = one(await t.query(`UPDATE memberships SET free_swaps_expired_at = $2 WHERE id = $1 AND free_swaps_expired_at IS NULL RETURNING id`, [s.id, now]));
       if (!mine) return 0;
       const used = one(await t.query(
-        `SELECT coalesce(sum(-amount) FILTER (WHERE reason IN ('free_swap_used', 'postage_refund')), 0) - coalesce(sum(amount) FILTER (WHERE reason = 'free_swap_returned'), 0) AS n
-         FROM ledger_entries WHERE member_id = $1 AND kind = 'free_swap' AND created_at >= $2::date AND created_at < ($3::date + 1)`, [s.member_id, day(s.starts_on), today]));
+        `SELECT coalesce(sum(-amount) FILTER (WHERE reason = 'free_swap_used'), 0) - coalesce(sum(amount) FILTER (WHERE reason = 'free_swap_returned'), 0) AS n
+         FROM ledger_entries WHERE member_id = $1 AND kind = 'free_swap' AND created_at >= $2::date AND created_at < ($3::date + 1)`, [s.member_id, day(s.starts_on), day(s.ends_on)]));
       const unspent = Math.max(0, s.free_swaps_granted - Math.max(0, Number(used.n)));
       const left = Math.min(unspent, (await balances(t, num(s.member_id))).freeSwaps);
       if (left <= 0) return 0;
@@ -518,7 +519,7 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
     } else if (p.item === 'standard' || p.item === 'limited') {
       const m = one(await t.query(`SELECT id, starts_on FROM memberships WHERE payment_id = $1`, [p.id]));
       if (m && day(m.starts_on) >= today) await t.query(`DELETE FROM memberships WHERE id = $1`, [m.id]);
-      else if (m) await t.query(`UPDATE memberships SET ends_on = greatest($2::date, starts_on + 1) WHERE id = $1`, [m.id, today]);
+      else if (m) await t.query(`UPDATE memberships SET ends_on = greatest($2::date, starts_on + 1), free_swaps_expired_at = coalesce(free_swaps_expired_at, $3) WHERE id = $1`, [m.id, today, now]); // the refund took the Free Swaps back itself: don't expire them again
       if (p.item === 'limited') {
         // Take back up to the 30 Free Swaps that came with the year (only what is still unspent).
         const left = Math.max(0, Math.min(MEMBERSHIPS.limited.freeRequests, b.freeSwaps));

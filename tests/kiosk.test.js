@@ -224,6 +224,26 @@ describe('Limited Free Swaps expire with the year (Liese, Dec 17)', () => {
     expect((await h.credits(low)).freeSwaps).toBe(0);
   });
 
+  it('a refunded Limited year is not expired a second time, and the strip shows the earliest end', async () => {
+    const a = await h.member('a', { level: 'alacarte', freeSwaps: 12 }); // 12 came with the member
+    const staff = await h.member('st'); await h.db.query(`UPDATE members SET is_staff = true WHERE id = $1`, [staff]);
+    const id = await payByTestCard(a, { item: 'limited' });
+    await kiosk.refundPayment(h.db, staff, id, 'test', { override: true, now: days(1) });
+    expect((await h.credits(a)).freeSwaps).toBe(12);
+    await kiosk.membershipDaily(h.db, new Date('2027-12-12T15:00:00Z'));
+    expect((await h.credits(a)).freeSwaps).toBe(12);
+    const b = await h.member('b', { level: 'alacarte' });
+    await payByTestCard(b, { item: 'limited' });
+    await payByTestCard(b, { item: 'limited' }, days(5)); // early renewal
+    const { glance } = await import('../src/server/club.js');
+    expect((await glance(h.db, b, days(6))).freeSwapsEndOn).toBe('2027-12-09'); // the first year's end, not the second's
+  });
+
+  it('only sells the PBS Money amounts the page offers', async () => {
+    const buyer = await h.member('buyer');
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } }, opts)).rejects.toEqual(err('bad_amount'));
+  });
+
   it('says when the Free Swaps end', async () => {
     const a = await h.member('a', { level: 'alacarte' });
     await payByTestCard(a, { item: 'limited' });

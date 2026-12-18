@@ -455,7 +455,7 @@ export async function glance(db, memberId, now = new Date()) {
               AND r.status IN ('received', 'received_with_problem')))::int AS granted
      FROM wish_offers o WHERE o.member_id = $1`, [memberId]));
   const unread = one(await db.query(`SELECT count(*)::int AS n FROM messages WHERE to_id = $1 AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden`, [memberId])).n;
-  const fx = one(await db.query(`SELECT max(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, dayStr(now)]));
+  const fx = one(await db.query(`SELECT min(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, dayStr(now)]));
   return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted, unread, freeSwapsEndOn: b.freeSwaps > 0 && fx?.e ? new Date(fx.e).toISOString().slice(0, 10) : null };
 }
 

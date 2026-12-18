@@ -215,6 +215,11 @@ describe('Favorite genres and the one-time email offer (Liese, Dec 17)', () => {
     expect((await acct.setFavoriteGenres(h.db, b, { genres: ['Mystery'], emails: false })).emailsTurnedOn).toBe(false);
     expect((await acct.account(h.db, b))).toMatchObject({ genreEmailOffer: false, prefs: { digestEmail: false, offerEmail: false } });
     expect((await acct.setFavoriteGenres(h.db, b, { genres: ['Mystery'], emails: true })).emailsTurnedOn).toBe(false);
+    // A member who saved their email choices on purpose is never offered the pre-ticked box.
+    const d = await h.member('d');
+    await acct.setPrefs(h.db, d, { digestEmail: false, offerEmail: false });
+    expect((await acct.account(h.db, d)).genreEmailOffer).toBe(false);
+    expect((await acct.setFavoriteGenres(h.db, d, { genres: ['Mystery'], emails: true })).emailsTurnedOn).toBe(false);
     // No genres chosen yet: still not asked, nothing on.
     expect((await acct.setFavoriteGenres(h.db, c, { genres: [], emails: true })).emailsTurnedOn).toBe(false);
     expect((await acct.account(h.db, c)).genreEmailOffer).toBe(true);

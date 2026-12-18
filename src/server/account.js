@@ -121,6 +121,8 @@ export async function setPrefs(db, memberId, body = {}) {
     if (typeof body[key] === 'boolean') { params.push(body[key]); set.push(`${col} = $${params.length}`); }
   }
   if (body.profilePublic === true && !one(await db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]))?.nickname) throw new ClubError('need_nickname');
+  // A saved email choice is made on purpose, so the genre page never offers to turn these on afterwards.
+  if (typeof body.digestEmail === 'boolean' || typeof body.offerEmail === 'boolean') set.push('genre_email_asked = true');
   if (set.length) await db.query(`UPDATE members SET ${set.join(', ')} WHERE id = $1`, params);
   return { ok: true };
 }

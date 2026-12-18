@@ -193,7 +193,9 @@ export async function emailChoices(db, memberId) {
 export async function setEmailChoices(db, memberId, body = {}) {
   const keys = Object.keys(CHOICES).filter((k) => typeof body[k] === 'boolean');
   if (!keys.length) throw new ClubError('bad_request');
-  await db.query(`UPDATE members SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [memberId, ...keys.map((k) => body[k])]);
+  // Saving a choice here is a choice made on purpose: the genre page won't offer to turn these on later.
+  const touch = keys.some((k) => k === 'digest_email' || k === 'offer_email') ? ', genre_email_asked = true' : '';
+  await db.query(`UPDATE members SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}${touch} WHERE id = $1`, [memberId, ...keys.map((k) => body[k])]);
   return emailChoices(db, memberId);
 }
 
@@ -208,7 +210,7 @@ export async function unblockMyEmail(db, memberId) {
 /** Unsubscribe link from an email: no sign-in needed, the token identifies the member. */
 export async function unsubscribeByToken(db, token, col) {
   if (!/^[0-9a-f-]{36}$/i.test(String(token || '')) || !CHOICES[col]) throw new ClubError('bad_link', 400);
-  const r = one(await db.query(`UPDATE members SET ${col} = false WHERE email_token = $1 RETURNING id`, [token]));
+  const r = one(await db.query(`UPDATE members SET ${col} = false${col === 'digest_email' || col === 'offer_email' ? ', genre_email_asked = true' : ''} WHERE email_token = $1 RETURNING id`, [token]));
   if (!r) throw new ClubError('bad_link', 400);
   return { off: col, label: CHOICES[col] };
 }
@@ -235,7 +237,7 @@ export async function queueDigests(db, now = new Date()) {
        (SELECT count(*)::int FROM wish_offers WHERE member_id = m.id AND status = 'open') AS offers,
        (SELECT count(*)::int FROM messages WHERE to_id = m.id AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden) AS unread,
        (SELECT count(*)::int FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
-         WHERE pc.removed_at IS NULL AND pc.posted_at > $2 AND pc.member_id <> m.id AND w.genre = ANY(m.favorite_genres)) AS fresh
+         WHERE cardinality(m.favorite_genres) > 0 AND pc.removed_at IS NULL AND pc.posted_at > $2 AND pc.member_id <> m.id AND w.genre = ANY(m.favorite_genres)) AS fresh
      FROM members m WHERE m.status = 'active' AND m.digest_email`, [now, new Date(now.getTime() - 86400e3)]);
   let n = 0;
   for (const r of rows) {
