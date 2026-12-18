@@ -71,6 +71,7 @@ export const SAY = {
   not_enough_money: 'You need 99¢ of PBS Money for the Swap Fee. You can add some in the Kiosk.',
   copy_gone: 'Someone got to that copy first. Add it to your Wish List and we’ll offer you the next one.',
   copy_offered: 'That copy is being offered to the next member in line. Add it to your Wish List to save your place.',
+  label_locked: 'This label can’t be voided here. Please ask the team on the Help page for the postage refund.',
   own_copy: 'That copy is on your own Bookshelf.',
   too_late_to_add: 'The first hour is over, so this request has gone to the sender. You can request that book separately.',
   other_sender: 'That book belongs to a different member. Add books from the same member only.',

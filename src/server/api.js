@@ -173,13 +173,13 @@ const ROUTES = [
     return json({ member, glance: await glance(c.db, c.me.id) });
   }],
 
-  ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now, { note: c.body?.note, directed: c.body?.directed !== false }))],
+  ['POST', `/api/books/${ISBN}/order`, 'member', async (c) => json(await orderByIsbn(c.db, c.me.id, isbnOr400(c.m[1]), c.now, { note: c.body?.note }))],
   ['POST', `/api/books/${ISBN}/wish`, 'member', async (c) => json(await svc.wishByIsbn(c.db, c.me.id, c.m[1], { fetch: c.fetch, env: c.env }, c.now))],
   ['POST', `/api/works/${ID}/wish-formats`, 'member', async (c) => json(await ed.setWishFormats(c.db, c.me.id, num(c.m[1]), c.body.formats ?? null))],
   ['POST', `/api/requests/${ID}/address`, 'member', async (c) => json(await viewAddress(c.db, c.me.id, num(c.m[1]), c.now))],
   ['GET', '/api/requests', 'member', async (c) => json(await myRequests(c.db, c.me.id))],
   ['GET', `/api/requests/${ID}/addable`, 'member', async (c) => json(await addableCopies(c.db, c.me.id, num(c.m[1]), c.now))],
-  ['POST', `/api/requests/${ID}/add`, 'member', async (c) => json(await addToRequest(c.db, c.me.id, num(c.m[1]), num(c.body?.copyId), c.now))],
+  ['POST', `/api/requests/${ID}/add`, 'member', async (c) => { if (!c.body?.copyId) throw new ClubError('bad_request'); return json(await addToRequest(c.db, c.me.id, num(c.m[1]), num(c.body.copyId), c.now)); }],
   ['POST', `/api/requests/${ID}/requester-asked-cancel`, 'member', async (c) => json(await senderCancelAtAsk(c.db, c.me.id, num(c.m[1]), c.now))],
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now, null, { note: c.body?.note }))],
   ['POST', `/api/requests/${ID}`, 'member', async (c) => { await assertSenderMaySee(c.db, c.me.id, num(c.m[1]), c.now); return json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note, greatJob: c.body.greatJob })); }],

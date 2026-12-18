@@ -130,6 +130,10 @@ export async function voidLabel(db, memberId, labelId, { env = {}, fetch: fetchF
   if (!l) throw new ClubError('not_found', 404);
   if (num(l.member_id) !== memberId) throw new ClubError('not_yours', 403);
   if (l.status !== 'bought') throw new ClubError('label_used', 409);
+  // A label can't be voided once it earned an Instant Credit, or after the sender canceled at the requester's ask:
+  // members can't cancel printed postage (fraud). The team handles those refunds.
+  const rq = one(await db.query(`SELECT instant_credit_at, canceled_at_requester_ask FROM requests WHERE id = $1`, [l.request_id]));
+  if (rq && (rq.instant_credit_at || rq.canceled_at_requester_ask)) throw new ClubError('label_locked', 409);
   if (l.provider !== 'stand-in') {
     const r = await easypost(env, fetchFn).refund({ shipmentId: l.shipment_ref });
     if (r.refundStatus === 'rejected' || r.refundStatus === 'not_applicable') throw new ClubError('label_used', 409);

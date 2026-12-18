@@ -49,7 +49,7 @@ export async function sendMessage(db, fromId, body = {}, now = new Date()) {
     `INSERT INTO messages (from_id, to_id, request_id, subject, body, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [fromId, toId, requestId, subject, text, now]));
   // A personal message about a request reaches the sender at once, skipping the hour's wait (Liese, Dec 17).
-  if (requestId) await db.query(`UPDATE requests SET sender_sees_at = $2 WHERE id = $1 AND sender_id = $3 AND sender_sees_at > $2`, [requestId, now, toId]);
+  if (requestId) await db.query(`UPDATE requests SET sender_sees_at = $2 WHERE (id = coalesce((SELECT bundle_id FROM requests WHERE id = $1), $1) OR bundle_id = coalesce((SELECT bundle_id FROM requests WHERE id = $1), $1)) AND sender_id = $3 AND sender_sees_at > $2`, [requestId, now, toId]);
   await db.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'new_message', $2)`, [toId, JSON.stringify({ messageId: num(row.id) })]);
   return { messageId: num(row.id) };
 }

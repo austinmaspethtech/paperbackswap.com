@@ -25,9 +25,9 @@ async function answerHours(q, memberIds) {
   const rows = await q.query(
     `SELECT sender_id, avg(extract(epoch FROM (answered - started)) / 3600.0) AS hours FROM (
        SELECT sender_id, coalesce(sender_sees_at, requested_at) AS started,
-              CASE WHEN status = 'declined' THEN closed_at ELSE accepted_at END AS answered,
+              CASE WHEN status = 'declined' THEN closed_at WHEN status = 'expired' AND accepted_at IS NULL THEN coalesce(sender_sees_at, requested_at) + interval '4 days' ELSE accepted_at END AS answered,
               row_number() OVER (PARTITION BY sender_id ORDER BY requested_at DESC) AS n
-       FROM requests WHERE sender_id = ANY($1::bigint[]) AND (accepted_at IS NOT NULL OR status = 'declined')) x
+       FROM requests WHERE sender_id = ANY($1::bigint[]) AND (accepted_at IS NOT NULL OR status = 'declined' OR status = 'expired')) x
      WHERE n <= $2 AND answered IS NOT NULL GROUP BY sender_id`, [memberIds, DIRECTED_DELIVERY.lookbackSends]);
   return Object.fromEntries(rows.map((r) => [num(r.sender_id), Math.max(0, Number(r.hours))]));
 }

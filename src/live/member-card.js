@@ -70,7 +70,7 @@ function sendList(toSend) {
     if (done.has(x.bundleId)) return '';
     done.add(x.bundleId);
     const all = toSend.filter((y) => y.bundleId === x.bundleId);
-    return `<li><strong>${esc(x.to)} asked for ${all.length} books at once.</strong> Answer each one below.<ul class="req-list">${all.map(senderItem).join('')}</ul></li>`;
+    return `<li><strong>${esc(x.to)} asked for ${all.length} books at once.</strong> Each one is listed below.<ul class="req-list">${all.map(senderItem).join('')}</ul></li>`;
   }).join('');
 }
 

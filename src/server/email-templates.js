@@ -152,6 +152,7 @@ export const TEMPLATES = {
     subject: `Your request for ${x.r.title} was canceled`,
     lines: [
       data.why === 'expired' ? `The sender didn’t answer in time, so your request for ${x.r.title} was canceled.`
+        : data.why === 'requester_asked' ? `The sender canceled your request for ${x.r.title} because you asked them to. If you didn’t ask, please tell the team on the Help page.`
         : `The sender couldn’t mail ${x.r.title}, so your request was canceled.`,
       'Your Book Credit is back on your Member Card, along with your Swap Fee or Free Swap if you used one. If the book was on your Wish List it’s back there in its old place, and we’ll offer you the next copy.',
     ],

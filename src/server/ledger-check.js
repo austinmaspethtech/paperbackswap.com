@@ -37,7 +37,7 @@ export const CHECKS = [
   {
     check: 'closed_not_returned',
     about: 'A canceled, declined, expired or lost request didn’t give the credit back exactly once',
-    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status NOT IN ${OPEN} AND status NOT IN ${PAID} AND (returned <> credits_held OR paid <> 0 OR instant NOT IN (0, credits_held))`,
+    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status NOT IN ${OPEN} AND status NOT IN ${PAID} AND (returned <> credits_held OR paid <> 0 OR instant NOT IN (0, credits_held) OR (instant <> 0 AND status <> 'lost'))`,
   },
   {
     check: 'negative_balance',

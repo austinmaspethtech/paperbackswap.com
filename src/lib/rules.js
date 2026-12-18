@@ -55,7 +55,7 @@ export function zipGap(a, b) {
 export function rankSenders(candidates, requesterZip) {
   const band = (v, cuts) => { const i = cuts.findIndex((c) => v <= c); return i === -1 ? cuts.length : i; };
   const key = (c) => {
-    const share = c.sends > 0 ? c.good / c.sends : 1; // no record yet is neutral, not poor
+    const share = c.sends > 0 ? c.good / c.sends : 0.9; // no record yet: not poor, but behind a proven good record
     const poor = c.sends >= DIRECTED_DELIVERY.poorMinSends && share < DIRECTED_DELIVERY.poorShare;
     return [poor ? 1 : 0, band(zipGap(requesterZip, c.zip), DIRECTED_DELIVERY.zipBands), c.answerHours == null ? DIRECTED_DELIVERY.answerHourBands.length : band(c.answerHours, DIRECTED_DELIVERY.answerHourBands), -share];
   };

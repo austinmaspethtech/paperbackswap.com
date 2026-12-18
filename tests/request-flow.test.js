@@ -4,6 +4,8 @@ import { freshDb } from './helpers/pgdb.js';
 import { rankSenders, zipGap, sendingRecord } from '../src/lib/rules.js';
 import { orderByIsbn, requestCopy, moveRequestTo, addToRequest, addableCopies, senderCancelAtAsk, arrivedLate } from '../src/server/club.js';
 import { myRequests } from '../src/server/member.js';
+import { voidLabel } from '../src/server/postage.js';
+import { sendMessage } from '../src/server/messages.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
 
 let h;
@@ -33,7 +35,7 @@ describe('rules: ranking', () => {
   it('puts nearer, quicker, better senders first and poor records last', () => {
     const c = (id, zip, answerHours, sends, good) => ({ id, postedAt: '2026-01-01', zip, answerHours, sends, good });
     const order = rankSenders([c(1, '10001', 2, 20, 20), c(2, '45410', 60, 20, 18), c(3, '45420', 10, 10, 4), c(4, '45411', 10, 20, 20), c(5, '45412', 30, 0, 0)], '45402').map((x) => x.id);
-    expect(order).toEqual([4, 5, 2, 1, 3]); // 4 and 5 near; 4 quicker; 2 near but slow; 1 far; 3 near but a poor record, last
+    expect(order).toEqual([4, 5, 2, 1, 3]); // 4 near and quick; 5 near, 30h, no record yet; 2 near but slow; 1 far; 3 near but a poor record, last
   });
   it('a record is good at 10 sends and 95 percent', () => {
     expect(sendingRecord({ sends: 10, good: 10 }).goodRecord).toBe(true);
@@ -60,12 +62,13 @@ describe('Directed Delivery', () => {
     expect(Number(r.sender_id)).toBe(near);
     expect(Number(r.copy_id)).toBe(nearCopy);
   });
-  it('a far sender with a poor record loses to a nearer one with none; a good record wins a tie of distance', async () => {
-    const { reader, near, w } = await shelves();
+  it('a nearer sender with a poor record loses to a farther one with a clean record', async () => {
+    const { reader, near, far, w } = await shelves();
     await history(near, 2, 4); // near is poor now
     const out = await orderByIsbn(h.db, reader, w.isbn, T0);
     const [r] = await h.db.query(`SELECT sender_id FROM requests WHERE id = $1`, [out.requestId]);
     expect(Number(r.sender_id)).not.toBe(near);
+    expect(Number(r.sender_id)).toBe(far);
   });
   it('quicker answers win between two equally near senders', async () => {
     const reader = await h.member('reader2', { credits: 3, level: 'limited', freeSwaps: 3 }); await address(reader, '45402');
@@ -217,5 +220,48 @@ describe('"the requester asked me to cancel"', () => {
     const { reader, requestId } = await accepted();
     await h.db.query(`UPDATE requests SET address_viewed_at = $2 WHERE id = $1`, [requestId, at(0, 3)]);
     await expect(moveRequestTo(h.db, reader, requestId, 'canceled_by_requester', at(1))).rejects.toEqual(err('address_printed'));
+  });
+});
+
+describe('review fixes', () => {
+  it('a label that earned an Instant Credit cannot be voided for the postage money', async () => {
+    const sender = await h.member('vsender', { moneyCents: 2000 }); const reader = await h.member('vreader', { credits: 2 }); await address(reader);
+    await history(sender, 10);
+    const w = await h.work('Void Book'); const copy = await h.post(sender, w.isbn);
+    const { requestId } = await requestCopy(h.db, reader, copy, T0);
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(0, 2));
+    await label(requestId, sender);
+    await moveRequestTo(h.db, sender, requestId, 'mailed', at(1));
+    const [l] = await h.db.query(`SELECT id FROM postage_labels WHERE request_id = $1`, [requestId]);
+    await expect(voidLabel(h.db, sender, Number(l.id), { now: at(1) })).rejects.toEqual(err('label_locked'));
+  });
+  it('after "asked me to cancel", the requester is emailed and the sender is not; the label stays locked', async () => {
+    const sender = await h.member('esender', { moneyCents: 2000 }); const reader = await h.member('ereader', { credits: 1 }); await address(reader);
+    const w = await h.work('Email Book'); const copy = await h.post(sender, w.isbn);
+    const { requestId } = await requestCopy(h.db, reader, copy, T0);
+    await moveRequestTo(h.db, sender, requestId, 'accepted', at(0, 2));
+    await label(requestId, sender);
+    await senderCancelAtAsk(h.db, sender, requestId, at(1));
+    expect((await h.lastMail(reader, 'request_canceled')).why).toBe('requester_asked');
+    expect(await h.lastMail(sender, 'request_withdrawn')).toBeNull();
+    const [l] = await h.db.query(`SELECT id FROM postage_labels WHERE request_id = $1`, [requestId]);
+    await expect(voidLabel(h.db, sender, Number(l.id), { now: at(1) })).rejects.toEqual(err('label_locked'));
+  });
+  it('a personal message about one request of a bundle shows the whole bundle to the sender', async () => {
+    const sender = await h.member('msender'); const reader = await h.member('mreader', { credits: 3 }); await address(reader);
+    const a = await h.work('Bundle A'); const b = await h.work('Bundle B');
+    const ca = await h.post(sender, a.isbn); const cb = await h.post(sender, b.isbn);
+    const { requestId } = await requestCopy(h.db, reader, ca, T0);
+    const second = await addToRequest(h.db, reader, requestId, cb, at(0, 0.2));
+    await sendMessage(h.db, reader, { requestId: second.requestId, subject: 'Hi', body: 'Hello' }, at(0, 0.5));
+    expect((await myRequests(h.db, sender, at(0, 0.6))).toSend).toHaveLength(2);
+  });
+  it('the nightly check flags an Instant Credit on a request that is not mailed or lost', async () => {
+    const sender = await h.member('lsender'); const reader = await h.member('lreader', { credits: 1 }); await address(reader);
+    const w = await h.work('Ledger Book'); const copy = await h.post(sender, w.isbn);
+    const { requestId } = await requestCopy(h.db, reader, copy, T0);
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, 'credit', 1, 'instant_credit', $2)`, [sender, requestId]);
+    const out = await ledgerCheck(h.db, at(1), { notify: false });
+    expect(JSON.stringify(out)).toContain('open_request_already_settled');
   });
 });
