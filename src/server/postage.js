@@ -139,6 +139,9 @@ export async function voidLabel(db, memberId, labelId, { env = {}, fetch: fetchF
     if (r.refundStatus === 'rejected' || r.refundStatus === 'not_applicable') throw new ClubError('label_used', 409);
   }
   await db.tx(async (t) => {
+    // Lock the request first so a void and a "mark mailed" can't both win (Instant Credit).
+    const lock = one(await t.query(`SELECT instant_credit_at, canceled_at_requester_ask FROM requests WHERE id = $1 FOR UPDATE`, [l.request_id]));
+    if (lock && (lock.instant_credit_at || lock.canceled_at_requester_ask)) throw new ClubError('label_locked', 409);
     const again = one(await t.query(`UPDATE postage_labels SET status = 'void', voided_at = $2 WHERE id = $1 AND status = 'bought' RETURNING id`, [labelId, now]));
     if (!again) throw new ClubError('label_used', 409);
     const ref = `label:${labelId}:void`;

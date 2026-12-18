@@ -264,4 +264,12 @@ describe('review fixes', () => {
     const out = await ledgerCheck(h.db, at(1), { notify: false });
     expect(JSON.stringify(out)).toContain('open_request_already_settled');
   });
+  it('flags an Instant Credit on a canceled request', async () => {
+    const sender = await h.member('xsender'); const reader = await h.member('xreader', { credits: 1 }); await address(reader);
+    const w = await h.work('Canceled Instant'); const copy = await h.post(sender, w.isbn);
+    const { requestId } = await requestCopy(h.db, reader, copy, T0);
+    await moveRequestTo(h.db, reader, requestId, 'canceled_by_requester', at(0, 0.5));
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, 'credit', 1, 'instant_credit', $2)`, [sender, requestId]);
+    expect(JSON.stringify(await ledgerCheck(h.db, at(1), { notify: false }))).toContain('closed_not_returned');
+  });
 });
