@@ -90,6 +90,27 @@ me().then(async (m) => {
       });
     }
   }
+  // Instant Credit switch and what the member's record looks like.
+  const instantPanel = $('[data-instant-panel]');
+  if (instantPanel) {
+    const a = await api('account');
+    if (a.ok && a.data.instantCredit) {
+      let { on } = a.data.instantCredit;
+      const rec = a.data.instantCredit;
+      const showInstant = () => {
+        const earned = rec.goodRecord ? 'Your sending record is good, so it applies to you.' : `You’re not there yet: ${rec.sends} sent so far${rec.sends ? `, ${rec.good} arrived with no trouble` : ''}. It starts once you have ${rec.minSends} sent and 95 out of 100 arrive well.`;
+        $('[data-instant-status]').textContent = `Instant Credit is ${on ? 'on' : 'off'}. ${earned}`;
+        $('[data-instant-toggle]').textContent = on ? 'Turn Instant Credit off' : 'Turn Instant Credit on';
+      };
+      instantPanel.hidden = false;
+      showInstant();
+      $('[data-instant-toggle]').addEventListener('click', async () => {
+        const r = await api('account/instant-credit', { method: 'POST', body: { on: !on } });
+        if (!r.ok) { $('[data-instant-status]').textContent = say(r); return; }
+        on = r.data.instantCredit; showInstant();
+      });
+    }
+  }
   $('[data-shelf]').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-take-down]');
     if (!b) return;

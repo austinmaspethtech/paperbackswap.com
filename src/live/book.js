@@ -105,9 +105,10 @@ export async function liveBook({ isbn, title, audio = false }) {
 
   // Order: a confirm step first, naming the member who'll mail it.
   orderBtn.addEventListener('click', () => {
-    const who = st.holders[0]?.name || 'The member who has it';
+    const directed = m?.member?.level === 'standard' || m?.member?.level === 'limited';
+    const who = directed ? 'your sender' : (st.holders[0]?.name || 'The member who has it');
     msg.dataset.keep = '1';
-    msg.innerHTML = `<div class="confirm"><p>Request <em>${esc(title)}</em> for ${plural(cost, 'Book Credit')}? ${esc(who)} will be asked to mail it.</p>
+    msg.innerHTML = `<div class="confirm"><p>Request <em>${esc(title)}</em> for ${plural(cost, 'Book Credit')}? ${directed ? 'Directed Delivery will choose the closest, quickest sender with the best record, and ask them to mail it.' : `${esc(who)} will be asked to mail it.`}</p>
       <p><label for="req-note">A note for ${esc(who)} (optional)</label><br><textarea id="req-note" rows="2" maxlength="500" style="width:100%" placeholder="Say hello, or anything they should know"></textarea></p>
       <p><button type="button" class="btn btn-primary" data-yes>Yes, request it</button> <button type="button" class="btn btn-plain" data-no>Not yet</button></p></div>`;
     msg.querySelector('[data-yes]').focus();
@@ -139,7 +140,8 @@ export async function liveBook({ isbn, title, audio = false }) {
     if (e.target.closest('[data-wish-anyway]')) { await wish(); return; }
     if (!e.target.closest('[data-yes]')) return;
     e.target.disabled = true;
-    const who = st.holders[0]?.name || 'The member who has it';
+    const directed = m?.member?.level === 'standard' || m?.member?.level === 'limited';
+    const who = directed ? 'Your sender' : (st.holders[0]?.name || 'The member who has it');
     const r = await api(`books/${isbn}/order`, { method: 'POST', body: { note: $('#req-note')?.value.trim() || undefined } });
     msg.innerHTML = r.ok ? `Requested. ${esc(who)} has 4 days to say yes, and we’ll tell you when it’s on its way. <a href="${root()}member-card/index.html">See it on your Member Card</a>.` : esc(say(r));
     draw();

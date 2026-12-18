@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 18: Request flow (Directed Delivery, Instant Credit, add books, sender "asked me to cancel")
+Built on `claude/project-thread-awc4t7`, migration 028; rules and numbers in `decisions.md` (2026-12-18). Try it: as a Standard member order a book several members have (it goes to the nearest quick sender); on Member Card, "Add another book from X" within the first hour; as a sender, "X asked me to cancel this" on a request; on My Bookshelf, the Instant Credit switch. Everything in test mode. Tests in `tests/request-flow.test.js`.
+
 ## Dec 17: Live Swap Map on Home
 A small Live Swap Map card now sits in "This week at the club" on Home (sample and live). The whole card opens `/swap-map/`. Same rules: states only, 3+ hours late, opt-outs honored (all server-side in `/api/swap-map`). Reviewed by Fable, one duplicate-card bug fixed.
 

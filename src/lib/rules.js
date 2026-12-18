@@ -29,6 +29,43 @@ export const REQUEST_DELAY_MINUTES = 60;
 // system action date nears, reminder emails go out and (no login) the system marks it received.
 export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2], minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
 
+// Instant (guaranteed) Credit: a sender who prints PBS Printable Postage and has the feature on is credited when the book
+// is marked mailed, even if it is lost later. Only for senders with a good sending record. The numbers are the builder's
+// guesses until Liese says what counts as good: docs/questions.md.
+export const INSTANT_CREDIT = { minSends: 10, minGoodShare: 0.95 };
+// Directed Delivery (Standard and Limited): the request goes to the closest, quickest-to-answer sender with the best record.
+export const DIRECTED_DELIVERY = { levels: ['standard', 'limited'], poorShare: 0.8, poorMinSends: 5, zipBands: [10, 30, 100], answerHourBands: [24, 48], lookbackSends: 20 };
+
+/** A sender's record from counts of their finished sends: good = arrived with no problem. */
+export function sendingRecord({ sends = 0, good = 0 } = {}) {
+  const share = sends > 0 ? good / sends : null;
+  return { sends, good, share, goodRecord: sends >= INSTANT_CREDIT.minSends && share >= INSTANT_CREDIT.minGoodShare };
+}
+
+/** Distance between two ZIP codes, as a rough 0-999 number: the gap between their first three digits. ZIP3 numbers run
+ *  roughly west to east, so this is an approximation until a ZIP-to-location table is added. A missing or military ZIP is far. */
+export function zipGap(a, b) {
+  const z = (v) => (/^\d{5}/.test(String(v ?? '')) ? Number(String(v).slice(0, 3)) : null);
+  const x = z(a); const y = z(b);
+  return x === null || y === null ? 999 : Math.abs(x - y);
+}
+
+/** Put copies in the order Directed Delivery tries them. Each candidate: { id, postedAt, zip, answerHours (or null), sends, good }.
+ *  Poor-record senders go last; then nearer ZIP band, then quicker answers, then better record, then who posted first. */
+export function rankSenders(candidates, requesterZip) {
+  const band = (v, cuts) => { const i = cuts.findIndex((c) => v <= c); return i === -1 ? cuts.length : i; };
+  const key = (c) => {
+    const share = c.sends > 0 ? c.good / c.sends : 1; // no record yet is neutral, not poor
+    const poor = c.sends >= DIRECTED_DELIVERY.poorMinSends && share < DIRECTED_DELIVERY.poorShare;
+    return [poor ? 1 : 0, band(zipGap(requesterZip, c.zip), DIRECTED_DELIVERY.zipBands), c.answerHours == null ? DIRECTED_DELIVERY.answerHourBands.length : band(c.answerHours, DIRECTED_DELIVERY.answerHourBands), -share];
+  };
+  return [...candidates].sort((a, b) => {
+    const ka = key(a); const kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return new Date(a.postedAt) - new Date(b.postedAt) || a.id - b.id;
+  });
+}
+
 export const DEADLINES = {
   respondDays: 4, // sender has 4 full days to accept (FAQ 257)
   mailByDaysAfterAccept: 5,

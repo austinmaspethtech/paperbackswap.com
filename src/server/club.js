@@ -2,7 +2,8 @@
 // the member's row is locked, balances are read from the ledger, the pure rules in
 // src/lib/ledger.js decide, and the new rows and ledger entries are written together.
 import { openRequest, moveRequest, overdue, systemActionDate } from '../lib/ledger.js';
-import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER } from '../lib/rules.js';
+import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER, DIRECTED_DELIVERY } from '../lib/rules.js';
+import { sendingRecords, directedOrder } from './senders.js';
 import { ClubError, one, num } from './db.js';
 import { maybeGiveWelcomeCredits } from './rewards.js';
 
@@ -55,7 +56,7 @@ async function writeEntries(t, entries, requestId) {
 const lockMember = (t, id) => t.query(`SELECT id FROM members WHERE id = $1 AND status = 'active' FOR UPDATE`, [id]).then(one);
 
 /** Order a posted copy. Used directly from a book page and when a Wish List offer is accepted. */
-export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null, { note = null } = {}) {
+export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = null, { note = null, addTo = null } = {}) {
   const freedCopies = [];
   const run = async (t) => {
     if (!(await lockMember(t, memberId))) throw new ClubError('not_a_member', 403);
@@ -70,13 +71,28 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
     const offer = one(await t.query(`SELECT id, member_id FROM wish_offers WHERE copy_id = $1 AND status = 'open'`, [copyId]));
     if (offer && num(offer.member_id) !== memberId) throw new ClubError('copy_offered', 409);
 
+    // Adding to a request in its first hour: same sender, same hidden hour, and the sender sees them together.
+    let bundle = null;
+    let sees = new Date(now.getTime() + REQUEST_DELAY_MINUTES * 60000);
+    if (addTo) {
+      const first = one(await t.query(`SELECT id, bundle_id, sender_id, sender_sees_at, status, requester_id FROM requests WHERE id = $1 FOR UPDATE`, [addTo]));
+      if (!first || num(first.requester_id) !== memberId) throw new ClubError('not_found', 404);
+      if (first.status !== 'requested' || !first.sender_sees_at || new Date(first.sender_sees_at) <= now) throw new ClubError('too_late_to_add', 409);
+      if (num(first.sender_id) !== num(copy.member_id)) throw new ClubError('other_sender', 409);
+      const dup = one(await t.query(
+        `SELECT 1 FROM requests r JOIN posted_copies p ON p.id = r.copy_id JOIN editions e ON e.isbn = p.isbn
+         WHERE r.requester_id = $1 AND e.work_id = $2 AND r.status IN ${OPEN_SQL}`, [memberId, copy.work_id]));
+      if (dup) throw new ClubError('already_requested', 409);
+      bundle = num(first.bundle_id ?? first.id);
+      sees = new Date(first.sender_sees_at);
+    }
     const membership = await membershipOf(t, memberId, now);
     let plan;
     try { plan = openRequest({ requestId: null, requesterId: memberId, book: { format: copy.format === 'audio_cd' ? 'Audio CD' : 'Paperback' }, membership, balances: await balances(t, memberId) }); }
     catch (e) { throw new ClubError(e.message); } // not_enough_credits, not_enough_money
     const req = one(await t.query(
-      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at, requester_note, sender_sees_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [copyId, memberId, copy.member_id, plan.credits, now, cleanNote(note), new Date(now.getTime() + REQUEST_DELAY_MINUTES * 60000)]));
+      `INSERT INTO requests (copy_id, requester_id, sender_id, credits_held, requested_at, requester_note, sender_sees_at, bundle_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [copyId, memberId, copy.member_id, plan.credits, now, cleanNote(note), sees, bundle]));
     await writeEntries(t, plan.entries, req.id);
     if (offer) await t.query(`UPDATE wish_offers SET status = 'accepted', responded_at = $2 WHERE id = $1`, [offer.id, now]);
     // Any other open offer of this book to the same member closes: they've ordered it. The copy goes to the next in line.
@@ -87,7 +103,7 @@ export async function requestCopy(db, memberId, copyId, now = new Date(), t0 = n
        RETURNING o.copy_id`, [memberId, copy.work_id, now, copyId]);
     freedCopies.push(...others.map((o) => num(o.copy_id)));
     await t.query(`DELETE FROM wishes WHERE member_id = $1 AND work_id = $2`, [memberId, copy.work_id]);
-    return { requestId: num(req.id), credits: plan.credits };
+    return { requestId: num(req.id), credits: plan.credits, bundleId: bundle };
   };
   if (t0) return run(t0); // inside offerCopy's transaction: nothing else to close
   const out = await db.tx(run);
@@ -111,16 +127,22 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     const r = one(await t.query(`SELECT r.*, pc.isbn FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id WHERE r.id = $1 FOR UPDATE OF r`, [requestId]));
     if (!r) throw new ClubError('not_found', 404);
     const req = { id: num(r.id), requesterId: num(r.requester_id), senderId: num(r.sender_id), creditsHeld: r.credits_held, status: r.status };
-    const allowed = actor === 'system' ? (role === 'system' || (to === 'received' && extra.systemReceived === true)) : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId);
+    // A sender may cancel because the requester asked them to; it works like staff's requestor cancel (Liese's idea, Dec 17).
+    const askedCancel = extra.requesterAsked === true && to === 'canceled_by_requester' && actor === req.senderId;
+    const allowed = askedCancel || (actor === 'system' ? (role === 'system' || (to === 'received' && extra.systemReceived === true)) : (role === 'sender' && actor === req.senderId) || (role === 'requester' && actor === req.requesterId));
     if (!allowed) throw new ClubError('not_yours', 403);
     senderId = req.senderId;
     // Once the sender has opened or printed the address the requester can't cancel: the book may already be in the mail
     // (Liese, Dec 17). Staff can still cancel for them.
-    if (to === 'canceled_by_requester' && r.address_viewed_at && !extra.staff) throw new ClubError('address_printed', 409);
+    if (to === 'canceled_by_requester' && r.address_viewed_at && !extra.staff && !askedCancel) throw new ClubError('address_printed', 409);
     let plan;
     try { plan = moveRequest(req, to); } catch { throw new ClubError('bad_status', 409); }
+    // The sender was already credited when the book was marked mailed (Instant Credit): arrival pays nothing more,
+    // and a lost book never takes that credit back.
+    if (r.instant_credit_at) plan.entries = plan.entries.filter((e) => e.reason !== 'mailed_credit');
 
     const set = { status: to };
+    if (askedCancel) set.canceled_at_requester_ask = true;
     if (to === 'accepted') { set.accepted_at = now; set.mail_by = dayStr(addDays(now, DEADLINES.mailByDaysAfterAccept)); }
     if (to === 'received' && extra.systemReceived) set.received_by_system = true;
     if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); if (cleanNote(extra.note)) set.mail_note = cleanNote(extra.note); }
@@ -128,6 +150,10 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     const cols = Object.keys(set);
     await t.query(`UPDATE requests SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [req.id, ...cols.map((c) => set[c])]);
     await writeEntries(t, plan.entries, req.id);
+    if (to === 'mailed' && (await instantCreditEarned(t, r))) {
+      await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, 'credit', $2, 'instant_credit', $3)`, [req.senderId, r.credits_held, req.id]);
+      await t.query(`UPDATE requests SET instant_credit_at = $2 WHERE id = $1`, [req.id, now]);
+    }
 
     if (to === 'received_with_problem') {
       const what = PROBLEMS[extra.problem] || PROBLEMS.other;
@@ -181,6 +207,15 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
   return { status: to };
 }
 
+/** Instant Credit: the sender has the feature on, printed PBS postage for this request, and has a good sending record. */
+async function instantCreditEarned(t, r) {
+  const s = one(await t.query(`SELECT instant_credit_on FROM members WHERE id = $1`, [r.sender_id]));
+  if (!s?.instant_credit_on) return false;
+  const label = one(await t.query(`SELECT 1 FROM postage_labels WHERE request_id = $1 AND status IN ('bought', 'in_transit', 'delivered')`, [r.id]));
+  if (!label) return false;
+  return (await sendingRecords(t, [num(r.sender_id)]))[num(r.sender_id)].goodRecord;
+}
+
 // A swap that ended without the book arriving, but the sender may have mailed it.
 export const LATE_OK = ['lost', 'expired', 'canceled_by_requester', 'canceled_by_sender'];
 export const LATE_DAYS = 180;
@@ -202,7 +237,8 @@ export async function arrivedLate(db, memberId, requestId, now = new Date(), { p
     await t.query(`UPDATE requests SET status = $2, arrived_late_at = $3, great_job = $4 WHERE id = $1`, [requestId, to, now, greatJob === true]);
     await writeEntries(t, [
       { memberId, kind: 'credit', amount: -r.credits_held, reason: 'late_arrival' },
-      { memberId: num(r.sender_id), kind: 'credit', amount: r.credits_held, reason: 'mailed_credit' },
+      // An Instant Credit was kept when the book was lost, so the sender isn't paid twice.
+      ...(r.instant_credit_at ? [] : [{ memberId: num(r.sender_id), kind: 'credit', amount: r.credits_held, reason: 'mailed_credit' }]),
     ], requestId);
     if (problem) {
       const what = PROBLEMS[problem] || PROBLEMS.other;
@@ -479,16 +515,63 @@ export async function bookStatus(db, memberId, isbn) {
   };
 }
 
-/** Order the first free copy of this book that isn't the member's own. */
-export async function orderByIsbn(db, memberId, isbn, now = new Date(), { note = null } = {}) {
+/** Directed Delivery is for Standard and Limited members (club rules: Standard yes, Limited yes, A la Carte no). */
+export const directedFor = (level) => DIRECTED_DELIVERY.levels.includes(level);
+
+/**
+ * Order a free copy of this book that isn't the member's own. Standard and Limited members get Directed Delivery: the
+ * request goes to the closest, quickest-to-answer sender with the best sending record. A la Carte (or `directed: false`)
+ * gets the copy posted first.
+ */
+export async function orderByIsbn(db, memberId, isbn, now = new Date(), { note = null, directed = true } = {}) {
   const workId = await workForIsbn(db, isbn);
   if (!workId) throw new ClubError('copy_gone', 409);
   const free = await db.query(
-    `SELECT pc.id FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
+    `SELECT pc.id, pc.member_id, pc.posted_at FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn
      WHERE e.work_id = $1 AND pc.removed_at IS NULL AND pc.member_id <> $2 AND ${SENDER_OK}
        AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.copy_id = pc.id AND r.status IN ${OPEN_SQL})
        AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)
-     ORDER BY pc.posted_at, pc.id LIMIT 1`, [workId, memberId]);
+     ORDER BY pc.posted_at, pc.id`, [workId, memberId]);
   if (!free.length) throw new ClubError('copy_gone', 409);
-  return requestCopy(db, memberId, num(free[0].id), now, null, { note });
+  const useDirected = directed !== false && directedFor(await membershipOf(db, memberId, now));
+  const order = useDirected ? await directedOrder(db, free, memberId) : [num(free[0].id)];
+  const out = await requestCopy(db, memberId, order[0], now, null, { note });
+  return { ...out, directed: useDirected };
+}
+
+/** Books the same sender has free, that a member can still add to a request in its first hour. */
+export async function addableCopies(db, memberId, requestId, now = new Date()) {
+  const r = one(await db.query(`SELECT sender_id, status, sender_sees_at FROM requests WHERE id = $1 AND requester_id = $2`, [requestId, memberId]));
+  if (!r) throw new ClubError('not_found', 404);
+  if (r.status !== 'requested' || !r.sender_sees_at || new Date(r.sender_sees_at) <= now) return { open: false, until: null, copies: [] };
+  const rows = await db.query(
+    `SELECT pc.id, w.title, w.author, e.format FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE pc.member_id = $1 AND pc.removed_at IS NULL AND ${SENDER_OK}
+       AND NOT EXISTS (SELECT 1 FROM requests q WHERE q.copy_id = pc.id AND q.status IN ${OPEN_SQL})
+       AND NOT EXISTS (SELECT 1 FROM wish_offers o WHERE o.copy_id = pc.id AND o.status = 'open' AND o.member_id <> $2)
+       AND NOT EXISTS (SELECT 1 FROM requests m JOIN posted_copies mp ON mp.id = m.copy_id JOIN editions me ON me.isbn = mp.isbn
+                       WHERE m.requester_id = $2 AND me.work_id = e.work_id AND m.status IN ${OPEN_SQL})
+     ORDER BY w.title LIMIT 50`, [r.sender_id, memberId]);
+  return { open: true, until: new Date(r.sender_sees_at).toISOString(), copies: rows.map((c) => ({ id: num(c.id), title: c.title, author: c.author, format: c.format })) };
+}
+
+/** Add another of the same sender's books to a request still inside its first hour. */
+export async function addToRequest(db, memberId, requestId, copyId, now = new Date()) {
+  return requestCopy(db, memberId, copyId, now, null, { addTo: requestId });
+}
+
+/**
+ * "The requester asked me to cancel this" (Liese's idea): the sender cancels for them. Like staff's requestor cancel, the
+ * book stays on the sender's shelf and the request is canceled. Only before the book is mailed. If postage was printed for
+ * it, the reply says so: printed postage can't be canceled by a member (fraud), so the sender asks the team for the refund.
+ */
+export async function senderCancelAtAsk(db, senderId, requestId, now = new Date()) {
+  const own = one(await db.query(`SELECT sender_id FROM requests WHERE id = $1`, [requestId]));
+  if (!own) throw new ClubError('not_found', 404);
+  if (num(own.sender_id) !== senderId) throw new ClubError('not_yours', 403);
+  await assertSenderMaySee(db, senderId, requestId, now);
+  const label = one(await db.query(
+    `SELECT 1 FROM postage_labels l JOIN requests r ON r.id = l.request_id WHERE l.request_id = $1 AND r.sender_id = $2 AND l.status IN ('bought', 'in_transit', 'delivered', 'void_requested')`, [requestId, senderId]));
+  const out = await moveRequestTo(db, senderId, requestId, 'canceled_by_requester', now, { requesterAsked: true });
+  return { ...out, printedPostage: !!label };
 }

@@ -3,6 +3,8 @@
 import { ClubError, one, num } from './db.js';
 import { balances, membershipOf, offerCopy, availableCopies, LATE_OK, LATE_DAYS } from './club.js';
 import { ensureWork } from './services.js';
+import { sendingRecords } from './senders.js';
+import { INSTANT_CREDIT } from '../lib/rules.js';
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -16,7 +18,7 @@ const MILITARY = new Set(['AA', 'AE', 'AP']);
 
 export async function account(db, memberId, now = new Date()) {
   const m = one(await db.query(
-    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, digest_email, offer_email, honor_roll, profile_public
+    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, instant_credit_on, digest_email, offer_email, honor_roll, profile_public
      FROM members WHERE id = $1`, [memberId]));
   if (!m) throw new ClubError('not_found', 404);
   const a = one(await db.query(`SELECT line1, line2, city, state, zip, military FROM member_addresses WHERE member_id = $1`, [memberId]));
@@ -24,6 +26,7 @@ export async function account(db, memberId, now = new Date()) {
   return {
     email: m.email, firstName: m.first_name, lastName: m.last_name, nickname: m.nickname, joinedOn: day(m.joined_on),
     vacation: m.vacation_hold, vacationSince: iso(m.vacation_since), shelfHold: m.shelf_hold,
+    instantCredit: { on: m.instant_credit_on, ...(await sendingRecords(db, [memberId]))[memberId], minSends: INSTANT_CREDIT.minSends, minGoodShare: INSTANT_CREDIT.minGoodShare },
     prefs: { digestEmail: m.digest_email, offerEmail: m.offer_email, honorRoll: m.honor_roll, profilePublic: m.profile_public },
     address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, zip: a.zip, military: a.military } : null,
     membership: { level: await membershipOf(db, memberId, now), endsOn: ms?.ends_on ? day(ms.ends_on) : null },
@@ -130,6 +133,13 @@ async function offerShelf(db, memberId, now) {
   return offered;
 }
 
+/** Instant Credit on or off for this sender (Dec 18). It only applies to books mailed with PBS Printable Postage. */
+export async function setInstantCredit(db, memberId, on) {
+  const r = one(await db.query(`UPDATE members SET instant_credit_on = $2 WHERE id = $1 AND status = 'active' RETURNING instant_credit_on`, [memberId, !!on]));
+  if (!r) throw new ClubError('not_a_member', 403);
+  return { instantCredit: r.instant_credit_on };
+}
+
 /** Launch list C24: pause only the Bookshelf. Wish List offers keep coming. */
 export async function setShelfHold(db, memberId, on, now = new Date()) {
   const r = one(await db.query(`UPDATE members SET shelf_hold = $2 WHERE id = $1 AND status = 'active' RETURNING vacation_hold`, [memberId, !!on]));
@@ -146,6 +156,7 @@ const REASON = {
   request_return: 'Request closed, credit returned',
   late_arrival: 'Book arrived after all',
   mailed_credit: 'Book you mailed arrived',
+  instant_credit: 'Instant Credit: you mailed a book with Printable Postage',
   swap_fee: 'Swap Fee',
   free_swap_used: 'Free Swap used',
   purchase: 'Kiosk purchase',

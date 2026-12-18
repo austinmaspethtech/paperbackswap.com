@@ -15,7 +15,8 @@ const day = (d) => (d ? (typeof d === 'string' ? d.slice(0, 10) : new Date(d).to
 /** Requests to answer and mail (as sender) and books on the way (as requester). */
 export async function myRequests(db, memberId, now = new Date()) {
   const rows = await db.query(
-    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held, r.requester_note, r.mail_note, r.sender_sees_at, r.address_viewed_at,
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.accepted_at, r.mail_by, r.mailed_at, r.tracking, r.credits_held, r.requester_note, r.mail_note, r.sender_sees_at, r.address_viewed_at, r.bundle_id, r.instant_credit_at,
+            EXISTS (SELECT 1 FROM postage_labels pl WHERE pl.request_id = r.id AND pl.status IN ('bought', 'in_transit', 'delivered', 'void_requested')) AS has_label,
             w.title, w.author, e.isbn,
             rq.first_name AS rq_first, rq.nickname AS rq_nick, sd.first_name AS sd_first, sd.nickname AS sd_nick,
             rq.want_smoke_free, rq.want_pet_free, rq.condition_note, sd.home_smoke_free, sd.home_pet_free,
@@ -38,14 +39,14 @@ export async function myRequests(db, memberId, now = new Date()) {
   const toMe = [];
   for (const r of rows) {
     if (hidden(r)) continue;
-    const base = { id: num(r.id), status: r.status, title: r.title, author: r.author, isbn: r.isbn, requestedAt: iso(r.requested_at), requesterNote: r.requester_note, mailNote: r.mail_note };
+    const base = { id: num(r.id), status: r.status, title: r.title, author: r.author, isbn: r.isbn, requestedAt: iso(r.requested_at), requesterNote: r.requester_note, mailNote: r.mail_note, bundleId: num(r.bundle_id ?? r.id) };
     if (num(r.sender_id) === memberId) {
       toSend.push({
         ...base, to: name(r, 'rq'),
         answerBy: iso(new Date(new Date(r.requested_at).getTime() + DEADLINES.respondDays * 864e5)),
         mailBy: day(r.mail_by), mailedAt: iso(r.mailed_at), tracking: r.tracking,
         wants: describeHome({ want_smoke_free: r.want_smoke_free, want_pet_free: r.want_pet_free, condition_note: r.condition_note }),
-        addressHidden: r.status === 'accepted' && !r.address_viewed_at,
+        addressHidden: r.status === 'accepted' && !r.address_viewed_at, instantCredit: !!r.instant_credit_at, printedPostage: !!r.has_label,
         shipTo: r.line1 ? { name: r.ship_name, line1: r.line1, line2: r.line2, city: r.city, state: r.state, zip: r.zip } : null,
       });
     } else {

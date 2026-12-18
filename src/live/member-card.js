@@ -25,15 +25,17 @@ const PROBLEMS = [
 const DONE = {
   accepted: (x) => `Thank you. Open ${x.to}’s address below when you’re ready to mail it, by ${when(x.mailBy) || 'the date shown'}.`,
   declined: (x) => `Got it. ${x.to}’s Book Credit has gone back to them, and the next member in line will be offered a copy.`,
-  mailed: (x) => `Thank you. ${x.to} has been told it’s on the way. You’ll earn your Book Credit when it arrives.`,
+  mailed: (x) => `Thank you. ${x.to} has been told it’s on the way. ${x.instantCredit ? 'Your Book Credit is on your card already: that’s Instant Credit.' : 'You’ll earn your Book Credit when it arrives.'}`,
   received: (x) => `Lovely. ${x.from} thanks you, and has earned their Book Credit.`,
   received_with_problem: () => `Thank you for telling us. The team will look into it and write back on your Help page.`,
   canceled_by_requester: () => `Your request is canceled, and your Book Credit is back on your card.`,
   canceled_by_sender: (x) => `Canceled. ${x.to}’s Book Credit has gone back to them.`,
+  asked: (x) => `Canceled. ${x.to}’s Book Credit has gone back to them, and the book is still on your Bookshelf.${x.printedPostage ? ' You printed postage for this one, and we can’t cancel printed postage for you. Please ask the team for a postage refund on the Help page.' : ''}`,
 };
 const ASK = {
   canceled_by_requester: (x) => `Cancel your request for ${x.title}? Your Book Credit comes back to you.`,
   canceled_by_sender: (x) => `Cancel this swap? ${x.to} gets their Book Credit back, and the book comes off your Bookshelf.`,
+  asked: (x) => `Cancel because ${x.to} asked you to? ${x.to}’s Book Credit goes back to them and the book stays on your Bookshelf.${x.printedPostage ? ' You printed postage for it. Members can’t cancel printed postage, so you will need to ask the team for the postage refund.' : ''}`,
   declined: (x) => `Say no to ${x.to}? Their Book Credit goes back to them, and the book stays on your Bookshelf.`,
 };
 
@@ -57,20 +59,35 @@ const noteFrom = (who, text) => (text ? `<br><span class="tag">Note</span> ${esc
 const wants = (x) => (x.wants && (x.wants.wants.length || x.wants.note))
   ? `<br><span class="tag">Requestor Conditions</span> ${esc(x.to)} asks for books from ${esc(x.wants.wants.join(' and ') || 'any home')}${x.wants.note ? `: “${esc(x.wants.note)}”` : ''}. If your home doesn’t fit, it’s fine to say you can’t mail it.` : '';
 
+const askedBtn = (x) => `<button type="button" class="btn btn-plain" data-asked-cancel="${x.id}" aria-label="${esc(x.to)} asked me to cancel: ${esc(x.title)}">${esc(x.to)} asked me to cancel this</button>`;
+// Books a member asked for together in the first hour show as one request.
+function sendList(toSend) {
+  const size = {};
+  for (const x of toSend) size[x.bundleId] = (size[x.bundleId] || 0) + 1;
+  const done = new Set();
+  return toSend.map((x) => {
+    if (size[x.bundleId] < 2) return senderItem(x);
+    if (done.has(x.bundleId)) return '';
+    done.add(x.bundleId);
+    const all = toSend.filter((y) => y.bundleId === x.bundleId);
+    return `<li><strong>${esc(x.to)} asked for ${all.length} books at once.</strong> Answer each one below.<ul class="req-list">${all.map(senderItem).join('')}</ul></li>`;
+  }).join('');
+}
+
 function senderItem(x) {
   if (x.status === 'requested') {
     return `<li>${title(x)}<br>${esc(x.to)} asked for it on ${when(x.requestedAt)}. Please answer by ${when(x.answerBy)}.${noteFrom(x.to, x.requesterNote)}${wants(x)}<br>
-      ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')}</li>`;
+      ${btn(x.id, 'accepted', 'I can mail it', x.title)} ${btn(x.id, 'declined', 'I can’t mail it', x.title, 'btn-plain')} ${askedBtn(x)}</li>`;
   }
   if (x.status === 'accepted') {
     return `<li>${title(x)}<br>Mail by <strong>${when(x.mailBy)}</strong> to:${x.addressHidden ? `<br><button type="button" class="btn btn-plain" data-show-address="${x.id}">Show ${esc(x.to)}’s address</button> <span class="muted">Once you open it, ${esc(x.to)} can no longer cancel this request.</span>` : `<address>${x.shipTo ? address(x.shipTo) : esc(x.to) + ' (no address on file yet)'}</address>`}
 ${noteFrom(x.to, x.requesterNote)}<br>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
       <label for="mn-${x.id}">A note for ${esc(x.to)} (optional)</label><br><input id="mn-${x.id}" data-mail-note="${x.id}" maxlength="500" style="width:100%" /><br>
-      ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')}<br>
+      ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')} ${askedBtn(x)}<br>
       <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
-  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. You’ll earn your Book Credit then.<br>${msgLink(x, x.to)} · <a href="${R()}swap-photos/index.html?request=${x.id}">Add a “dropping it off” photo</a></li>`;
+  return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. ${x.instantCredit ? 'Your Book Credit is already on your card (Instant Credit).' : 'You’ll earn your Book Credit then.'}<br>${msgLink(x, x.to)} · <a href="${R()}swap-photos/index.html?request=${x.id}">Add a “dropping it off” photo</a></li>`;
 }
 
 function requesterItem(x) {
@@ -95,6 +112,7 @@ function requesterItem(x) {
       </div></li>`;
   }
   return `<li>${title(x)}<br>${x.status === 'requested' ? `Waiting for ${esc(x.from)} to say yes.${x.reachesSenderAt ? ` ${esc(x.from)} will see your request in about an hour (${when(x.reachesSenderAt, true)}), so you can still cancel it until then.` : ''}` : `${esc(x.from)} said yes and will mail it soon.`}${x.senderHome?.length ? ` <span class="muted">(${esc(x.senderHome.join(', '))})</span>` : ''} ${msgLink(x, x.from)}<br>
+    ${x.reachesSenderAt ? `<br><button type="button" class="btn btn-plain" data-add-open="${x.id}" aria-expanded="false">Add another book from ${esc(x.from)}</button><div data-add-box="${x.id}" aria-live="polite"></div><br>` : ''}
     ${x.canCancel === false ? `<br><span class="muted">${esc(x.from)} has opened your address, so the request can’t be canceled here. Please send them a message if you need to.</span>` : btn(x.id, 'canceled_by_requester', 'Cancel my request', x.title, 'btn-plain')}</li>`;
 }
 
@@ -128,7 +146,7 @@ async function render(m) {
     wirePinMap(box, mp.data, { root: R() });
   });
   $('[data-note]').textContent = note(toSend, toMe);
-  $('[data-live-tosend]').innerHTML = toSend.length ? toSend.map(senderItem).join('') : '<li>Nothing to mail right now.</li>';
+  $('[data-live-tosend]').innerHTML = toSend.length ? sendList(toSend) : '<li>Nothing to mail right now.</li>';
   $('[data-live-tome]').innerHTML = toMe.length ? toMe.map(requesterItem).join('') : '<li>Nothing on the way yet.</li>';
   $('[data-live-requests]').hidden = false;
   $('[data-sample-requests]').hidden = true;
@@ -226,6 +244,42 @@ me().then(async (m) => {
       }
       say2(DONE[body.to](x) + (t?.ok ? ` Your thank-you note is on its way to ${x.from}.` : t ? ` Your note couldn’t be sent: ${say(t)}` : body.greatJob ? ` We’ll let ${x.from} know they did a great job.` : ''));
       if (!thanks && !problem) $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
+      return;
+    }
+    const ac = e.target.closest('[data-asked-cancel]');
+    if (ac) {
+      const id = ac.dataset.askedCancel;
+      const x = rows.get(id);
+      if (!confirm(ASK.asked(x))) return;
+      ac.disabled = true;
+      const r = await api(`requests/${id}/requester-asked-cancel`, { method: 'POST', body: {} });
+      if (!r.ok) { ac.disabled = false; say2(say(r)); return; }
+      await render(m);
+      say2(DONE.asked({ ...x, printedPostage: r.data.printedPostage }));
+      return;
+    }
+    const ao = e.target.closest('[data-add-open]');
+    if (ao) {
+      const id = ao.dataset.addOpen;
+      const box = document.querySelector(`[data-add-box="${id}"]`);
+      if (box.innerHTML) { box.innerHTML = ''; ao.setAttribute('aria-expanded', 'false'); return; }
+      const r = await api(`requests/${id}/addable`);
+      ao.setAttribute('aria-expanded', 'true');
+      if (!r.ok) { box.textContent = say(r); return; }
+      box.innerHTML = r.data.open && r.data.copies.length
+        ? `<p><label for="add-${id}">Another book from ${esc(rows.get(id).from)}</label><br><select id="add-${id}">${r.data.copies.map((c) => `<option value="${c.id}">${esc(c.title)} by ${esc(c.author)}${c.format === 'audio_cd' ? ' (audio CD, 2 credits)' : ''}</option>`).join('')}</select>
+           <button type="button" class="btn btn-primary" data-add-go="${id}">Add it to my request</button></p><p class="muted">They’ll see one request with all your books. It costs the same as asking for each one.</p>`
+        : '<p class="muted">They have no other books free right now, or the first hour is over.</p>';
+      return;
+    }
+    const ag = e.target.closest('[data-add-go]');
+    if (ag) {
+      const id = ag.dataset.addGo;
+      ag.disabled = true;
+      const r = await api(`requests/${id}/add`, { method: 'POST', body: { copyId: Number(document.getElementById(`add-${id}`).value) } });
+      if (!r.ok) { ag.disabled = false; say2(say(r)); return; }
+      await render(m);
+      say2('Added. They’ll see all your books as one request.');
       return;
     }
     const sa = e.target.closest('[data-show-address]');

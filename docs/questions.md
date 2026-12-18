@@ -106,3 +106,5 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 - Books for Schools: what happens to gifts above a school's goal (carry to another school, or refund)? What if a school with gifts must be dropped (refund the givers)?
 - Nicknames: after staff change one, should the old nickname stay reserved (fraud)?
 - The Book Bazaar: may members sell books there? The rules text still says no selling or advertising.
+
+- **Request-flow numbers to confirm (Liese), Dec 18.** (a) Instant Credit: what counts as a "good sending record"? The site uses at least 10 finished sends and 95% arrived with no problem. Is the feature on or off for new senders (the site: on, sender can turn it off on My Bookshelf)? (b) Directed Delivery: how should "closest" and "fastest" be weighed? The site uses nearest ZIP first, then quicker answers, then record. Should it also pick for Wish List offers? (c) Adding books to a request: should the sender answer once for the whole group (the site: each book is answered separately)?

@@ -6,7 +6,7 @@ export const STATUS = {
 };
 export const REASON = {
   opening_balance: 'Balance brought over', sample_opening_balance: 'Sample starting balance', request_hold: 'Requested a book',
-  request_return: 'Request closed, credit returned', late_arrival: 'Book arrived after all', mailed_credit: 'Book mailed arrived', swap_fee: 'Swap Fee', free_swap_used: 'Free Swap used',
+  request_return: 'Request closed, credit returned', late_arrival: 'Book arrived after all', mailed_credit: 'Book mailed arrived', instant_credit: 'Instant Credit for a book you mailed', swap_fee: 'Swap Fee', free_swap_used: 'Free Swap used',
   sample_reset_balance: 'Sample balance reset', kiosk_purchase: 'Kiosk purchase', kiosk_refund: 'Kiosk refund', money_top_up: 'PBS Money added', refund: 'Refund', duplicate_merge: 'Moved from a duplicate account',
   purchase: 'Kiosk purchase', staff_adjustment: 'Adjusted by staff', market_purchase: 'PBS Market order', kiosk_fee: 'Kiosk fee',
   market_refund: 'PBS Market refund', donation: 'Gift to a cause', school_gift: 'Gift to a school', new_member_bonus: 'Welcome Credits', swap_fee_refund: 'Swap Fee back', free_swap_returned: 'Free Swap back', membership_free_swaps: 'Limited Free Swaps',

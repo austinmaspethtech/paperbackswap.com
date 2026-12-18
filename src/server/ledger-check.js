@@ -12,6 +12,7 @@ const PER_REQUEST = `
   SELECT r.id, r.status, r.credits_held,
          COALESCE(SUM(-l.amount) FILTER (WHERE l.reason = 'request_hold'), 0)   AS held,
          COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'mailed_credit'), 0)   AS paid,
+         COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'instant_credit'), 0)  AS instant, -- paid when marked mailed, kept even if the book is lost
          COALESCE(SUM(l.amount) FILTER (WHERE l.reason IN ('request_return', 'late_arrival')), 0) AS returned, -- a late arrival takes the returned credit back
          count(*) FILTER (WHERE l.reason = 'request_hold') AS holds
   FROM requests r JOIN ledger_entries l ON l.request_id = r.id AND l.kind = 'credit'
@@ -26,17 +27,17 @@ export const CHECKS = [
   {
     check: 'open_request_already_settled',
     about: 'A request still in progress has already paid the sender or returned the credit',
-    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE status IN ${OPEN} AND (paid <> 0 OR returned <> 0)`,
+    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE status IN ${OPEN} AND (paid <> 0 OR returned <> 0 OR instant NOT IN (0, credits_held) OR (instant <> 0 AND status <> 'mailed'))`,
   },
   {
     check: 'received_not_paid',
     about: 'A book marked received didn’t pay its sender exactly once',
-    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status IN ${PAID} AND (paid <> credits_held OR returned <> 0)`,
+    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status IN ${PAID} AND (paid + instant <> credits_held OR returned <> 0)`,
   },
   {
     check: 'closed_not_returned',
     about: 'A canceled, declined, expired or lost request didn’t give the credit back exactly once',
-    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status NOT IN ${OPEN} AND status NOT IN ${PAID} AND (returned <> credits_held OR paid <> 0)`,
+    sql: `SELECT id FROM (${PER_REQUEST}) x WHERE holds > 0 AND status NOT IN ${OPEN} AND status NOT IN ${PAID} AND (returned <> credits_held OR paid <> 0 OR instant NOT IN (0, credits_held))`,
   },
   {
     check: 'negative_balance',
@@ -47,7 +48,7 @@ export const CHECKS = [
     check: 'entry_doubled',
     about: 'The same request has the same kind of entry twice for one member',
     sql: `SELECT DISTINCT request_id AS id FROM ledger_entries
-          WHERE request_id IS NOT NULL AND reason IN ('request_hold', 'mailed_credit', 'request_return', 'late_arrival', 'free_swap_used', 'swap_fee')
+          WHERE request_id IS NOT NULL AND reason IN ('request_hold', 'mailed_credit', 'instant_credit', 'request_return', 'late_arrival', 'free_swap_used', 'swap_fee')
           GROUP BY request_id, member_id, kind, reason HAVING count(*) > 1`,
   },
 ];
