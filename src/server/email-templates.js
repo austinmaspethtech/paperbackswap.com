@@ -174,7 +174,7 @@ export const TEMPLATES = {
 
   wish_offer: ({ x }) => x.offer && x.offer.status === 'open' && ({
     subject: `A copy of ${x.offer.title} is waiting for you`,
-    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours). If you don’t answer by then, the book comes off your Wish List.`],
+    lines: [`You’re first in line for ${x.offer.title}, and a copy has been posted.`, `It’s yours if you’d like it. We’ll hold it for you until ${longDay(x.offer.expiresAt)} (48 hours). If you don’t answer by then, we’ll put the book on hold for you (you keep your place in line) and offer the copy to the next reader.`],
     button: { label: 'See the offer', path: '/wish-list/' },
   }),
 
@@ -298,12 +298,17 @@ export const TEMPLATES = {
 
   renew_30: ({ x }) => x.membership && ({
     subject: `Your ${x.membership.label} membership ends on ${longDay(x.membership.endsOn)}`,
-    lines: [`Your ${x.membership.label} membership runs until ${longDay(x.membership.endsOn)}.`, `To keep it, renew in the Kiosk any time before then. It’s ${money(x.membership.priceCents)} for another year, starting the day after this one ends.`],
+    lines: [`Your ${x.membership.label} membership runs until ${longDay(x.membership.endsOn)}.`, `To keep it, renew in the Kiosk any time before then. It’s ${money(x.membership.priceCents)} for another year, starting the day after this one ends.`, ...(x.membership.level === 'limited' ? ['Renewing Limited brings 30 new Free Swaps. Any you haven’t used by then end with the year.'] : [])],
     button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
   }),
   renew_7: ({ x }) => x.membership && ({
     subject: `One week left on your ${x.membership.label} membership`,
-    lines: [`Your ${x.membership.label} membership ends on ${longDay(x.membership.endsOn)}.`, 'After that your account becomes A la Carte: a 99¢ Swap Fee with each request and room for 100 wishes. Nothing else is lost.'],
+    lines: [`Your ${x.membership.label} membership ends on ${longDay(x.membership.endsOn)}.`, 'After that your account becomes A la Carte: a 99¢ Swap Fee with each request and room for 100 wishes.', ...(x.membership.level === 'limited' ? ['Free Swaps you haven’t used by then end with the year. Renewing gives you 30 more.'] : []), 'Nothing else is lost.'],
+    button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
+  }),
+  free_swaps_expired: ({ data }) => data.count > 0 && ({
+    subject: `${plural(data.count, 'Free Swap')} ended with your membership year`,
+    lines: [`Your Limited year is over, and ${plural(data.count, 'Free Swap')} you hadn’t used ended with it. Free Swaps go with the year they come with.`, 'Renewing Limited gives you 30 more. Until then each request is the usual 99¢ Swap Fee.'],
     button: { label: 'Renew in the Kiosk', path: '/kiosk/' },
   }),
   membership_ended: ({ x }) => x.membership && ({

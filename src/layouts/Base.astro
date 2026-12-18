@@ -83,7 +83,7 @@ const tip = TIPS[tipPath];
           <li data-g-wrap="offers" hidden><a href={L('/wish-list/')}><span data-g="offers"></span></a></li>
           <li><a href={L('/member-card/')}><span data-g="tomail"></span></a></li>
           <li><a href={L('/member-card/')}><span data-g="received"></span></a></li>
-          <li data-g-wrap="free" hidden>Free Swaps: <span class="n" data-g="free"></span></li>
+          <li data-g-wrap="free" hidden>Free Swaps: <span class="n" data-g="free"></span><span data-g="freeEnd"></span></li>
           <li><a href="https://www.swapacd.com/">SwapaCD</a> · <a href="https://www.swapadvd.com/">SwapaDVD</a></li>
         </ul>
       </div>
@@ -132,7 +132,7 @@ const tip = TIPS[tipPath];
     const show = (k, on) => { glance.querySelector(`[data-g-wrap="${k}"]`).hidden = !on; };
     const n = (x, one, many = one + 's') => `${x} ${x === 1 ? one : many}`;
     // The numbers strip. Each link says its number, so screen readers hear "2 books to mail", not "Books to mail:".
-    function fill({ credits, moneyCents, toMail, toReceive, toAnswer = 0, offers = 0, freeSwaps = 0, unread = 0, limited = false, standard = false }) {
+    function fill({ credits, moneyCents, toMail, toReceive, toAnswer = 0, offers = 0, freeSwaps = 0, freeSwapsEndOn = null, unread = 0, limited = false, standard = false }) {
       set('unread', `${n(unread, 'new message')}`); show('unread', unread > 0);
       set('credits', String(credits));
       set('money', `$${(moneyCents / 100).toFixed(2)}`);
@@ -140,7 +140,8 @@ const tip = TIPS[tipPath];
       set('offers', `${n(offers, 'Wish List offer')} waiting`); show('offers', offers > 0);
       set('tomail', `${n(toMail, 'book')} to mail`);
       set('received', `${n(toReceive, 'book')} to mark received`);
-      set('free', String(freeSwaps)); show('free', !standard && (limited || freeSwaps > 0)); // Standard members have no Swap Fees, so Free Swaps don't matter
+      set('free', String(freeSwaps));
+      set('freeEnd', freeSwapsEndOn ? ` (end ${new Date(freeSwapsEndOn + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})` : ''); show('free', !standard && (limited || freeSwaps > 0)); // Standard members have no Swap Fees, so Free Swaps don't matter
       glance.hidden = false;
     }
     if (!isLive()) {

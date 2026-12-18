@@ -106,3 +106,4 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 - Books for Schools: what happens to gifts above a school's goal (carry to another school, or refund)? What if a school with gifts must be dropped (refund the givers)?
 - Nicknames: after staff change one, should the old nickname stay reserved (fraud)?
 - The Book Bazaar: may members sell books there? The rules text still says no selling or advertising.
+- **Free Swaps expiry for imported members (Dec 18).** Imported Limited members keep their old Free Swaps until the first Limited year they buy here ends. Should the ones they came over with instead end on their old renewal date? Built the gentler version; Liese or Austin to confirm.

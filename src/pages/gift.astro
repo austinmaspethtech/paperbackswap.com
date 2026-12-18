@@ -5,7 +5,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
 ---
 <Base title="Gift Certificates" current="/member-card/">
   <h1>Gift Certificates</h1>
-  <p class="lead">Give a reader Book Credits or a year of membership. We email them a code, and they add it to their Member Card.</p>
+  <p class="lead">Give a reader Book Credits, a year of membership or PBS Money. We email them a code, and they add it to their Member Card.</p>
   <p data-msg aria-live="polite" role="status" class="notice" hidden></p>
 
   <div class="grid grid-2">
@@ -27,15 +27,18 @@ const fee = Math.round(PRICES.kioskFee * 100);
             <option value="credits_10">10 Book Credits, $48.50</option>
             <option value="limited_year">A year of Limited membership, ${MEMBERSHIPS.limited.price}</option>
             <option value="standard_year">A year of Standard membership, ${MEMBERSHIPS.standard.price}</option>
+            <option value="money">PBS Money</option>
           </select></p>
+        <p data-money-box hidden><label for="gamt">How much PBS Money?</label><br />
+          <select id="gamt"><option value="1000">$10</option><option value="2500" selected>$25</option><option value="5000">$50</option><option value="10000">$100</option></select></p>
         <p><label for="toName">Their name (optional)</label><br /><input id="toName" maxlength="60" style="width:100%;max-width:100%" /></p>
         <p><label for="toEmail">Their email</label><br /><input id="toEmail" type="email" maxlength="200" autocomplete="off" style="width:100%;max-width:100%" /></p>
         <p><label for="fromName">From (your name, as they’ll see it)</label><br /><input id="fromName" maxlength="60" style="width:100%;max-width:100%" /></p>
         <p><label for="note">A note (optional)</label><br /><textarea id="note" maxlength="500" rows="3" style="width:100%;max-width:100%"></textarea></p>
-        <p class="muted">There’s a {fee}¢ Kiosk fee if you pay by card, and none from PBS Money. The code goes to them by email, and to you in your receipt email. Gift certificates don’t expire.</p>
+        <p class="muted">There’s a {fee}¢ Kiosk fee if you pay by card, and none from PBS Money (PBS Money gift certificates are by card only). The code goes to them by email, and to you in your receipt email. Gift certificates, including PBS Money ones, never expire.</p>
         <p>
           <button class="btn btn-primary" type="submit" data-pay="card">Pay by card</button>
-          <button class="btn btn-plain" type="submit" data-pay="money">Pay from PBS Money</button>
+          <button class="btn btn-plain" type="submit" data-pay="money" data-pay-money>Pay from PBS Money</button>
         </p>
       </form>
     </section>
@@ -76,6 +79,8 @@ const fee = Math.round(PRICES.kioskFee * 100);
     if (/^\d+$/.test(q.get('paid') || '')) waitFor(q.get('paid'));
     if (/^\d+$/.test(q.get('canceled') || '')) { api(`kiosk/payments/${q.get('canceled')}/cancel`, { method: 'POST' }); tell('No problem. Nothing was charged.'); }
   });
+  const syncKind = () => { const m = $('#kind').value === 'money'; $('[data-money-box]').hidden = !m; const b = $('[data-pay-money]'); b.hidden = m; b.disabled = m; };
+  $('#kind').addEventListener('change', syncKind);
   const needMember = () => { if (member) return false; tell(isLive() ? 'Please sign in first. New to the club? Join, then come back with your code.' : 'Gift certificates work on the live test site, not this preview.'); return true; };
 
   $('[data-redeem]').addEventListener('submit', async (e) => {
@@ -91,7 +96,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     e.preventDefault();
     if (needMember()) return;
     const payWith = e.submitter?.dataset.pay === 'money' ? 'money' : 'card';
-    const gift = { kind: $('#kind').value, toName: $('#toName').value, toEmail: $('#toEmail').value, fromName: $('#fromName').value, note: $('#note').value };
+    const gift = { kind: $('#kind').value, moneyCents: Number($('#gamt').value), toName: $('#toName').value, toEmail: $('#toEmail').value, fromName: $('#fromName').value, note: $('#note').value };
     const r = await api('kiosk/checkout', { method: 'POST', body: { item: 'gift', gift, payWith } });
     if (!r.ok) { tell(ksay(r)); return; }
     if (r.data.redirect) { location.href = r.data.redirect.startsWith('/') ? document.documentElement.dataset.root + 'test-checkout/index.html?' + r.data.redirect.split('?')[1] : r.data.redirect; return; }

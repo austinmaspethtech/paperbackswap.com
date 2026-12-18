@@ -56,6 +56,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><button class="btn btn-primary" type="submit">Save</button></p>
     </form>
 
+    <form class="panel" data-genres>
+      <h2>My favorite genres</h2>
+      <p class="muted">Pick the kinds of books you love. When something new is posted in them, your Daily Digest will mention it. It never adds an email: the Digest only goes out on days something is already waiting for you.</p>
+      <fieldset><legend class="muted">Choose up to 12</legend><div data-genre-list></div></fieldset>
+      <p data-genre-email-box hidden><input type="checkbox" id="g-emails" name="emails" checked /> <label for="g-emails">Also send me the Daily Digest and Wish List offer emails. Untick this if you’d rather not get them. You can change it any time in “Email and privacy” below, and every email has a one-click unsubscribe.</label></p>
+      <p><button class="btn btn-primary" type="submit">Save my genres</button></p>
+    </form>
+
     <form class="panel" data-prefs>
       <h2>Email and privacy</h2>
       <p><input type="checkbox" id="p-offerEmail" name="offerEmail" /> <label for="p-offerEmail">Email me when a book on my Wish List is offered to me (you have 48 hours to answer)</label></p>
@@ -105,6 +113,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('#a-first').value = a.firstName; $('#a-last').value = a.lastName; $('#a-nick').value = a.nickname || ''; if (a.nickname) $('#a-nick').readOnly = true;
     $('[data-email]').textContent = a.email;
     if (a.address) for (const k of ['line1', 'line2', 'city', 'state', 'zip']) $(`#a-${k}`).value = a.address[k] || '';
+    const gl = await api('genres');
+    if (gl.ok) $('[data-genre-list]').innerHTML = gl.data.map((g, i) => `<label style="display:inline-block;margin:0 1rem .4rem 0"><input type="checkbox" name="genre" value="${esc(g.genre)}" ${a.favoriteGenres.includes(g.genre) ? 'checked' : ''} /> ${esc(g.genre)}</label>`).join('');
+    $('[data-genre-email-box]').hidden = !a.genreEmailOffer;
     for (const k of ['offerEmail', 'digestEmail', 'honorRoll', 'profilePublic']) $(`[data-prefs] [name="${k}"]`).checked = !!a.prefs[k];
     $('[data-vac-status]').textContent = a.vacation ? `You’re on Vacation Hold${a.vacationSince ? ` since ${new Date(a.vacationSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}. Welcome back whenever you’re ready.` : 'You’re home and swapping.';
     $('[data-vacation]').textContent = a.vacation ? 'I’m back: end my Vacation Hold' : 'Start my Vacation Hold';
@@ -116,6 +127,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (!m || !(await load())) return;
     $('[data-gate]').hidden = true;
     $('[data-member-area]').hidden = false;
+    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const form = (sel, path, body, ok) => $(sel).addEventListener('submit', async (e) => {
       e.preventDefault();
       const r = await api(path, { method: 'POST', body: body(e.target) });
@@ -143,6 +155,11 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     form('[data-tips-form]', 'page-tips', (f) => ({ on: f.on.checked }), (d) => {
       try { localStorage.setItem('pbs-tips', d.on ? 'on' : 'off'); if (d.on) localStorage.removeItem('pbs-tips-seen'); } catch {}
       return d.on ? 'Page tips are on. You’ll see each one again.' : 'Page tips are off.';
+    });
+    form('[data-genres]', 'account/genres', (f) => ({ genres: [...f.querySelectorAll('[name=genre]:checked')].map((x) => x.value), emails: $('#g-emails').checked }), (d) => {
+      if (d.emailsTurnedOn) { $('[data-prefs] [name="digestEmail"]').checked = true; $('[data-prefs] [name="offerEmail"]').checked = true; }
+      $('[data-genre-email-box]').hidden = true;
+      return d.emailsTurnedOn ? 'Your genres are saved, and the Daily Digest and Wish List offer emails are on. You can turn them off below.' : 'Your genres are saved.';
     });
     form('[data-prefs]', 'account/prefs', (f) => ({ offerEmail: f.offerEmail.checked, digestEmail: f.digestEmail.checked, honorRoll: f.honorRoll.checked, profilePublic: f.profilePublic.checked }), () => 'Your choices are saved.');
     $('[data-vacation]').addEventListener('click', async () => {

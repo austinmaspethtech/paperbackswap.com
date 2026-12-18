@@ -16,7 +16,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
     <section class="panel">
       <h2>Memberships</h2>
       <p><strong>Standard, ${MEMBERSHIPS.standard.price} a year.</strong> No Swap Fees, and room for 500 wishes.</p>
-      <p><strong>Limited, ${MEMBERSHIPS.limited.price} a year.</strong> 30 requests with no Swap Fee, then 99¢ each, and room for 200 wishes.</p>
+      <p><strong>Limited, ${MEMBERSHIPS.limited.price} a year.</strong> 30 requests with no Swap Fee, then 99¢ each, and room for 200 wishes. The 30 Free Swaps end when your year ends, and renewing gives you 30 more.</p>
       <p><strong>A la Carte, free.</strong> A 99¢ Swap Fee with each request, and room for 100 wishes.</p>
       <p class="muted">A new year starts the day after your current one ends, so renewing early loses nothing.</p>
       <p>
@@ -114,6 +114,7 @@ const fee = Math.round(PRICES.kioskFee * 100);
       if (!d) { tell('You can buy between 1 and 30 credits a month.'); return; }
       pending = o;
       let text = `${d[0]}: ${money(d[1])}. By card, plus the ${FEE}¢ Kiosk fee: ${money(d[1] + FEE)}. From PBS Money, no Kiosk fee: ${money(d[1])}.`;
+      if (o.item === 'limited') text += ' It comes with 30 Free Swaps. Any you haven’t used end with the year, and renewing gives you 30 more.';
       if ((o.item === 'standard' || o.item === 'limited') && info.membership) text += ` It starts the day after your current membership ends.`;
       // A Limited member picking Standard: the $10 move makes them Standard today; $25 only starts after this year.
       const offerUpgrade = o.item === 'standard' && info.level === 'limited' && info.membership;

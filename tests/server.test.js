@@ -151,10 +151,22 @@ describe('Wish List offers', () => {
     const [o3] = await h.db.query(`SELECT id, member_id FROM wish_offers WHERE status = 'open'`);
     expect(Number(o3.member_id)).toBe(third);
     expect((await sweep(h.db, hours(49))).expiredOffers).toBe(1);
-    expect(await placeInLine(h.db, third, workId)).toBeNull(); // not answering in 48 hours takes it off the list too (Liese, Dec 17)
+    // Not answering in 48 hours acts like Not Now: the wish is held and keeps its date (Liese, Dec 17)
+    const [heldW] = await h.db.query(`SELECT on_hold, not_now_used, added_at FROM wishes WHERE member_id = $1 AND work_id = $2`, [third, workId]);
+    expect(heldW).toMatchObject({ on_hold: true, not_now_used: true });
+    expect(new Date(heldW.added_at).getTime()).toBe(hours(-1).getTime());
     // Everyone in line has had a turn with this copy, so it waits on the shelf.
     expect(await h.db.query(`SELECT 1 FROM wish_offers WHERE status = 'open'`)).toHaveLength(0);
     await expect(answerOffer(h.db, third, Number(o3.id), 'accept', hours(50))).rejects.toEqual(err('offer_closed'));
+  });
+
+  it('a missed offer on a wish that already used Not Now takes the wish off the list', async () => {
+    const { s, first, workId, isbn } = await line();
+    const { offerCopy } = await import('../src/server/club.js');
+    await h.db.query(`UPDATE wishes SET not_now_used = true WHERE member_id = $1 AND work_id = $2`, [first, workId]);
+    await offerCopy(h.db, await h.post(s, isbn), T0);
+    await sweep(h.db, hours(49));
+    expect(await placeInLine(h.db, first, workId)).toBeNull();
   });
 
   it('Not Now withdraws a second open offer for the same wish, so the held wish survives', async () => {

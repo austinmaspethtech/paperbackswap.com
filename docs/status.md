@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 18: four of Liese's proposals built
+Built on `claude/project-thread-w08ait` (from `rebuild-test-site`): Limited Free Swaps expire with the year (migrations 028, 152), PBS Money gift certificates (card only), an unanswered wish offer acts like Not Now, and favorite genres with a one-time pre-ticked email offer. Details in `decisions.md` (2026-12-18). Hand-check list is in the thread. Still unbuilt: Directed Delivery, Instant Credit, add-books-to-request and the sender cancel button (another thread).
+
 ## Dec 17: Live Swap Map on Home
 A small Live Swap Map card now sits in "This week at the club" on Home (sample and live). The whole card opens `/swap-map/`. Same rules: states only, 3+ hours late, opt-outs honored (all server-side in `/api/swap-map`). Reviewed by Fable, one duplicate-card bug fixed.
 

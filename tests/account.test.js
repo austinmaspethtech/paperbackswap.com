@@ -197,3 +197,41 @@ describe('QA round 2 fixes', () => {
     expect((await h.db.query(`SELECT count(*)::int AS n FROM wish_offers WHERE status = 'open'`))[0].n).toBe(0);
   });
 });
+
+describe('Favorite genres and the one-time email offer (Liese, Dec 17)', () => {
+  it('saves genres, and turns the digest and offer emails on once only if left ticked', async () => {
+    const a = await h.member('a'), b = await h.member('b'), c = await h.member('c'), imported = await h.member('imp');
+    await h.db.query(`UPDATE works SET genre = 'Mystery'`); // no works yet
+    const w = await h.work('Genre Book'); await h.db.query(`UPDATE works SET genre = 'Mystery' WHERE id = $1`, [w.workId]);
+    const w2 = await h.work('Genre Book 2'); await h.db.query(`UPDATE works SET genre = 'Romance' WHERE id = $1`, [w2.workId]);
+    await h.db.query(`UPDATE members SET legacy_id = 77 WHERE id = $1`, [imported]);
+    expect((await acct.account(h.db, a)).genreEmailOffer).toBe(true);
+    expect((await acct.account(h.db, imported)).genreEmailOffer).toBe(false);
+    await expect(acct.setFavoriteGenres(h.db, a, { genres: ['Nope'], emails: true })).rejects.toEqual(err('bad_request'));
+    const r = await acct.setFavoriteGenres(h.db, a, { genres: ['Mystery', 'Romance', 'Mystery'], emails: true });
+    expect(r).toMatchObject({ favoriteGenres: ['Mystery', 'Romance'], emailsTurnedOn: true });
+    expect((await acct.account(h.db, a))).toMatchObject({ genreEmailOffer: false, prefs: { digestEmail: true, offerEmail: true } });
+    // Unticked: nothing turns on, and it isn't asked again.
+    expect((await acct.setFavoriteGenres(h.db, b, { genres: ['Mystery'], emails: false })).emailsTurnedOn).toBe(false);
+    expect((await acct.account(h.db, b))).toMatchObject({ genreEmailOffer: false, prefs: { digestEmail: false, offerEmail: false } });
+    expect((await acct.setFavoriteGenres(h.db, b, { genres: ['Mystery'], emails: true })).emailsTurnedOn).toBe(false);
+    // No genres chosen yet: still not asked, nothing on.
+    expect((await acct.setFavoriteGenres(h.db, c, { genres: [], emails: true })).emailsTurnedOn).toBe(false);
+    expect((await acct.account(h.db, c)).genreEmailOffer).toBe(true);
+    // Imported members are never switched on this way.
+    expect((await acct.setFavoriteGenres(h.db, imported, { genres: ['Mystery'], emails: true })).emailsTurnedOn).toBe(false);
+    expect((await acct.account(h.db, imported)).prefs.digestEmail).toBe(false);
+  });
+
+  it('the Digest mentions new books in favorite genres but never sends an email by itself', async () => {
+    const email = await import('../src/server/email.js');
+    const reader = await h.member('reader'), poster = await h.member('poster');
+    const w = await h.work('Fresh Mystery'); await h.db.query(`UPDATE works SET genre = 'Mystery' WHERE id = $1`, [w.workId]);
+    await h.post(poster, w.isbn, T0);
+    await acct.setFavoriteGenres(h.db, reader, { genres: ['Mystery'], emails: true });
+    expect(await email.queueDigests(h.db, new Date(T0.getTime() + 3600e3))).toBe(0); // new books alone: no email
+    await h.db.query(`INSERT INTO messages (from_id, to_id, subject, body) VALUES ($1, $2, 'Hi', 'hello')`, [poster, reader]);
+    expect(await email.queueDigests(h.db, new Date(T0.getTime() + 3600e3))).toBe(1);
+    expect((await h.lastMail(reader, 'daily_digest')).items).toEqual(['1 unread message', '1 new book posted in your favorite genres']);
+  });
+});

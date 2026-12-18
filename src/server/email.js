@@ -72,7 +72,7 @@ async function details(db, row, data) {
   if (data.giftId) x.gift = one(await db.query(`SELECT * FROM gift_certificates WHERE id = $1`, [data.giftId]));
   if (data.membershipId) {
     const m = one(await db.query(`SELECT level, ends_on FROM memberships WHERE id = $1`, [data.membershipId]));
-    if (m) x.membership = { label: MEMBERSHIPS[m.level].label, endsOn: day(m.ends_on), priceCents: MEMBERSHIPS[m.level].price * 100 };
+    if (m) x.membership = { level: m.level, label: MEMBERSHIPS[m.level].label, endsOn: day(m.ends_on), priceCents: MEMBERSHIPS[m.level].price * 100 };
     x.parked = data.parked || 0;
   }
   if (data.labelId) {
@@ -233,8 +233,10 @@ export async function queueDigests(db, now = new Date()) {
        (SELECT count(*)::int FROM requests WHERE sender_id = m.id AND status = 'accepted') AS mail,
        (SELECT count(*)::int FROM requests WHERE requester_id = m.id AND status = 'mailed') AS coming,
        (SELECT count(*)::int FROM wish_offers WHERE member_id = m.id AND status = 'open') AS offers,
-       (SELECT count(*)::int FROM messages WHERE to_id = m.id AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden) AS unread
-     FROM members m WHERE m.status = 'active' AND m.digest_email`, [now]);
+       (SELECT count(*)::int FROM messages WHERE to_id = m.id AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden) AS unread,
+       (SELECT count(*)::int FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+         WHERE pc.removed_at IS NULL AND pc.posted_at > $2 AND pc.member_id <> m.id AND w.genre = ANY(m.favorite_genres)) AS fresh
+     FROM members m WHERE m.status = 'active' AND m.digest_email`, [now, new Date(now.getTime() - 86400e3)]);
   let n = 0;
   for (const r of rows) {
     const items = [];
@@ -243,7 +245,9 @@ export async function queueDigests(db, now = new Date()) {
     if (r.offers) items.push(`${plural(r.offers, 'Wish List offer')} waiting for your yes`);
     if (r.coming) items.push(`${plural(r.coming, 'book')} on the way to you`);
     if (r.unread) items.push(`${plural(r.unread, 'unread message')}`);
-    if (!items.length) continue;
+    if (!items.length) continue; // nothing waiting: no email, however many new books there are
+    // New books in favorite genres ride along with an email that was going out anyway: it never adds one (Liese, Dec 17).
+    if (r.fresh) items.push(`${plural(r.fresh, 'new book')} posted in your favorite genres`);
     await sendEmail(db, { memberId: num(r.id), template: 'daily_digest', data: { items, day: now.toISOString().slice(0, 10) } });
     n++;
   }
