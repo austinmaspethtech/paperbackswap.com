@@ -350,8 +350,8 @@ export async function offerCopy(db, copyId, now = new Date()) {
 /**
  * Answer an offer. 'accept' orders the book. 'not_now' passes on this copy, keeps the wish's place in
  * line and puts the wish on hold (once per book). 'decline' passes and takes the book off the Wish List.
- * Not answering within 48 hours also takes the wish off the list (Liese, Dec 17; she'd prefer it to act
- * like Not Now: proposed in docs/decisions.md, not built).
+ * Not answering within 48 hours acts like Not Now (the sweep holds the wish and keeps its date), except
+ * when Not Now was already used on that book: then the wish comes off the list.
  */
 export async function answerOffer(db, memberId, offerId, action, now = new Date()) {
   const o = one(await db.query(`SELECT * FROM wish_offers WHERE id = $1`, [offerId]));
@@ -435,10 +435,24 @@ export async function sweep(db, now = new Date()) {
   for (const s of orphans) await offerCopy(db, num(s.copy_id), now);
   const stale = await db.query(`UPDATE wish_offers SET status = 'expired', responded_at = $1 WHERE status = 'open' AND expires_at <= $1 RETURNING copy_id, wish_id`, [now]);
   out.expiredOffers = stale.length;
-  // Letting the 48 hours pass takes the book off the Wish List, like No thanks (Liese, Dec 17).
-  const gone = stale.map((s) => s.wish_id).filter(Boolean);
-  if (gone.length) await db.query(`DELETE FROM wishes w WHERE w.id = ANY($1::bigint[]) AND NOT w.on_hold AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = w.member_id AND m.vacation_hold)`, [gone]);
+  // Letting the 48 hours pass acts like Not Now (Liese, Dec 17): the wish goes on hold and keeps its date, so
+  // its place in line is kept. Not Now works once per book, so a wish that already used it comes off the list.
+  const missed = stale.map((s) => s.wish_id).filter(Boolean);
+  let passed = [];
+  if (missed.length) {
+    const held = await db.query(
+      `UPDATE wishes w SET not_now_used = true, on_hold = true
+       WHERE w.id = ANY($1::bigint[]) AND NOT w.on_hold AND NOT w.not_now_used
+         AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = w.member_id AND m.vacation_hold) RETURNING w.id`, [missed]);
+    out.heldAfterTimeout = held.length;
+    if (held.length) {
+      // Any other copy offered for the same wish is withdrawn and passed on, so the held wish isn't lost when it expires.
+      passed = await db.query(`UPDATE wish_offers SET status = 'withdrawn', responded_at = $2 WHERE wish_id = ANY($1::bigint[]) AND status = 'open' RETURNING copy_id`, [held.map((h) => h.id), now]);
+    }
+    await db.query(`DELETE FROM wishes w WHERE w.id = ANY($1::bigint[]) AND NOT w.on_hold AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = w.member_id AND m.vacation_hold)`, [missed]);
+  }
   for (const s of stale) await offerCopy(db, num(s.copy_id), now);
+  for (const x of passed) await offerCopy(db, num(x.copy_id), now);
   return out;
 }
 
@@ -477,7 +491,8 @@ export async function glance(db, memberId, now = new Date()) {
               AND r.status IN ('received', 'received_with_problem')))::int AS granted
      FROM wish_offers o WHERE o.member_id = $1`, [memberId]));
   const unread = one(await db.query(`SELECT count(*)::int AS n FROM messages WHERE to_id = $1 AND read_at IS NULL AND NOT deleted_by_recipient AND NOT hidden`, [memberId])).n;
-  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted, unread };
+  const fx = one(await db.query(`SELECT min(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, dayStr(now)]));
+  return { ...b, toMail: c.to_mail, toReceive: c.to_receive, toAnswer: c.to_answer, offers: o.open, granted: o.granted, unread, freeSwapsEndOn: b.freeSwaps > 0 && fx?.e ? new Date(fx.e).toISOString().slice(0, 10) : null };
 }
 
 /** The work an ISBN belongs to, or null. */

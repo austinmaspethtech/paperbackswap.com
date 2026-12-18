@@ -21,10 +21,11 @@ export const GIFTS = {
   credits_10: { label: GIFT_LABEL.credits_10, cents: 4850 },
   limited_year: { label: GIFT_LABEL.limited_year, cents: MEMBERSHIPS.limited.price * 100 },
   standard_year: { label: GIFT_LABEL.standard_year, cents: MEMBERSHIPS.standard.price * 100 },
-  // No PBS Money gift certificates (Liese, Dec 17). Old ones, if any, can still be redeemed.
+  money: { label: GIFT_LABEL.money, cents: null }, // $5 to $100 in whole dollars; card only, never paid from PBS Money (Liese, Dec 17)
 };
 const MONEY_MIN = 500, MONEY_MAX = 10000;
 const wholeDollars = (c) => Number.isInteger(c) && c >= MONEY_MIN && c <= MONEY_MAX && c % 100 === 0;
+const GIFT_MONEY = [1000, 2500, 5000, 10000]; // the amounts the Gift page offers
 
 /** Credits bought this calendar month (paid, or started in the last hour). */
 export async function creditsBoughtThisMonth(q, memberId, now = new Date()) {
@@ -70,11 +71,13 @@ export async function priceFor(q, memberId, body, now = new Date()) {
       const g = body.gift || {};
       const kind = String(g.kind || '');
       if (!GIFTS[kind]) throw new ClubError('bad_request');
+      const moneyCents = kind === 'money' ? Number(g.moneyCents) : null;
+      if (kind === 'money' && !(wholeDollars(moneyCents) && GIFT_MONEY.includes(moneyCents))) throw new ClubError('bad_amount');
       const toEmail = clean(g.toEmail, 200).toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail)) throw new ClubError('bad_email');
       const fromName = clean(g.fromName, 60);
       if (fromName.length < 1) throw new ClubError('name_needed');
-      return { item, quantity: 1, priceCents: GIFTS[kind].cents, details: { kind, moneyCents: null, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
+      return { item, quantity: 1, priceCents: kind === 'money' ? moneyCents : GIFTS[kind].cents, details: { kind, moneyCents, toEmail, toName: clean(g.toName, 60) || null, fromName, note: clean(g.note, 500) || null } };
     }
     default: throw new ClubError('bad_request');
   }
@@ -88,6 +91,8 @@ export async function startCheckout(db, memberId, body, { env = {}, fetch: fetch
   const payWith = body.payWith === 'money' ? 'pbs_money' : 'card';
   const p = await priceFor(db, memberId, body, now);
   if (payWith === 'pbs_money' && p.item === 'money') throw new ClubError('bad_request');
+  // PBS Money gift certificates are bought by card only: PBS Money can't buy PBS Money (Liese, Dec 17).
+  if (payWith === 'pbs_money' && p.item === 'gift' && p.details?.kind === 'money') throw new ClubError('bad_request');
   // The 50¢ Kiosk fee is on every purchase, whatever is in the cart, unless it's paid from PBS Money (Liese, Dec 17).
   const fee = payWith === 'pbs_money' ? 0 : KIOSK_FEE_CENTS;
   const total = p.priceCents + fee;
@@ -187,16 +192,24 @@ async function markPaidIn(t, paymentId, { providerPayment = null, now }) {
   return { paymentId: num(p.id), paid: true };
 }
 
+/** The day this member's Free Swaps from a Limited year run out, or null (none, or from an imported year that doesn't expire). */
+export async function freeSwapsExpireOn(q, memberId, now = new Date()) {
+  const r = one(await q.query(
+    `SELECT min(ends_on) AS e FROM memberships WHERE member_id = $1 AND free_swaps_granted > 0 AND free_swaps_expired_at IS NULL AND ends_on >= $2`, [memberId, day(now)]));
+  return r?.e ? day(r.e) : null;
+}
+
 /** Adds a year of membership, starting the day after any current or queued one ends. */
 export async function addMembership(t, memberId, level, { now = new Date(), paymentId = null, source = 'kiosk' } = {}) {
   const last = one(await t.query(`SELECT max(ends_on) AS e FROM memberships WHERE member_id = $1 AND ends_on >= $2`, [memberId, day(now)]));
   const start = last?.e ? addDays(day(last.e), 1) : day(now);
   const ends = addYear(start);
-  await t.query(`INSERT INTO memberships (member_id, level, starts_on, ends_on, payment_id, source) VALUES ($1, $2, $3, $4, $5, $6)`, [memberId, level, start, ends, paymentId, source]);
+  // A Limited year carries its 30 Free Swaps, which expire when the year ends (free_swaps_granted, see expireFreeSwaps).
+  await t.query(`INSERT INTO memberships (member_id, level, starts_on, ends_on, payment_id, source, free_swaps_granted) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [memberId, level, start, ends, paymentId, source, level === 'limited' ? MEMBERSHIPS.limited.freeRequests : 0]);
   if (start === day(now)) await restoreParkedWishes(t, memberId, level, now);
-  // Each Limited year comes with 30 Free Swaps, given when it's bought (renewing early too). They don't
-  // expire with the membership: unused ones carry over, as on the old site (Liese, Dec 17; she'd prefer
-  // they expire with the year: proposed in docs/decisions.md, not built).
+  // Each Limited year comes with 30 Free Swaps, given when it's bought (renewing early too). Unused ones
+  // expire when that year ends, and renewing gives 30 more (Liese, Dec 17).
   if (level === 'limited') {
     await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'free_swap', $2, 'membership_free_swaps', $3)`,
       [memberId, MEMBERSHIPS.limited.freeRequests, paymentId ? `payment:${paymentId}:free_swaps` : null]);
@@ -270,6 +283,7 @@ export async function membershipDaily(db, now = new Date()) {
     await sendEmail(db, { memberId: num(s.member_id), template: kind, data: { membershipId: num(s.id) } });
     out[kind === 'renew_7' ? 'renew7' : 'renew30']++;
   }
+  out.freeSwapsExpired = await expireFreeSwaps(db, now);
   const trimmed = await trimWishes(db, now);
   out.trimmed = Object.keys(trimmed).length;
   // Ended in the last 3 days (so an import of old history doesn't send anything) with nothing after it.
@@ -291,6 +305,36 @@ export async function membershipDaily(db, now = new Date()) {
   }
   await db.query(`DELETE FROM parked_wishes WHERE parked_at < $1`, [new Date(now.getTime() - RESTORE_DAYS * 86400e3)]);
   return out;
+}
+
+/**
+ * A Limited year's Free Swaps end with the year (Liese, Dec 17). When a year that carried a grant is over,
+ * take back what is left of its 30: the grant minus the Free Swaps used since the year began, and never
+ * more than the balance. Once per membership (the ledger reference is unique). Imported years carry no
+ * grant, so they never expire here. Returns how many Free Swaps were taken back.
+ */
+export async function expireFreeSwaps(db, now = new Date()) {
+  const today = day(now);
+  const due = await db.query(
+    `SELECT s.id, s.member_id, s.starts_on, s.ends_on, s.free_swaps_granted FROM memberships s
+     WHERE s.free_swaps_granted > 0 AND s.free_swaps_expired_at IS NULL AND s.ends_on < $1 ORDER BY s.ends_on LIMIT 500`, [today]);
+  let total = 0;
+  for (const s of due) {
+    total += await db.tx(async (t) => {
+      const mine = one(await t.query(`UPDATE memberships SET free_swaps_expired_at = $2 WHERE id = $1 AND free_swaps_expired_at IS NULL RETURNING id`, [s.id, now]));
+      if (!mine) return 0;
+      const used = one(await t.query(
+        `SELECT coalesce(sum(-amount) FILTER (WHERE reason = 'free_swap_used'), 0) - coalesce(sum(amount) FILTER (WHERE reason = 'free_swap_returned'), 0) AS n
+         FROM ledger_entries WHERE member_id = $1 AND kind = 'free_swap' AND created_at >= $2::date AND created_at < ($3::date + 1)`, [s.member_id, day(s.starts_on), day(s.ends_on)]));
+      const unspent = Math.max(0, s.free_swaps_granted - Math.max(0, Number(used.n)));
+      const left = Math.min(unspent, (await balances(t, num(s.member_id))).freeSwaps);
+      if (left <= 0) return 0;
+      await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, external_ref) VALUES ($1, 'free_swap', $2, 'free_swaps_expired', $3)`, [s.member_id, -left, `membership:${s.id}:free_swaps_expired`]);
+      await sendEmail(t, { memberId: num(s.member_id), template: 'free_swaps_expired', data: { count: left } });
+      return left;
+    });
+  }
+  return total;
 }
 
 // ---------- Gift certificates ----------
@@ -360,6 +404,7 @@ export async function kioskInfo(db, memberId, { env = {}, now = new Date() } = {
   return {
     level,
     membership: current ? { level: current.level, endsOn: day(current.ends_on) } : null,
+    freeSwapsExpireOn: await freeSwapsExpireOn(db, memberId, now),
     queued: next ? { level: next.level, startsOn: day(next.starts_on), endsOn: day(next.ends_on) } : null,
     creditsThisMonth: bought, creditsLeftThisMonth: Math.max(0, PRICES.creditMonthlyMax - bought),
     services: Object.fromEntries(subs.map((s) => [s.service, day(s.ends)])),
@@ -474,7 +519,7 @@ export async function refundPayment(db, staffId, paymentId, note, { env = {}, fe
     } else if (p.item === 'standard' || p.item === 'limited') {
       const m = one(await t.query(`SELECT id, starts_on FROM memberships WHERE payment_id = $1`, [p.id]));
       if (m && day(m.starts_on) >= today) await t.query(`DELETE FROM memberships WHERE id = $1`, [m.id]);
-      else if (m) await t.query(`UPDATE memberships SET ends_on = greatest($2::date, starts_on + 1) WHERE id = $1`, [m.id, today]);
+      else if (m) await t.query(`UPDATE memberships SET ends_on = greatest($2::date, starts_on + 1), free_swaps_expired_at = coalesce(free_swaps_expired_at, $3) WHERE id = $1`, [m.id, today, now]); // the refund took the Free Swaps back itself: don't expire them again
       if (p.item === 'limited') {
         // Take back up to the 30 Free Swaps that came with the year (only what is still unspent).
         const left = Math.max(0, Math.min(MEMBERSHIPS.limited.freeRequests, b.freeSwaps));

@@ -2,6 +2,8 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 18: four of Liese's proposals built
+Built on `claude/project-thread-w08ait` (from `rebuild-test-site`): Limited Free Swaps expire with the year (migrations 028, 152), PBS Money gift certificates (card only), an unanswered wish offer acts like Not Now, and favorite genres with a one-time pre-ticked email offer. Details in `decisions.md` (2026-12-18). Hand-check list is in the thread. Still unbuilt: Directed Delivery, Instant Credit, add-books-to-request and the sender cancel button (another thread).
 ## Dec 18: Request flow (Directed Delivery, Instant Credit, add books, sender "asked me to cancel")
 Built on `claude/project-thread-awc4t7`, migration 028; rules and numbers in `decisions.md` (2026-12-18). Try it: as a Standard member order a book several members have (it goes to the nearest quick sender); on Member Card, "Add another book from X" within the first hour; as a sender, "X asked me to cancel this" on a request; on My Bookshelf, the Instant Credit switch. Everything in test mode. Tests in `tests/request-flow.test.js`.
 

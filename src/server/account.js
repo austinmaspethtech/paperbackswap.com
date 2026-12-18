@@ -18,7 +18,7 @@ const MILITARY = new Set(['AA', 'AE', 'AP']);
 
 export async function account(db, memberId, now = new Date()) {
   const m = one(await db.query(
-    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, instant_credit_on, digest_email, offer_email, honor_roll, profile_public
+    `SELECT id, email, first_name, last_name, nickname, joined_on, vacation_hold, vacation_since, shelf_hold, instant_credit_on, digest_email, offer_email, honor_roll, profile_public, favorite_genres, genre_email_asked, legacy_id
      FROM members WHERE id = $1`, [memberId]));
   if (!m) throw new ClubError('not_found', 404);
   const a = one(await db.query(`SELECT line1, line2, city, state, zip, military FROM member_addresses WHERE member_id = $1`, [memberId]));
@@ -27,6 +27,9 @@ export async function account(db, memberId, now = new Date()) {
     email: m.email, firstName: m.first_name, lastName: m.last_name, nickname: m.nickname, joinedOn: day(m.joined_on),
     vacation: m.vacation_hold, vacationSince: iso(m.vacation_since), shelfHold: m.shelf_hold,
     instantCredit: { on: m.instant_credit_on, ...(await sendingRecords(db, [memberId]))[memberId], minSends: INSTANT_CREDIT.minSends, minGoodShare: INSTANT_CREDIT.minGoodShare },
+    favoriteGenres: m.favorite_genres || [],
+    // The pre-ticked email box shows once, to members who joined here and have both emails off (Liese, Dec 17).
+    genreEmailOffer: genreEmailEligible(m),
     prefs: { digestEmail: m.digest_email, offerEmail: m.offer_email, honorRoll: m.honor_roll, profilePublic: m.profile_public },
     address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, zip: a.zip, military: a.military } : null,
     membership: { level: await membershipOf(db, memberId, now), endsOn: ms?.ends_on ? day(ms.ends_on) : null },
@@ -89,6 +92,31 @@ export async function updateAddress(db, memberId, body = {}) {
   return { ok: true, military };
 }
 
+const genreEmailEligible = (m) => !m.legacy_id && !m.genre_email_asked && !m.digest_email && !m.offer_email;
+
+/**
+ * Favorite genres (Liese, Dec 17). Saving them is also the one moment the Daily Digest and Wish List offer
+ * emails are offered with the box already ticked: body.emails says whether it was left ticked. It is asked once,
+ * only of members who joined here (imported members' choices are never changed this way) and who have both
+ * emails off, so nobody's saved choice is overridden. The digest only goes out when something is waiting, and
+ * an offer email only when a copy is offered, so this adds no email beyond what those two already send.
+ */
+export async function setFavoriteGenres(db, memberId, body = {}) {
+  const asked = Array.isArray(body.genres) ? body.genres.map((g) => clean(g, 60)).filter(Boolean) : null;
+  if (!asked || asked.length > 12) throw new ClubError('bad_request');
+  const known = new Set((await db.query(`SELECT DISTINCT genre FROM works WHERE genre IS NOT NULL AND genre <> ''`)).map((r) => r.genre));
+  const genres = [...new Set(asked)];
+  if (genres.some((g) => !known.has(g))) throw new ClubError('bad_request');
+  return db.tx(async (t) => {
+    const m = one(await t.query(`SELECT digest_email, offer_email, genre_email_asked, legacy_id FROM members WHERE id = $1 FOR UPDATE`, [memberId]));
+    if (!m) throw new ClubError('not_found', 404);
+    const turnOn = genres.length > 0 && body.emails === true && genreEmailEligible(m);
+    await t.query(`UPDATE members SET favorite_genres = $2::text[], genre_email_asked = genre_email_asked OR $3, digest_email = digest_email OR $4, offer_email = offer_email OR $4 WHERE id = $1`,
+      [memberId, genres, genres.length > 0 && genreEmailEligible(m), turnOn]);
+    return { ok: true, favoriteGenres: genres, emailsTurnedOn: turnOn };
+  });
+}
+
 export async function setPrefs(db, memberId, body = {}) {
   const set = [];
   const params = [memberId];
@@ -96,6 +124,8 @@ export async function setPrefs(db, memberId, body = {}) {
     if (typeof body[key] === 'boolean') { params.push(body[key]); set.push(`${col} = $${params.length}`); }
   }
   if (body.profilePublic === true && !one(await db.query(`SELECT nickname FROM members WHERE id = $1`, [memberId]))?.nickname) throw new ClubError('need_nickname');
+  // A saved email choice is made on purpose, so the genre page never offers to turn these on afterwards.
+  if (typeof body.digestEmail === 'boolean' || typeof body.offerEmail === 'boolean') set.push('genre_email_asked = true');
   if (set.length) await db.query(`UPDATE members SET ${set.join(', ')} WHERE id = $1`, params);
   return { ok: true };
 }
@@ -166,7 +196,7 @@ const REASON = {
   market_refund: 'PBS Market refund',
   donation: 'Gift to a cause',
   school_gift: 'Gift to a school',
-  new_member_bonus: 'Welcome Credits', swap_fee_refund: 'Swap Fee back', free_swap_returned: 'Free Swap back', membership_free_swaps: 'Limited Free Swaps',
+  new_member_bonus: 'Welcome Credits', swap_fee_refund: 'Swap Fee back', free_swap_returned: 'Free Swap back', free_swaps_expired: 'Free Swaps ended with your membership year', membership_free_swaps: 'Limited Free Swaps',
   new_member_bonus_swaps: 'Welcome Free Swaps',
   member_of_week: 'Member of the Week',
   welcome_back: 'Welcome back thank-you',

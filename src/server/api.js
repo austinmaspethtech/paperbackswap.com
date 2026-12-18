@@ -287,6 +287,7 @@ const ROUTES = [
   ['GET', '/api/account', 'member', async (c) => json(await acct.account(c.db, c.me.id, c.now))],
   ['POST', '/api/account/profile', 'member', async (c) => json(await acct.updateProfile(c.db, c.me.id, c.body))],
   ['POST', '/api/account/address', 'member', async (c) => json(await acct.updateAddress(c.db, c.me.id, c.body))],
+  ['POST', '/api/account/genres', 'member', async (c) => json(await acct.setFavoriteGenres(c.db, c.me.id, c.body))],
   ['POST', '/api/account/prefs', 'member', async (c) => json(await acct.setPrefs(c.db, c.me.id, c.body))],
   ['POST', '/api/account/vacation', 'member', async (c) => json(await acct.setVacation(c.db, c.me.id, c.body.on === true, c.now))],
   ['GET', '/api/history', 'member', async (c) => json(await acct.history(c.db, c.me.id, { before: c.url.searchParams.get('before'), now: c.now }))],

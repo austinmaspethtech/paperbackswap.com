@@ -7,7 +7,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const fee = `${Math.round(PRICES.swapFee * 100)}¢`;
 const levels = [
   ['alacarte', `${MEMBERSHIPS.alacarte.label}: free to join`, `No yearly fee. ${fee} Swap Fee for each book you request. Wish List of ${MEMBERSHIPS.alacarte.wishLimit} books. Read the forums.`],
-  ['limited', `${MEMBERSHIPS.limited.label}: $${MEMBERSHIPS.limited.price} a year`, `${MEMBERSHIPS.limited.freeRequests} requests with no Swap Fee, then ${fee} each. Wish List of ${MEMBERSHIPS.limited.wishLimit}. Post in the forums.`],
+  ['limited', `${MEMBERSHIPS.limited.label}: $${MEMBERSHIPS.limited.price} a year`, `${MEMBERSHIPS.limited.freeRequests} requests with no Swap Fee (they end with the year; renewing gives 30 more), then ${fee} each. Wish List of ${MEMBERSHIPS.limited.wishLimit}. Post in the forums.`],
   ['standard', `${MEMBERSHIPS.standard.label}: $${MEMBERSHIPS.standard.price} a year`, `No Swap Fees at all. Wish List of ${MEMBERSHIPS.standard.wishLimit}. See how many copies are available. Post in the forums.`],
 ];
 ---

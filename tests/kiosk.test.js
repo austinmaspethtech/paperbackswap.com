@@ -193,6 +193,65 @@ describe('memberships', () => {
   });
 });
 
+describe('Limited Free Swaps expire with the year (Liese, Dec 17)', () => {
+  it('takes back the unused part of a year\'s 30 when it ends, once, and a renewal brings 30 more', async () => {
+    const a = await h.member('a', { level: 'alacarte' });
+    await payByTestCard(a, { item: 'limited' });
+    expect((await h.credits(a)).freeSwaps).toBe(30);
+    expect((await kiosk.membershipDaily(h.db, days(100))).freeSwapsExpired).toBe(0); // still in the year
+    // 10 used during the year.
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, created_at) VALUES ($1, 'free_swap', -10, 'free_swap_used', $2)`, [a, days(40)]);
+    const after = new Date('2027-12-12T15:00:00Z');
+    expect((await kiosk.membershipDaily(h.db, after)).freeSwapsExpired).toBe(20);
+    expect((await h.credits(a)).freeSwaps).toBe(0);
+    expect(await h.lastMail(a, 'free_swaps_expired')).toMatchObject({ count: 20 });
+    expect((await kiosk.membershipDaily(h.db, after)).freeSwapsExpired).toBe(0); // only once
+    await payByTestCard(a, { item: 'limited' }, after);
+    expect((await h.credits(a)).freeSwaps).toBe(30);
+  });
+
+  it('never takes more than the balance, and leaves imported members and Standard alone', async () => {
+    const imported = await h.member('imported', { level: 'alacarte', freeSwaps: 12 });
+    await h.db.query(`INSERT INTO memberships (member_id, level, starts_on, ends_on, source) VALUES ($1, 'limited', '2025-01-01', '2025-12-31', 'import')`, [imported]);
+    const std = await h.member('std', { level: 'alacarte' });
+    await payByTestCard(std, { item: 'standard' });
+    const low = await h.member('low', { level: 'alacarte' });
+    await payByTestCard(low, { item: 'limited' });
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'free_swap', -27, 'adjust_balance')`, [low]); // staff took some away
+    const out = await kiosk.membershipDaily(h.db, new Date('2027-12-12T15:00:00Z'));
+    expect(out.freeSwapsExpired).toBe(3);
+    expect((await h.credits(imported)).freeSwaps).toBe(12);
+    expect((await h.credits(low)).freeSwaps).toBe(0);
+  });
+
+  it('a refunded Limited year is not expired a second time, and the strip shows the earliest end', async () => {
+    const a = await h.member('a', { level: 'alacarte', freeSwaps: 12 }); // 12 came with the member
+    const staff = await h.member('st'); await h.db.query(`UPDATE members SET is_staff = true WHERE id = $1`, [staff]);
+    const id = await payByTestCard(a, { item: 'limited' });
+    await kiosk.refundPayment(h.db, staff, id, 'test', { override: true, now: days(1) });
+    expect((await h.credits(a)).freeSwaps).toBe(12);
+    await kiosk.membershipDaily(h.db, new Date('2027-12-12T15:00:00Z'));
+    expect((await h.credits(a)).freeSwaps).toBe(12);
+    const b = await h.member('b', { level: 'alacarte' });
+    await payByTestCard(b, { item: 'limited' });
+    await payByTestCard(b, { item: 'limited' }, days(5)); // early renewal
+    const { glance } = await import('../src/server/club.js');
+    expect((await glance(h.db, b, days(6))).freeSwapsEndOn).toBe('2027-12-09'); // the first year's end, not the second's
+  });
+
+  it('only sells the PBS Money amounts the page offers', async () => {
+    const buyer = await h.member('buyer');
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } }, opts)).rejects.toEqual(err('bad_amount'));
+  });
+
+  it('says when the Free Swaps end', async () => {
+    const a = await h.member('a', { level: 'alacarte' });
+    await payByTestCard(a, { item: 'limited' });
+    const { glance } = await import('../src/server/club.js');
+    expect((await glance(h.db, a, T0)).freeSwapsEndOn).toBe('2027-12-09');
+  });
+});
+
 describe('gift certificates', () => {
   it('emails a code to a friend, who redeems it once onto their Member Card', async () => {
     const buyer = await h.member('buyer');
@@ -221,10 +280,24 @@ describe('gift certificates', () => {
     expect(JSON.stringify(after.data)).not.toContain(code);
   });
 
-  it('gives a year of membership, and does not sell PBS Money gift certificates', async () => {
+  it('sells PBS Money gift certificates by card only, and they never expire', async () => {
     const buyer = await h.member('buyer');
     const friend = await h.member('friend', { level: 'alacarte' });
-    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { kind: 'money', moneyCents: 1500, toEmail: 'x@example.test', fromName: 'B' } }, opts)).rejects.toEqual(err('bad_request'));
+    const g = { kind: 'money', moneyCents: 2500, toEmail: 'x@example.test', fromName: 'B' };
+    await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'money_cents', 5000, 'test')`, [buyer]);
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: g, payWith: 'money' }, opts)).rejects.toEqual(err('bad_request'));
+    await expect(kiosk.startCheckout(h.db, buyer, { item: 'gift', gift: { ...g, moneyCents: 2550 } }, opts)).rejects.toEqual(err('bad_amount'));
+    expect((await h.credits(buyer)).moneyCents).toBe(5000);
+    await payByTestCard(buyer, { item: 'gift', gift: g });
+    const code = (await outbox('gift_certificate')).map((x) => (typeof x.data === 'string' ? JSON.parse(x.data) : x.data).code).pop();
+    const later = new Date(T0.getTime() + 3 * 365 * 864e5); // years later: still good
+    await kiosk.redeemGift(h.db, friend, code, later);
+    expect((await h.credits(friend)).moneyCents).toBe(2500);
+  });
+
+  it('gives a year of membership', async () => {
+    const buyer = await h.member('buyer');
+    const friend = await h.member('friend', { level: 'alacarte' });
     await payByTestCard(buyer, { item: 'gift', gift: { kind: 'standard_year', toEmail: 'x@example.test', fromName: 'B' } });
     const codes = (await outbox('gift_certificate')).map((g) => (typeof g.data === 'string' ? JSON.parse(g.data) : g.data).code);
     await kiosk.redeemGift(h.db, friend, codes[0], T0);
