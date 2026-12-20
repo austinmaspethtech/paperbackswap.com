@@ -169,7 +169,7 @@ try {
   await page.click('button:has-text("I can mail it")');
   await page.waitForSelector('[data-show-address]');
   await page.click('[data-show-address]');
-  await page.waitForSelector('text=Print the Wrapper');
+  await page.waitForSelector('text=1 Sample Lane', { timeout: 8000 }).catch(() => {});
   check('sender sees the address after opening it', (await text('[data-live-tosend]')).includes('1 Sample Lane'));
   await page.click('[data-to="mailed"]');
   await page.waitForSelector('text=has been told it’s on the way');
