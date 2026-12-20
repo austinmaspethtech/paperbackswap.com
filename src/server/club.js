@@ -394,18 +394,18 @@ export async function sweep(db, now = new Date()) {
      WHERE r.status IN ${OPEN_SQL}`);
   for (const r of open) {
     const to = overdue({ status: r.status, requestedAt: r.requested_at, mailBy: r.mail_by && (typeof r.mail_by === 'string' ? r.mail_by : dayStr(new Date(r.mail_by))), mailedAt: r.mailed_at, outsideContiguous: !!r.outside }, now);
-    // A book on its way to a requester who has stopped logging in (Liese, Dec 17): as the day the system must decide
-    // whether it was lost nears, remind them to log in; if they still haven't, the system marks it received.
+    // A book on its way to a requester who has stopped logging in (Liese, Dec 17): the "please log in" emails go out on the
+    // MAILED_REMINDERS schedule (queueNudges, daily). If they still haven't logged in on the decision day, the system marks
+    // it received.
     const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
     if (r.status === 'mailed' && away) {
-      const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
-      const daysLeft = (systemActionDate(r.mailed_at, limit) - now) / 864e5;
-      const due = INACTIVE_REQUESTER.noticeDaysBefore.filter((d) => daysLeft <= d).length; // how many reminders should have gone by now
       const sinceNotice = r.last_notice_at ? (now - new Date(r.last_notice_at)) / 864e5 : Infinity;
-      if (!to && due > r.login_notices && sinceNotice >= INACTIVE_REQUESTER.minDaysBetween) {
-        // One transaction, and only if nobody else got there first, so a reminder is counted only when it is queued.
+      // Last chance: an away requester who never got a scheduled login email (they only drifted away after the last
+      // step) is told 2 days before the decision day, so the system never marks a book received without a warning.
+      const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
+      if (!to && r.login_notices === 0 && (systemActionDate(r.mailed_at, limit) - now) / 864e5 <= 2) {
         const sent = await db.tx(async (t) => {
-          const u = one(await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1 AND login_notices = $3 RETURNING id`, [r.id, now, r.login_notices]));
+          const u = one(await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1 AND login_notices = 0 RETURNING id`, [r.id, now]));
           if (!u) return false;
           await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'login_reminder', $2::jsonb)`, [r.requester_id, JSON.stringify({ requestId: num(r.id) })]);
           return true;

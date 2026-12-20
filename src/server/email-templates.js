@@ -125,8 +125,8 @@ export const TEMPLATES = {
     button: { label: 'See your request', path: '/member-card/' },
   }),
 
-  did_it_arrive: ({ x }) => x.r && x.r.status === 'mailed' && ({
-    subject: `Did ${x.r.title} arrive?`,
+  did_it_arrive: ({ x, data }) => x.r && x.r.status === 'mailed' && ({
+    subject: data.step > 1 ? `Still waiting to hear: did ${x.r.title} arrive?` : `Did ${x.r.title} arrive?`,
     lines: [`${x.r.sender} mailed ${x.r.title} on ${longDay(x.r.mailedAt)}.`, `One click lets ${x.r.sender} know it made it, and they earn their credit.`],
     button: { label: 'Yes, it arrived', path: '/member-card/' },
   }),

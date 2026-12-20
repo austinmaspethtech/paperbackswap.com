@@ -4,7 +4,7 @@ import { freshDb } from './helpers/pgdb.js';
 import { requestCopy, moveRequestTo, viewAddress, sweep, glance, addWish, assertSenderMaySee } from '../src/server/club.js';
 import { myRequests, myShelf } from '../src/server/member.js';
 import { sendMessage, wrapper } from '../src/server/messages.js';
-import { queueDigests } from '../src/server/email.js';
+import { queueDigests, queueNudges } from '../src/server/email.js';
 import * as postage from '../src/server/postage.js';
 
 let h;
@@ -138,50 +138,68 @@ describe('a mailed book nobody marks received', () => {
   it('does not send reminders to an active requester', async () => {
     const s = await mailed();
     await seen(s.reader, at(20));
-    expect((await sweep(h.db, at(1 + 20))).loginReminders ?? 0).toBe(0);
+    expect((await sweep(h.db, at(20.1))).loginReminders ?? 0).toBe(0);
     expect((await sweep(h.db, at(1 + 24.5))).loginReminders ?? 0).toBe(0);
   });
 
   // The book is mailed on day 1 (Dec 2), so the system action date is day 26: 25.5 days after T0 at noon.
   const A = 25.5;
 
-  it('credits the sender when a requester goes inactive about 3 days before the decision and gets two reminders', async () => {
+  const nudge = async (t) => (await queueNudges(h.db, at(t)));
+
+  it('sends the three reminders on days 14, 21 and 25 (the mailing day is day 1), and only the normal question to an active requester', async () => {
+    const s = await mailed(); // mailed on day 1
+    await seen(s.reader, at(30)); // logged in recently, so never "away"
+    expect(await nudge(13.2)).toMatchObject({ didItArrive: 0, loginReminders: 0 });
+    expect(await nudge(13.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(13.7)).toMatchObject({ didItArrive: 0 }); // once each
+    expect(await nudge(20.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(24.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(24.8)).toMatchObject({ didItArrive: 0, loginReminders: 0 }); // three, no more
+    expect(await h.lastMail(s.reader, 'login_reminder')).toBeFalsy();
+  });
+
+  it('sends "please log in" on the same schedule to a requester away two weeks, then marks it received for them', async () => {
     const s = await mailed();
-    await seen(s.reader, at(A - 3 - 14));
-    let reminders = 0;
-    for (let t = A - 3; t <= A + 1; t += 0.25) reminders += (await sweep(h.db, at(t))).loginReminders ?? 0;
-    expect(reminders).toBe(2);
-    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('received');
+    await seen(s.reader, at(-30));
+    expect(await nudge(13.6)).toMatchObject({ didItArrive: 0, loginReminders: 1 });
+    expect(await nudge(20.6)).toMatchObject({ loginReminders: 1 });
+    expect(await nudge(24.6)).toMatchObject({ loginReminders: 1 });
+    expect(await h.lastMail(s.reader, 'login_reminder')).toEqual({ requestId: s.requestId });
+    expect(await h.lastMail(s.reader, 'did_it_arrive')).toBeFalsy();
+    expect((await sweep(h.db, at(A + 0.5))).receivedBySystem).toBe(1);
     expect((await h.credits(s.sender)).credits).toBe(1);
   });
 
-  it('does not mark it received when the first reminder only just went out (a requester away about two weeks)', async () => {
+  it('with the real sweep running too, all three reminders go out before the decision day', async () => {
     const s = await mailed();
-    await seen(s.reader, at(A - 0.06 - 14)); // a hair over 14 days unseen
-    expect((await sweep(h.db, at(A - 0.05))).loginReminders).toBe(1);
-    await sweep(h.db, at(A + 0.05));
-    expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');
+    await seen(s.reader, at(30));
+    let n = 0;
+    for (let t = 2; t <= 27; t += 0.25) { await sweep(h.db, at(t)); if (Number.isInteger(t) || t % 1 === 0.5) n += (await nudge(t)).didItArrive; }
+    expect(n).toBe(3);
   });
 
-  it('sends login reminders to an inactive requester, then marks it received for them', async () => {
+  it('an away requester who missed every scheduled email gets one last notice 2 days before the decision', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(9.9)); // away only from day 24, after the day-21 step and before the day-25 one
+    await nudge(13.6); await nudge(20.6); // both normal: they were still around
+    expect((await sweep(h.db, at(A - 1.9))).loginReminders ?? 0).toBe(0); // not away yet
+    expect((await sweep(h.db, at(A - 1.4))).loginReminders).toBe(1);
+    expect((await sweep(h.db, at(A + 0.5))).receivedBySystem).toBe(1);
+  });
+
+  it('a requester who logs back in between steps gets the normal question', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    expect((await sweep(h.db, at(A - 8))).loginReminders ?? 0).toBe(0); // not near the decision day yet
-    expect((await sweep(h.db, at(A - 6.5))).loginReminders).toBe(1);
-    expect((await sweep(h.db, at(A - 6))).loginReminders ?? 0).toBe(0); // not twice in a row
-    expect((await sweep(h.db, at(A - 1.5))).loginReminders).toBe(1);
-    expect(await h.lastMail(s.reader, 'login_reminder')).toEqual({ requestId: s.requestId });
-    const r = await sweep(h.db, at(A + 0.5));
-    expect(r.receivedBySystem).toBe(1);
-    const [row] = await h.db.query(`SELECT status, received_by_system FROM requests WHERE id = $1`, [s.requestId]);
-    expect(row).toEqual({ status: 'received', received_by_system: true });
-    expect((await h.credits(s.sender)).credits).toBe(1); // the sender is credited
+    expect(await nudge(13.6)).toMatchObject({ loginReminders: 1 });
+    await seen(s.reader, at(20.1));
+    expect(await nudge(20.6)).toMatchObject({ didItArrive: 1, loginReminders: 0 });
   });
 
   it('is lost if the requester logs in after the reminders but never marks it', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    await sweep(h.db, at(A - 6.5));
+    await nudge(13.6);
     await seen(s.reader, at(A - 3));
     await sweep(h.db, at(A + 1));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');

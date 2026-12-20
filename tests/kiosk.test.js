@@ -520,10 +520,12 @@ describe('email', () => {
     expect(await email.queueDigests(h.db, new Date(T0.getTime() + 61 * 60000))).toBe(1); // a new request waits an hour
     expect(await h.lastMail(sender, 'daily_digest')).toMatchObject({ items: ['1 request to answer'] });
     await moveRequestTo(h.db, sender, r, 'accepted', new Date(T0.getTime() + 2 * 3600e3));
-    expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 1, didItArrive: 0 });
-    expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 0, didItArrive: 0 });
+    expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 1, didItArrive: 0, loginReminders: 0 });
+    expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 0, didItArrive: 0, loginReminders: 0 });
     await moveRequestTo(h.db, sender, r, 'mailed', days(4));
-    expect(await email.queueNudges(h.db, days(15))).toEqual({ pleaseMail: 0, didItArrive: 1 });
+    expect(await email.queueNudges(h.db, days(4 + 12))).toEqual({ pleaseMail: 0, didItArrive: 0, loginReminders: 0 }); // not before day 14
+    await h.db.query(`UPDATE members SET last_seen_at = $2 WHERE id = $1`, [reader, days(4 + 14)]);
+    expect(await email.queueNudges(h.db, days(4 + 14))).toEqual({ pleaseMail: 0, didItArrive: 1, loginReminders: 0 });
   });
 
   it('runs daily jobs once a day', async () => {

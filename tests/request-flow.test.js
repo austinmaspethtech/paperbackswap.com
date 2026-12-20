@@ -134,7 +134,7 @@ describe('Instant Credit', () => {
     expect((await h.credits((await mailed({ good: 8, lost: 2 })).sender)).credits).toBe(0);
     h = await freshDb();
     expect((await h.credits((await mailed({ on: false })).sender)).credits).toBe(0);
-  });
+  }, 30000); // slow: many swaps in a row; the 5s default timed out on CI
   it('a normal book still pays on arrival, once', async () => {
     const { sender, requestId } = await mailed({ postage: false });
     await moveRequestTo(h.db, Number((await h.db.query(`SELECT requester_id FROM requests WHERE id = $1`, [requestId]))[0].requester_id), requestId, 'received', at(5));
