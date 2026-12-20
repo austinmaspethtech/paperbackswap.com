@@ -400,6 +400,18 @@ export async function sweep(db, now = new Date()) {
     const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
     if (r.status === 'mailed' && away) {
       const sinceNotice = r.last_notice_at ? (now - new Date(r.last_notice_at)) / 864e5 : Infinity;
+      // Last chance: an away requester who never got a scheduled login email (they only drifted away after the last
+      // step) is told 2 days before the decision day, so the system never marks a book received without a warning.
+      const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
+      if (!to && r.login_notices === 0 && (systemActionDate(r.mailed_at, limit) - now) / 864e5 <= 2) {
+        const sent = await db.tx(async (t) => {
+          const u = one(await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1 AND login_notices = 0 RETURNING id`, [r.id, now]));
+          if (!u) return false;
+          await t.query(`INSERT INTO email_outbox (member_id, template, data) VALUES ($1, 'login_reminder', $2::jsonb)`, [r.requester_id, JSON.stringify({ requestId: num(r.id) })]);
+          return true;
+        });
+        if (sent) out.loginReminders = (out.loginReminders || 0) + 1;
+      }
       // Marked received for them only if a reminder went out a real while before the decision day.
       if (to === 'lost' && r.login_notices > 0 && (r.login_notices >= 2 || sinceNotice >= INACTIVE_REQUESTER.minNoticeBeforeDecision)) {
         await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true });

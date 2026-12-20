@@ -28,9 +28,10 @@ export const REQUEST_DELAY_MINUTES = 60;
 // A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then the "please log in"
 // emails (see MAILED_REMINDERS) go out in place of the normal question and, if they still haven't logged in, the system
 // marks it received on the decision day.
-export const INACTIVE_REQUESTER = { noLoginDays: 14, minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
+export const INACTIVE_REQUESTER = { noLoginDays: 14, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
 
-// Reminder emails to the requester about a mailed book, counted in days after the sender marked it mailed.
+// Reminder emails to the requester about a mailed book. Days are counted like the lost-book rule: the day it was marked
+// mailed is day 1 and a step goes out at the start (UTC) of its day, on the next daily run.
 // Liese, Dec 20: the first goes at day 14 (sure); day 21 and day 25 are her best memory and she will confirm.
 // This is the one place to change the schedule: edit the list and nothing else (a 4th entry needs a 4th kind in
 // db/migrations and in email.js MAILED_REMINDER_KINDS). Each step is the "Did it arrive?" email, or, if the requester has

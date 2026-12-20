@@ -138,7 +138,7 @@ describe('a mailed book nobody marks received', () => {
   it('does not send reminders to an active requester', async () => {
     const s = await mailed();
     await seen(s.reader, at(20));
-    expect((await sweep(h.db, at(1 + 20))).loginReminders ?? 0).toBe(0);
+    expect((await sweep(h.db, at(20.1))).loginReminders ?? 0).toBe(0);
     expect((await sweep(h.db, at(1 + 24.5))).loginReminders ?? 0).toBe(0);
   });
 
@@ -147,42 +147,59 @@ describe('a mailed book nobody marks received', () => {
 
   const nudge = async (t) => (await queueNudges(h.db, at(t)));
 
-  it('sends the three reminders on days 14, 21 and 25 after mailing, and only the normal question to an active requester', async () => {
+  it('sends the three reminders on days 14, 21 and 25 (the mailing day is day 1), and only the normal question to an active requester', async () => {
     const s = await mailed(); // mailed on day 1
-    await seen(s.reader, at(1 + 25)); // logged in recently, so never "away"
-    expect(await nudge(1 + 13.5)).toMatchObject({ didItArrive: 0, loginReminders: 0 });
-    expect(await nudge(1 + 14.5)).toMatchObject({ didItArrive: 1 });
-    expect(await nudge(1 + 14.6)).toMatchObject({ didItArrive: 0 }); // once each
-    expect(await nudge(1 + 21.5)).toMatchObject({ didItArrive: 1 });
-    expect(await nudge(1 + 25.2)).toMatchObject({ didItArrive: 1 });
-    expect(await nudge(1 + 25.4)).toMatchObject({ didItArrive: 0, loginReminders: 0 }); // three, no more
+    await seen(s.reader, at(30)); // logged in recently, so never "away"
+    expect(await nudge(13.2)).toMatchObject({ didItArrive: 0, loginReminders: 0 });
+    expect(await nudge(13.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(13.7)).toMatchObject({ didItArrive: 0 }); // once each
+    expect(await nudge(20.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(24.6)).toMatchObject({ didItArrive: 1 });
+    expect(await nudge(24.8)).toMatchObject({ didItArrive: 0, loginReminders: 0 }); // three, no more
     expect(await h.lastMail(s.reader, 'login_reminder')).toBeFalsy();
   });
 
   it('sends "please log in" on the same schedule to a requester away two weeks, then marks it received for them', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    expect(await nudge(1 + 14.5)).toMatchObject({ didItArrive: 0, loginReminders: 1 });
-    expect(await nudge(1 + 21.5)).toMatchObject({ loginReminders: 1 });
-    expect(await nudge(1 + 25.2)).toMatchObject({ loginReminders: 1 });
+    expect(await nudge(13.6)).toMatchObject({ didItArrive: 0, loginReminders: 1 });
+    expect(await nudge(20.6)).toMatchObject({ loginReminders: 1 });
+    expect(await nudge(24.6)).toMatchObject({ loginReminders: 1 });
     expect(await h.lastMail(s.reader, 'login_reminder')).toEqual({ requestId: s.requestId });
     expect(await h.lastMail(s.reader, 'did_it_arrive')).toBeFalsy();
     expect((await sweep(h.db, at(A + 0.5))).receivedBySystem).toBe(1);
     expect((await h.credits(s.sender)).credits).toBe(1);
   });
 
+  it('with the real sweep running too, all three reminders go out before the decision day', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(30));
+    let n = 0;
+    for (let t = 2; t <= 27; t += 0.25) { await sweep(h.db, at(t)); if (Number.isInteger(t) || t % 1 === 0.5) n += (await nudge(t)).didItArrive; }
+    expect(n).toBe(3);
+  });
+
+  it('an away requester who missed every scheduled email gets one last notice 2 days before the decision', async () => {
+    const s = await mailed();
+    await seen(s.reader, at(9.9)); // away only from day 24, after the day-21 step and before the day-25 one
+    await nudge(13.6); await nudge(20.6); // both normal: they were still around
+    expect((await sweep(h.db, at(A - 1.9))).loginReminders ?? 0).toBe(0); // not away yet
+    expect((await sweep(h.db, at(A - 1.4))).loginReminders).toBe(1);
+    expect((await sweep(h.db, at(A + 0.5))).receivedBySystem).toBe(1);
+  });
+
   it('a requester who logs back in between steps gets the normal question', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    expect(await nudge(1 + 14.5)).toMatchObject({ loginReminders: 1 });
-    await seen(s.reader, at(1 + 20));
-    expect(await nudge(1 + 21.5)).toMatchObject({ didItArrive: 1, loginReminders: 0 });
+    expect(await nudge(13.6)).toMatchObject({ loginReminders: 1 });
+    await seen(s.reader, at(20.1));
+    expect(await nudge(20.6)).toMatchObject({ didItArrive: 1, loginReminders: 0 });
   });
 
   it('is lost if the requester logs in after the reminders but never marks it', async () => {
     const s = await mailed();
     await seen(s.reader, at(-30));
-    await nudge(1 + 14.5);
+    await nudge(13.6);
     await seen(s.reader, at(A - 3));
     await sweep(h.db, at(A + 1));
     expect((await h.db.query(`SELECT status FROM requests WHERE id = $1`, [s.requestId]))[0].status).toBe('lost');

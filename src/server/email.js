@@ -273,29 +273,30 @@ export async function queueNudges(db, now = new Date()) {
     const q = one(await db.query(`SELECT sender_id FROM requests WHERE id = $1`, [r.request_id]));
     await sendEmail(db, { memberId: num(q.sender_id), template: 'please_mail', data: { requestId: num(r.request_id) } });
   }
-  const steps = MAILED_REMINDERS.days.slice(0, MAILED_REMINDER_KINDS.length);
-  const firstDue = new Date(now.getTime() - Math.min(...steps) * 86400e3);
+  const steps = MAILED_REMINDERS.days;
+  if (steps.length > MAILED_REMINDER_KINDS.length || steps.some((d, i) => i && d <= steps[i - 1])) throw new Error('MAILED_REMINDERS.days must be ascending, at most ' + MAILED_REMINDER_KINDS.length);
+  const dueAt = (mailedAt, step) => { const m = new Date(mailedAt); return Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() + steps[step] - 1); }; // day 1 = the day it was mailed
   const mailed = await db.query(
     `SELECT r.id, r.requester_id, r.mailed_at, coalesce(m.last_seen_at, m.joined_on::timestamptz) AS seen_at,
             ARRAY(SELECT kind FROM request_nudges n WHERE n.request_id = r.id) AS done
      FROM requests r JOIN members m ON m.id = r.requester_id
-     WHERE r.status = 'mailed' AND r.mailed_at <= $1`, [firstDue]);
+     WHERE r.status = 'mailed' AND r.mailed_at <= $1`, [now]);
   let didItArrive = 0, loginReminders = 0;
   for (const r of mailed) {
     const step = MAILED_REMINDER_KINDS.slice(0, steps.length).findIndex((k) => !r.done.includes(k));
-    if (step < 0 || new Date(r.mailed_at).getTime() + steps[step] * 86400e3 > now.getTime()) continue;
-    const got = await db.query(`INSERT INTO request_nudges (request_id, kind) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING request_id`, [r.id, MAILED_REMINDER_KINDS[step]]);
-    if (!got.length) continue;
+    if (step < 0 || step >= steps.length || dueAt(r.mailed_at, step) > now.getTime()) continue;
     const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
-    if (away) {
-      // Counted so the system can mark a book received for a member who stays away until the decision day.
-      await db.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1`, [r.id, now]);
-      await sendEmail(db, { memberId: num(r.requester_id), template: 'login_reminder', data: { requestId: num(r.id) } });
-      loginReminders++;
-    } else {
-      await sendEmail(db, { memberId: num(r.requester_id), template: 'did_it_arrive', data: { requestId: num(r.id), step: step + 1 } });
-      didItArrive++;
-    }
+    // Nudge row, counter and email together, so a failure never skips a step or counts a notice that was not queued.
+    try {
+      const sent = await db.tx(async (t) => {
+        const got = await t.query(`INSERT INTO request_nudges (request_id, kind) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING request_id`, [r.id, MAILED_REMINDER_KINDS[step]]);
+        if (!got.length) return false;
+        if (away) await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1`, [r.id, now]); // lets the system mark it received on the decision day
+        await sendEmail(t, { memberId: num(r.requester_id), template: away ? 'login_reminder' : 'did_it_arrive', data: { requestId: num(r.id), ...(away ? {} : { step: step + 1 }) } });
+        return true;
+      });
+      if (sent) away ? loginReminders++ : didItArrive++;
+    } catch (e) { console.error('reminder failed for request', num(r.id), e.message); }
   }
   return { pleaseMail: pm.length, didItArrive, loginReminders };
 }

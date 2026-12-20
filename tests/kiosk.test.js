@@ -523,7 +523,7 @@ describe('email', () => {
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 1, didItArrive: 0, loginReminders: 0 });
     expect(await email.queueNudges(h.db, days(4))).toEqual({ pleaseMail: 0, didItArrive: 0, loginReminders: 0 });
     await moveRequestTo(h.db, sender, r, 'mailed', days(4));
-    expect(await email.queueNudges(h.db, days(4 + 13))).toEqual({ pleaseMail: 0, didItArrive: 0, loginReminders: 0 }); // not before day 14
+    expect(await email.queueNudges(h.db, days(4 + 12))).toEqual({ pleaseMail: 0, didItArrive: 0, loginReminders: 0 }); // not before day 14
     await h.db.query(`UPDATE members SET last_seen_at = $2 WHERE id = $1`, [reader, days(4 + 14)]);
     expect(await email.queueNudges(h.db, days(4 + 14))).toEqual({ pleaseMail: 0, didItArrive: 1, loginReminders: 0 });
   });
