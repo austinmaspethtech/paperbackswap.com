@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 20: mailed-book reminders on a schedule
+Reminder emails to the requester go out 14, 21 and 25 days after a book is marked mailed; a requester unseen for 14 days gets "Please log in" instead, same days. Days 21 and 25 are unconfirmed (Liese will check) and live in one setting, `MAILED_REMINDERS` in `src/lib/rules.js`. Migration 207; tests in `liese-requests.test.js` and `kiosk.test.js`. Details in `decisions.md` (2026-12-20).
+
 ## Dec 18: four of Liese's proposals built
 Built on `claude/project-thread-w08ait` (from `rebuild-test-site`): Limited Free Swaps expire with the year (migrations 028, 152), PBS Money gift certificates (card only), an unanswered wish offer acts like Not Now, and favorite genres with a one-time pre-ticked email offer. Details in `decisions.md` (2026-12-18). Hand-check list is in the thread. Still unbuilt: Directed Delivery, Instant Credit, add-books-to-request and the sender cancel button (another thread).
 ## Dec 18: Request flow (Directed Delivery, Instant Credit, add books, sender "asked me to cancel")

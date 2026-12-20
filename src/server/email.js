@@ -14,7 +14,7 @@
 import { one, num, ClubError } from './db.js';
 import { TEMPLATES, CATEGORY, CHOICES, renderEmail } from './email-templates.js';
 import { postmark, postmarkMode, testAllowList } from './providers.js';
-import { MEMBERSHIPS } from '../lib/rules.js';
+import { MEMBERSHIPS, MAILED_REMINDERS, INACTIVE_REQUESTER } from '../lib/rules.js';
 
 export const DEFAULT_SITE = 'https://paperbackswap-com.paperbackswap.workers.dev';
 export const siteOf = (env = {}) => (env.SITE_URL || DEFAULT_SITE).replace(/\/$/, '');
@@ -256,10 +256,16 @@ export async function queueDigests(db, now = new Date()) {
   return n;
 }
 
-/** "Please mail" two days before the mail-by date, and "Did it arrive?" 10 days after mailing. Once each. */
+// One nudge kind per step of MAILED_REMINDERS.days (step 1 keeps the old name).
+const MAILED_REMINDER_KINDS = ['did_it_arrive', 'did_it_arrive_2', 'did_it_arrive_3'];
+
+/**
+ * "Please mail" two days before the mail-by date, and the reminders about a mailed book on the days in
+ * MAILED_REMINDERS (14, 21, 25 after mailing). One step per request per run, once each. A requester who hasn't logged
+ * in for two weeks gets "Please log in" instead of "Did it arrive?", on the same schedule.
+ */
 export async function queueNudges(db, now = new Date()) {
   const soon = new Date(now.getTime() + 2 * 86400e3).toISOString().slice(0, 10);
-  const mailedBefore = new Date(now.getTime() - 10 * 86400e3);
   const pm = await db.query(
     `INSERT INTO request_nudges (request_id, kind) SELECT id, 'please_mail' FROM requests
      WHERE status = 'accepted' AND mail_by <= $1 ON CONFLICT DO NOTHING RETURNING request_id`, [soon]);
@@ -267,14 +273,31 @@ export async function queueNudges(db, now = new Date()) {
     const q = one(await db.query(`SELECT sender_id FROM requests WHERE id = $1`, [r.request_id]));
     await sendEmail(db, { memberId: num(q.sender_id), template: 'please_mail', data: { requestId: num(r.request_id) } });
   }
-  const da = await db.query(
-    `INSERT INTO request_nudges (request_id, kind) SELECT id, 'did_it_arrive' FROM requests
-     WHERE status = 'mailed' AND mailed_at <= $1 ON CONFLICT DO NOTHING RETURNING request_id`, [mailedBefore]);
-  for (const r of da) {
-    const q = one(await db.query(`SELECT requester_id FROM requests WHERE id = $1`, [r.request_id]));
-    await sendEmail(db, { memberId: num(q.requester_id), template: 'did_it_arrive', data: { requestId: num(r.request_id) } });
+  const steps = MAILED_REMINDERS.days.slice(0, MAILED_REMINDER_KINDS.length);
+  const firstDue = new Date(now.getTime() - Math.min(...steps) * 86400e3);
+  const mailed = await db.query(
+    `SELECT r.id, r.requester_id, r.mailed_at, coalesce(m.last_seen_at, m.joined_on::timestamptz) AS seen_at,
+            ARRAY(SELECT kind FROM request_nudges n WHERE n.request_id = r.id) AS done
+     FROM requests r JOIN members m ON m.id = r.requester_id
+     WHERE r.status = 'mailed' AND r.mailed_at <= $1`, [firstDue]);
+  let didItArrive = 0, loginReminders = 0;
+  for (const r of mailed) {
+    const step = MAILED_REMINDER_KINDS.slice(0, steps.length).findIndex((k) => !r.done.includes(k));
+    if (step < 0 || new Date(r.mailed_at).getTime() + steps[step] * 86400e3 > now.getTime()) continue;
+    const got = await db.query(`INSERT INTO request_nudges (request_id, kind) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING request_id`, [r.id, MAILED_REMINDER_KINDS[step]]);
+    if (!got.length) continue;
+    const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
+    if (away) {
+      // Counted so the system can mark a book received for a member who stays away until the decision day.
+      await db.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1`, [r.id, now]);
+      await sendEmail(db, { memberId: num(r.requester_id), template: 'login_reminder', data: { requestId: num(r.id) } });
+      loginReminders++;
+    } else {
+      await sendEmail(db, { memberId: num(r.requester_id), template: 'did_it_arrive', data: { requestId: num(r.id), step: step + 1 } });
+      didItArrive++;
+    }
   }
-  return { pleaseMail: pm.length, didItArrive: da.length };
+  return { pleaseMail: pm.length, didItArrive, loginReminders };
 }
 
 // ---------- Staff Desk ----------

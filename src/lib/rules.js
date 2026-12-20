@@ -25,9 +25,17 @@ export const PRICES = {
 // Liese, Dec 17 (second email): a new request reaches the sender after an hour, so the requester can change their
 // mind; a personal message about it skips the wait.
 export const REQUEST_DELAY_MINUTES = 60;
-// A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then, as the
-// system action date nears, reminder emails go out and (no login) the system marks it received.
-export const INACTIVE_REQUESTER = { noLoginDays: 14, noticeDaysBefore: [7, 2], minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
+// A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then the "please log in"
+// emails (see MAILED_REMINDERS) go out in place of the normal question and, if they still haven't logged in, the system
+// marks it received on the decision day.
+export const INACTIVE_REQUESTER = { noLoginDays: 14, minDaysBetween: 2, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
+
+// Reminder emails to the requester about a mailed book, counted in days after the sender marked it mailed.
+// Liese, Dec 20: the first goes at day 14 (sure); day 21 and day 25 are her best memory and she will confirm.
+// This is the one place to change the schedule: edit the list and nothing else (a 4th entry needs a 4th kind in
+// db/migrations and in email.js MAILED_REMINDER_KINDS). Each step is the "Did it arrive?" email, or, if the requester has
+// not logged in for INACTIVE_REQUESTER.noLoginDays, the "Please log in" email instead.
+export const MAILED_REMINDERS = { days: [14, 21, 25], confirmed: false };
 
 // Instant (guaranteed) Credit: a sender who prints PBS Printable Postage and has the feature on is credited when the book
 // is marked mailed, even if it is lost later. Only for senders with a good sending record. The numbers are the builder's
