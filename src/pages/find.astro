@@ -17,7 +17,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
         <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="longwait">Grant a Special Wish</option><option value="title">Title A–Z</option><option value="author">Author A–Z</option></select></span>
         <span><label for="notgenre">Leave out this genre</label><br /><select id="notgenre" name="notgenre"><option value="">None</option>{genres.map((g) => <option>{g}</option>)}</select></span>
         <span><label for="publisher">Publisher</label><br /><input id="publisher" name="publisher" maxlength="80" style="width:12em" />
-          <select id="pubmode" name="pubmode" aria-label="How to match the publisher"><option value="includes">includes</option><option value="begins">begins with</option><option value="exact">exact</option></select></span>
+          <label for="pubmode" class="skip">How to match the publisher</label> <select id="pubmode" name="pubmode"><option value="includes">includes</option><option value="begins">begins with</option><option value="exact">exact</option></select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
