@@ -6,3 +6,4 @@
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS delivered_scan_at timestamptz;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS auto_receive_reason text CHECK (auto_receive_reason IN ('inactive', 'delivered_scan'));
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS auto_receive_blocked boolean NOT NULL DEFAULT false;
+UPDATE requests SET auto_receive_reason = 'inactive' WHERE received_by_system AND auto_receive_reason IS NULL;

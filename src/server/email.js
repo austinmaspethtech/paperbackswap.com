@@ -14,7 +14,7 @@
 import { one, num, ClubError } from './db.js';
 import { TEMPLATES, CATEGORY, CHOICES, renderEmail } from './email-templates.js';
 import { postmark, postmarkMode, testAllowList } from './providers.js';
-import { MEMBERSHIPS, MAILED_REMINDERS, INACTIVE_REQUESTER } from '../lib/rules.js';
+import { MEMBERSHIPS, MAILED_REMINDERS, INACTIVE_REQUESTER, AUTO_RECEIVE } from '../lib/rules.js';
 
 export const DEFAULT_SITE = 'https://paperbackswap-com.paperbackswap.workers.dev';
 export const siteOf = (env = {}) => (env.SITE_URL || DEFAULT_SITE).replace(/\/$/, '');
@@ -285,7 +285,7 @@ export async function queueNudges(db, now = new Date()) {
   for (const r of mailed) {
     const step = MAILED_REMINDER_KINDS.slice(0, steps.length).findIndex((k) => !r.done.includes(k));
     if (step < 0 || step >= steps.length || dueAt(r.mailed_at, step) > now.getTime()) continue;
-    const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
+    const away = AUTO_RECEIVE.whenInactive && (!r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays);
     // Nudge row, counter and email together, so a failure never skips a step or counts a notice that was not queued.
     try {
       const sent = await db.tx(async (t) => {

@@ -25,7 +25,7 @@ const EFFECT = {
   received: 'The sender earns their Book Credit and the swap is finished.',
   received_with_problem: 'The sender still earns their Book Credit, the swap is finished, and a problem report is added to Questions.',
   lost: 'The requester gets their Book Credit back. The sender does not earn one. The book comes off the shelf.',
-  undo_auto_received: 'The request goes back to on its way, the sender’s Book Credit from the receipt is taken back, and the system will not mark it received again. Then settle it: received, received with a problem, or lost.',
+  undo_auto_received: 'The request goes back to on its way, the sender’s Book Credit from the receipt is taken back, and the system will not mark it received again. If the sender has already spent that credit their balance goes below zero until the book is settled. Then settle it: received, received with a problem, or lost.',
 };
 const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
@@ -69,7 +69,7 @@ async function overview() {
   const o = r.data;
   $('[data-overview]').innerHTML = [
     ['Active members', o.members], ['Books on shelves', o.books_posted], ['Waiting for a yes', o.awaiting_answer],
-    ['Waiting to be mailed', o.awaiting_mail], ['In the mail', o.in_the_mail], ['Open Wish List offers', o.open_offers],
+    ['Waiting to be mailed', o.awaiting_mail], ['In the mail', o.in_the_mail], ['Auto-received, disputed, to settle', o.disputed_auto_receive || 0], ['Open Wish List offers', o.open_offers],
     ['Open questions', o.open_questions], ['PBS Money held for members', money(o.pbs_money_cents)],
   ].map(([k, v]) => `<li>${k}: <strong>${esc(v)}</strong></li>`).join('');
   const lc = await api('admin/ledger-checks');

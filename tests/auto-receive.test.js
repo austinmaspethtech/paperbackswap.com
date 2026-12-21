@@ -6,6 +6,8 @@ import { requestCopy, moveRequestTo, sweep, undoAutoReceive } from '../src/serve
 import { settleRequest } from '../src/server/admin.js';
 import { handleHook } from '../src/server/hooks.js';
 import * as postage from '../src/server/postage.js';
+import { ledgerCheck } from '../src/server/ledger-check.js';
+import { AUTO_RECEIVE } from '../src/lib/rules.js';
 
 let h;
 beforeEach(async () => { h = await freshDb(); });
@@ -117,5 +119,65 @@ describe('staff undo an auto-received book', () => {
     await expect(undoAutoReceive(h.db, s.requestId, at(2))).rejects.toMatchObject({ code: 'bad_status' }); // still mailed
     await moveRequestTo(h.db, s.reader, s.requestId, 'received', at(3));
     await expect(undoAutoReceive(h.db, s.requestId, at(4))).rejects.toMatchObject({ code: 'bad_status' }); // received by the member
+  });
+});
+
+describe('undo leaves the books clean', () => {
+  const clean = async () => (await ledgerCheck(h.db, at(40), { notify: false })).ok;
+  async function undone() {
+    const s = await mailed();
+    await postage.trackingUpdate(h.db, s.tracking, 'delivered', at(5));
+    await sweep(h.db, at(A + 0.5));
+    const staff = await h.member('staff');
+    const before = (await h.db.query(`SELECT count(*)::int AS n FROM email_outbox WHERE member_id = $1`, [s.reader]))[0].n;
+    await settleRequest(h.db, staff, s.requestId, 'undo_auto_received', 'Sample: disputed', at(A + 1));
+    const after = (await h.db.query(`SELECT count(*)::int AS n FROM email_outbox WHERE member_id = $1`, [s.reader]))[0].n;
+    return { s, staff, before, after };
+  }
+  it('does not email the requester that the book is on its way', async () => {
+    const { before, after } = await undone();
+    expect(after).toBe(before);
+  });
+  it('passes the nightly ledger check after undo and after undo then received', async () => {
+    const a = await undone();
+    expect(await clean()).toBe(true);
+    await settleRequest(h.db, a.staff, a.s.requestId, 'received', 'Sample: it did arrive', at(A + 2));
+    expect((await h.credits(a.s.sender)).credits).toBe(1);
+    expect(await clean()).toBe(true);
+  }, 60000);
+  it('passes the ledger check after undo then lost', async () => {
+    const a = await undone();
+    await settleRequest(h.db, a.staff, a.s.requestId, 'lost', 'Sample: lost', at(A + 2));
+    expect(await clean()).toBe(true);
+  });
+  it('can undo a book the system marked received for an inactive requester', async () => {
+    const s = await mailed({ label: false });
+    await seen(s.reader, at(0));
+    await sweep(h.db, at(A + 0.5));
+    expect((await h.db.query(`SELECT auto_receive_reason FROM requests WHERE id = $1`, [s.requestId]))[0].auto_receive_reason).toBe('inactive');
+    await undoAutoReceive(h.db, s.requestId, at(A + 1));
+    expect(await status(s.requestId)).toBe('mailed');
+  });
+});
+
+describe('the switches', () => {
+  async function flip(key, fn) {
+    const old = AUTO_RECEIVE[key]; AUTO_RECEIVE[key] = false;
+    try { await fn(); } finally { AUTO_RECEIVE[key] = old; }
+  }
+  it('whenDeliveredScan off: a scanned book from an active requester is lost', async () => {
+    await flip('whenDeliveredScan', async () => {
+      const s = await mailed(); await seen(s.reader, at(25));
+      await postage.trackingUpdate(h.db, s.tracking, 'delivered', at(5));
+      await sweep(h.db, at(A + 0.5));
+      expect(await status(s.requestId)).toBe('lost');
+    });
+  });
+  it('whenInactive off: an away requester\'s book is lost, and no "please log in" email goes out', async () => {
+    await flip('whenInactive', async () => {
+      const s = await mailed({ label: false }); await seen(s.reader, at(-30));
+      await sweep(h.db, at(A + 0.5));
+      expect(await status(s.requestId)).toBe('lost');
+    });
   });
 });

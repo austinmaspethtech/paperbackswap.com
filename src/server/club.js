@@ -386,7 +386,7 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
 export async function sweep(db, now = new Date()) {
   const out = { expiredRequests: 0, lost: 0, expiredOffers: 0 };
   const open = await db.query(
-    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices, r.last_notice_at, r.delivered_scan_at, r.auto_receive_blocked,
+    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices, r.delivered_scan_at, r.auto_receive_blocked,
             coalesce(rq.last_seen_at, rq.joined_on::timestamptz) AS seen_at,
             (a1.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a1.military OR a2.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a2.military) AS outside
      FROM requests r JOIN members rq ON rq.id = r.requester_id
@@ -402,7 +402,7 @@ export async function sweep(db, now = new Date()) {
     if (r.status === 'mailed') {
       const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
       const action = systemActionDate(r.mailed_at, limit);
-      const away = !r.seen_at || new Date(r.seen_at) < new Date(action.getTime() - INACTIVE_REQUESTER.noLoginDays * 864e5);
+      const away = AUTO_RECEIVE.whenInactive && (!r.seen_at || new Date(r.seen_at) < new Date(action.getTime() - INACTIVE_REQUESTER.noLoginDays * 864e5));
       // Last chance: an away requester who never got a scheduled login email (they only drifted away after the last
       // step) is told 2 days before the system action date.
       if (away && !to && r.login_notices === 0 && (action - now) / 864e5 <= 2) {
@@ -416,7 +416,7 @@ export async function sweep(db, now = new Date()) {
       }
       if (to === 'lost') {
         const scanned = AUTO_RECEIVE.whenDeliveredScan && r.delivered_scan_at && new Date(r.delivered_scan_at) < action;
-        const reason = scanned ? 'delivered_scan' : AUTO_RECEIVE.whenInactive && away ? 'inactive' : null;
+        const reason = scanned ? 'delivered_scan' : away ? 'inactive' : null;
         if (reason) {
           await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true, autoReceiveReason: reason });
           out.receivedBySystem = (out.receivedBySystem || 0) + 1;
@@ -480,6 +480,7 @@ export async function undoAutoReceive(db, requestId, now = new Date()) {
     const back = one(await t.query(`SELECT sum(amount)::int AS n FROM ledger_entries WHERE request_id = $1 AND member_id = $2 AND reason = 'auto_receive_undone'`, [r.id, r.sender_id]));
     const owed = (paid?.n || 0) + (back?.n || 0);
     if (owed > 0) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, 'credit', $2, 'auto_receive_undone', $3)`, [r.sender_id, -owed, r.id]);
+    await t.query(`SELECT set_config('pbs.no_email', 'on', true)`); // the move back to mailed must not tell the requester "it's on its way"
     await t.query(`UPDATE requests SET status = 'mailed', closed_at = NULL, received_by_system = false, auto_receive_blocked = true, great_job = false WHERE id = $1`, [r.id]);
     await t.query(`UPDATE posted_copies SET removed_at = NULL WHERE id = $1`, [r.copy_id]);
     return { status: 'mailed' };

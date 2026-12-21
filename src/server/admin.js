@@ -172,6 +172,7 @@ export async function overview(db) {
             (SELECT count(*)::int FROM requests WHERE status = 'requested') AS awaiting_answer,
             (SELECT count(*)::int FROM requests WHERE status = 'accepted') AS awaiting_mail,
             (SELECT count(*)::int FROM requests WHERE status = 'mailed') AS in_the_mail,
+            (SELECT count(*)::int FROM requests WHERE status = 'mailed' AND auto_receive_blocked) AS disputed_auto_receive,
             (SELECT count(*)::int FROM wish_offers WHERE status = 'open') AS open_offers,
             (SELECT count(*)::int FROM support_tickets WHERE status = 'open') AS open_questions,
             (SELECT coalesce(sum(amount), 0)::bigint FROM ledger_entries WHERE kind = 'money_cents') AS pbs_money_cents`));

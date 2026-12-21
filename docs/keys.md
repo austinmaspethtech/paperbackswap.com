@@ -64,4 +64,4 @@ To receive real scans we need, all in Austin's hands:
 2. The webhook added in EasyPost **while in production mode** (the test-mode list is separate), URL above, with the secret saved as `EASYPOST_WEBHOOK_SECRET`.
 3. Billing and USPS carrier account set up in EasyPost. By my understanding EasyPost's own USPS account needs no USPS contact; a contact at USPS would only be needed if PBS used its own USPS account or USPS's own tracking feed, which the new site does not. To check with EasyPost support before relying on it.
 4. Not covered: books mailed without a PBS label (the sender types a tracking number) have no scans. EasyPost can track any USPS number, so this is a possible later step.
-This is likely what broke on the old site (its feed is the old setup, not ours); Daniel can say what the old feed was.
+Why the old site's feed broke is unknown to us; Daniel can say what the old feed was. Unverified until a real label is scanned: whether EasyPost reports a returned-to-sender package as `delivered` (it would auto-receive a book that went back to the sender; staff can undo), and the timezone of scan times.

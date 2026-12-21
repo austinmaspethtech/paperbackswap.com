@@ -186,6 +186,7 @@ const REASON = {
   request_return: 'Request closed, credit returned',
   late_arrival: 'Book arrived after all',
   mailed_credit: 'Book you mailed arrived',
+  auto_receive_undone: 'Credit held while the PBS team looks into a book that was marked received',
   instant_credit: 'Instant Credit: you mailed a book with Printable Postage',
   swap_fee: 'Swap Fee',
   free_swap_used: 'Free Swap used',
