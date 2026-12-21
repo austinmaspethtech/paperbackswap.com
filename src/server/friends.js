@@ -66,7 +66,7 @@ export async function memberPage(db, nickname, viewerId = null, now = new Date()
   if (!m.profile_public && !own) return { nickname: m.nickname, private: true, isFriend: await isFriend(db, viewerId, m.id) };
   const [shelf, counts, st] = await Promise.all([
     db.query(
-      `SELECT w.title, w.author, pc.isbn, e.format FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+      `SELECT w.title, w.author, w.genre, pc.isbn, e.format FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
        WHERE pc.member_id = $1 AND ${FREE} ORDER BY lower(w.title) LIMIT 300`, [m.id]),
     db.query(
       `SELECT count(*) FILTER (WHERE sender_id = $1 AND status IN ('received', 'received_with_problem'))::int AS mailed,
@@ -78,7 +78,7 @@ export async function memberPage(db, nickname, viewerId = null, now = new Date()
     nickname: m.nickname, private: false, own, since: year(m.joined_on), mailed: counts.mailed, received: counts.received,
     away: m.vacation_hold || m.shelf_hold,
     stamps: st ? st.stamps.map((s) => ({ name: s.name, says: s.says })) : [], standing: st?.standing?.name || null, passportPages: st?.passport?.pages || 0,
-    shelf: shelf.map((b) => ({ title: b.title, author: b.author, isbn: b.isbn, format: b.format })),
+    shelf: shelf.map((b) => ({ title: b.title, author: b.author, genre: b.genre || '', isbn: b.isbn, format: b.format })),
     apples: await apples(db, num(m.id)),
     isFriend: await isFriend(db, viewerId, m.id),
   };

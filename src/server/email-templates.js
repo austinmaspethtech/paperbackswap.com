@@ -187,7 +187,7 @@ export const TEMPLATES = {
 
   new_message: ({ x }) => x.message && ({
     subject: `A message from ${x.message.from}`,
-    lines: [`${x.message.from} sent you a personal message on PaperBackSwap.`, 'To keep your email private, the message itself is on the site.'],
+    lines: [`${x.message.from} sent you a personal message on PaperBackSwap${x.message.title ? ` about ${x.message.title}` : ''}.`, ...(x.message.subject ? [`Subject: ${x.message.subject}`] : []), 'To keep your email private, the message itself is on the site.', 'A thank-you for a book you mailed arrives as its own email, “left you a thank-you note”. This one is a personal message.'],
     button: { label: 'Read it', path: '/messages/' },
   }),
 

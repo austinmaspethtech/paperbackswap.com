@@ -2,6 +2,9 @@
 
 Updated 2026-12-17. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 21: staff to-do list (21 items)
+Status table in `docs/features/todo-list-status.md`. Built on `claude/todo-list-quick-wins`: Wish List sort, TBR red W first, bulk actions on the three lists and the Bookshelf, member shelf 25 a page with genre sort, back to My History after Mark received, wrap link, clearer message email. Not built: per-book hold, search (#12, #13), #3, #9, #17, #18 (need answers, in questions.md), content items #6, #7, #16.
+
 ## Dec 20: mailed-book reminders on a schedule
 Reminder emails to the requester go out 14, 21 and 25 days after a book is marked mailed; a requester unseen for 14 days gets "Please log in" instead, same days. Days 21 and 25 are unconfirmed (Liese will check) and live in one setting, `MAILED_REMINDERS` in `src/lib/rules.js`. Migration 207; tests in `liese-requests.test.js` and `kiosk.test.js`. The click-through check "sender sees the address after opening it" was a timing race (it waited for "Print the Wrapper", which is on the page before the address loads); it now waits for the address itself. The slow Instant Credit unit test got a 30s timeout. Details in `decisions.md` (2026-12-20).
 

@@ -5,10 +5,24 @@ import { isbnMessage } from '../lib/rules.js';
 const $ = (s) => document.querySelector(s);
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
+// Tick books to act on several at once (take down); "Select all" ticks every book that isn't in a request.
+const picked = new Set();
+function bar(open) {
+  const b = $('[data-shelf-bar]');
+  b.hidden = !open.length;
+  const n = open.filter((c) => picked.has(c.id)).length;
+  b.innerHTML = `<button type="button" class="btn btn-plain" data-pick-all>${n === open.length ? 'Clear all' : 'Select all'}</button>
+    <button type="button" class="btn btn-plain" data-take-selected ${n ? '' : 'disabled'}>Take down ${n ? n + ' selected' : 'selected'}</button>
+    <span class="muted" aria-live="polite">${n} of ${open.length} selected. Books in a request can’t be taken down here.</span>`;
+}
+
 async function render() {
   const r = await api('bookshelf');
   if (!r.ok) return false;
-  $('[data-shelf]').innerHTML = r.data.length ? r.data.map((c) => `<li><em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
+  const open = r.data.filter((c) => !c.requested);
+  for (const id of [...picked]) if (!open.some((c) => c.id === id)) picked.delete(id);
+  bar(open);
+  $('[data-shelf]').innerHTML = r.data.length ? r.data.map((c) => `<li>${c.requested ? '' : `<input type="checkbox" data-pick="${c.id}" ${picked.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.title)}"> `}<em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
     ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''}
       <br><button type="button" class="btn btn-plain" data-edit-note="${c.id}" aria-label="Edit note for ${esc(c.title)}">Edit note</button>
       <button type="button" class="btn btn-plain" data-take-down="${c.id}" aria-label="Take down ${esc(c.title)}">Take down</button>
@@ -111,6 +125,29 @@ me().then(async (m) => {
       });
     }
   }
+  $('[data-shelf]').addEventListener('change', (e) => {
+    const c = e.target.closest('[data-pick]');
+    if (!c) return;
+    c.checked ? picked.add(Number(c.dataset.pick)) : picked.delete(Number(c.dataset.pick));
+    render();
+  });
+  $('[data-shelf-bar]').addEventListener('click', async (e) => {
+    const all = e.target.closest('[data-pick-all]');
+    const go = e.target.closest('[data-take-selected]');
+    if (all) {
+      const r = await api('bookshelf');
+      const open = r.ok ? r.data.filter((c) => !c.requested) : [];
+      if (open.every((c) => picked.has(c.id))) picked.clear(); else open.forEach((c) => picked.add(c.id));
+      render();
+    } else if (go && !go.disabled) {
+      if (!go.dataset.sure) { go.dataset.sure = '1'; go.textContent = `Yes, take down ${picked.size}`; return; }
+      go.disabled = true;
+      let done = 0;
+      for (const id of [...picked]) { const r = await api(`bookshelf/${id}/remove`, { method: 'POST' }); if (r.ok) { done++; picked.delete(id); } }
+      out.innerHTML = `<p>Took down ${done} book${done === 1 ? '' : 's'}.</p>`;
+      render();
+    }
+  });
   $('[data-shelf]').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-take-down]');
     if (!b) return;

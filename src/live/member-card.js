@@ -85,7 +85,7 @@ ${noteFrom(x.to, x.requesterNote)}<br>
       <label for="trk-${x.id}">Tracking number (optional)</label> <input id="trk-${x.id}" data-trk="${x.id}" maxlength="64" /><br>
       <label for="mn-${x.id}">A note for ${esc(x.to)} (optional)</label><br><input id="mn-${x.id}" data-mail-note="${x.id}" maxlength="500" style="width:100%" /><br>
       ${btn(x.id, 'mailed', 'Mailed', x.title)} ${btn(x.id, 'canceled_by_sender', 'I can’t mail it after all', x.title, 'btn-plain')} ${askedBtn(x)}<br>
-      <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
+      <a href="${R()}wrapper/index.html?request=${x.id}">Print the Wrapper (address sheet)</a> · <a href="${R()}postage/index.html?request=${x.id}">Printable Postage</a> · <a href="${R()}help/index.html#wrap">How to wrap a book</a> · ${msgLink(x, x.to)}${wants(x)}</li>`;
   }
   return `<li>${title(x)}<br>Mailed ${when(x.mailedAt)}${x.tracking ? ` (tracking ${esc(x.tracking)})` : ''}. Waiting for ${esc(x.to)} to say it arrived. ${x.instantCredit ? 'Your Book Credit is already on your card (Instant Credit).' : 'You’ll earn your Book Credit then.'}<br>${msgLink(x, x.to)} · <a href="${R()}swap-photos/index.html?request=${x.id}">Add a “dropping it off” photo</a></li>`;
 }
@@ -194,6 +194,9 @@ function say2(text) {
   out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// Arrived from My History ("Mark as received"): go back there afterward.
+const BACK_HISTORY = new URLSearchParams(location.search).get('back') === 'history';
+
 me().then(async (m) => {
   if (!m) {
     if (isLive()) {
@@ -238,6 +241,11 @@ me().then(async (m) => {
       // The thank-you note goes through the thank-you notes feature (src/server/feeling.js).
       const t = thanks ? await api(`requests/${id}/thanks`, { method: 'POST', body: { note: thanks } }) : null;
       await render(m);
+      if (BACK_HISTORY && !problem && !thanks) {
+        const g = await api(`requests/${id}/granted`);
+        location.href = `${R()}${g.ok && g.data.wished ? `wish-granted/index.html?request=${id}&back=history` : 'history/index.html'}`;
+        return;
+      }
       if (!problem && !thanks) {
         const g = await api(`requests/${id}/granted`);
         if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
@@ -317,7 +325,8 @@ me().then(async (m) => {
     } else if (to === 'received') {
       // A book from their Wish List gets the full Wish Granted moment; any other book, a thank-you form here.
       const g = await api(`requests/${id}/granted`);
-      if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
+      if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}${BACK_HISTORY ? '&back=history' : ''}`; return; }
+      if (BACK_HISTORY) { location.href = `${R()}history/index.html`; return; }
       say2(DONE.received(x));
       $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
     } else say2(DONE[to](x));
