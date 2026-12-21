@@ -16,10 +16,10 @@ describe('tell a friend (staff to-do #9)', () => {
     await inviteFriend(h.db, a, { email: 'Friend@Example.test', note: 'You would love it' }, T0);
     await inviteFriend(h.db, a, { email: 'friend@example.test' }, T0); // a repeat sends nothing
     expect((await sent('friend_invite')).map((r) => r.to_email)).toEqual(['friend@example.test']);
-    expect(await sendInviteReminders(h.db, new Date(T0.getTime() + 3 * 864e5))).toBe(0);
+    expect(await sendInviteReminders(h.db, new Date(T0.getTime() + 3 * 864e5), {})).toBe(0);
     const week = new Date(T0.getTime() + 8 * 864e5);
-    expect(await sendInviteReminders(h.db, week)).toBe(1);
-    expect(await sendInviteReminders(h.db, new Date(week.getTime() + 864e5))).toBe(0);
+    expect(await sendInviteReminders(h.db, week, {})).toBe(1);
+    expect(await sendInviteReminders(h.db, new Date(week.getTime() + 864e5), {})).toBe(0);
     const f = await named('f');
     await friendJoined(h.db, f, 'friend@example.test', week);
     expect((await sent('friend_joined')).map((r) => Number(r.member_id))).toEqual([a]);
@@ -51,11 +51,11 @@ describe('tell a friend (staff to-do #9)', () => {
     await expect(inviteFriend(h.db, a, { email: 'late@example.test' }, new Date(T0.getTime() + 4 * 864e5))).rejects.toMatchObject({ code: 'too_many_invites' });
   });
 
-  it('counts +tag and dot variants of one inbox once, and refuses links in the note', async () => {
+  it('counts +tag variants of one inbox once, and refuses links in the note', async () => {
     const a = await named('a');
     const b = await named('b');
     await inviteFriend(h.db, a, { email: 'victim+1@example.test' }, T0);
-    await inviteFriend(h.db, b, { email: 'v.ictim+2@example.test' }, T0);
+    await inviteFriend(h.db, b, { email: 'victim+2@example.test' }, T0);
     expect(await sent('friend_invite')).toHaveLength(1);
     for (const note of ['see bit.ly/abc', 'cheap-pills.shop', 'bob@evil.tv']) await expect(inviteFriend(h.db, a, { email: 'x@example.test', note }, T0)).rejects.toMatchObject({ code: 'bad_note' });
   });
@@ -67,6 +67,28 @@ describe('tell a friend (staff to-do #9)', () => {
     expect(await sendInviteReminders(h.db, later, { EMAIL_LIVE: 'yes' })).toBe(0);
     expect(await sent('friend_invite_reminder')).toHaveLength(0);
     expect(await sendInviteReminders(h.db, later, { EMAIL_LIVE: 'yes', TELL_A_FRIEND: 'yes' })).toBe(1);
+  });
+
+  it('reads EMAIL_LIVE in any case, keeps purging while closed, and sends no stale reminders', async () => {
+    expect(tellFriendOpen({ EMAIL_LIVE: 'YES' })).toBe(false);
+    expect(tellFriendOpen({ EMAIL_LIVE: 'Yes', TELL_A_FRIEND: 'YES' })).toBe(true);
+    const a = await named('a');
+    await inviteFriend(h.db, a, { email: 'old@example.test' }, T0);
+    await inviteFriend(h.db, a, { email: 'mid@example.test' }, new Date(T0.getTime() + 864e5));
+    expect(await sendInviteReminders(h.db, new Date(T0.getTime() + 100 * 864e5), { EMAIL_LIVE: 'yes' })).toBe(0);
+    expect(await h.db.query(`SELECT 1 FROM friend_invites`)).toHaveLength(0);
+    await inviteFriend(h.db, a, { email: 'late@example.test' }, new Date(T0.getTime() + 101 * 864e5));
+    expect(await sendInviteReminders(h.db, new Date(T0.getTime() + 101 * 864e5 + 20 * 864e5), { EMAIL_LIVE: 'yes', TELL_A_FRIEND: 'yes' })).toBe(0); // too late for a "reminder"
+    await expect(sendInviteReminders(h.db, T0)).rejects.toThrow();
+  });
+
+  it('strips dots only for Gmail', async () => {
+    const a = await named('a');
+    await inviteFriend(h.db, a, { email: 'j.smith@aol.example' }, T0);
+    await inviteFriend(h.db, a, { email: 'jsmith@aol.example' }, T0);
+    await inviteFriend(h.db, a, { email: 'j.smith@gmail.com' }, T0);
+    await inviteFriend(h.db, a, { email: 'jsmith@gmail.com' }, T0);
+    expect((await sent('friend_invite')).map((r) => r.to_email)).toEqual(['j.smith@aol.example', 'jsmith@aol.example', 'j.smith@gmail.com']);
   });
 
   it('stays closed for real email until Austin turns it on', async () => {

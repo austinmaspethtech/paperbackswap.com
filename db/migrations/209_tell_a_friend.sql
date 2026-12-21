@@ -13,4 +13,5 @@ CREATE TABLE friend_invites (
   joined_at        timestamptz
 );
 CREATE INDEX friend_invites_email_idx ON friend_invites (email);
+CREATE INDEX friend_invites_base_idx ON friend_invites (base_email, created_at);
 CREATE INDEX friend_invites_member_idx ON friend_invites (member_id, created_at);
