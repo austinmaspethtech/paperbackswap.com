@@ -447,6 +447,60 @@ try {
   for (const path of ['', 'find/', 'sign-in/', 'book/to-kill-a-mockingbird/', 'community/', 'help/']) await runAxe(path);
   check(`accessibility rules pass on ${pages.length} pages`, axeProblems.length === 0, '\n  ' + axeProblems.join('\n  '));
 
+  // To-do list items: Wish List sort, TBR red W, bulk actions, shelf paging, back to My History, wrap link.
+  {
+    await go('index.html');
+    if (await page.isVisible('text=Sign out')) await signOut();
+    const isbn13 = (n) => { const d = `978${String(n).padStart(9, '0')}`; const sum = [...d].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0); return d + ((10 - (sum % 10)) % 10); };
+    const mk = async (title, author, genre, n) => {
+      const [x] = await db.query(`INSERT INTO works (title, author, genre) VALUES ($1, $2, $3) RETURNING id`, [title, author, genre]);
+      await db.query(`INSERT INTO editions (isbn, work_id, format) VALUES ($1, $2, 'paperback')`, [isbn13(n), x.id]);
+      return { id: x.id, isbn: isbn13(n) };
+    };
+    const zed = await mk('Sample Zed', 'Sample Anders', 'Mystery', 700001);
+    const amy = await mk('Sample Amy', 'Sample Zane', 'Romance', 700002);
+    await db.query(`INSERT INTO wishes (member_id, work_id, added_at) VALUES ($1, $2, now() - interval '3 days'), ($1, $3, now() - interval '2 days')`, [rosa, zed.id, amy.id]);
+    const plain = await mk('Sample Plain Book', 'Sample Pat', 'Fiction', 700003);
+    await db.query(`INSERT INTO member_lists (member_id, work_id, list, added_at) VALUES ($1, $2, 'tbr', now()), ($1, $3, 'tbr', now() - interval '1 day')`, [rosa, plain.id, amy.id]);
+    for (let i = 0; i < 27; i++) { const b = await mk(`Sample Shelf ${String(i).padStart(2, '0')}`, 'Sample Shelver', i % 2 ? 'Mystery' : 'Romance', 710000 + i); await h.post(sam, b.isbn); }
+    const mailedBook = await mk('Sample Mailed To Rosa', 'Sample Mailer', 'Fiction', 720001);
+    const { requestId: mr } = await requestCopy(db, rosa, await h.post(sam, mailedBook.isbn));
+    await moveRequestTo(db, sam, mr, 'accepted');
+    await moveRequestTo(db, sam, mr, 'mailed');
+    await signIn('sample-reader@example.test');
+    await go('wish-list/');
+    await page.selectOption('[data-wish-sort]', 'author');
+    check('wish list sorts by author', (await page.locator('[data-table] tbody tr em').first().innerText()).includes('Zed'));
+    await page.selectOption('[data-wish-sort]', 'title');
+    check('wish list sorts by title', (await page.locator('[data-table] tbody tr em').first().innerText()).includes('Amy'));
+    await go('my-lists/');
+    check('TBR lists the wished book first with a W', (await page.locator('[data-list=tbr] li').first().innerText()).includes('Sample Amy') && await page.isVisible('[data-list=tbr] .wmark'));
+    check('bulk buttons start disabled', await page.isDisabled('[data-bulk=remove][data-for=tbr]'));
+    await page.click('[data-all=tbr]');
+    await page.click('[data-bulk=remove][data-for=tbr]');
+    check('bulk remove asks first', (await text('[data-msg]')).includes('Press the button again'));
+    await page.click('[data-bulk=remove][data-for=tbr]');
+    await page.waitForSelector('[data-list=tbr] li:has-text("Your pile is clear")');
+    check('bulk remove emptied the TBR Pile', true);
+    await go('member/?n=SampleSam');
+    await page.waitForSelector('[data-shelf] li');
+    check('a long shelf shows 25 a page', (await page.locator('[data-shelf] li').count()) === 25 && await page.isVisible('[data-shelf-pager]'));
+    await page.click('[data-pg="1"]');
+    check('Next shows the rest', (await page.locator('[data-shelf] li').count()) >= 2 && await page.isDisabled('[data-pg="1"]'));
+    await page.selectOption('#shelf-sort', 'genre');
+    check('shelf sorts by genre', (await page.locator('[data-shelf] li').first().innerText()).includes('Mystery'));
+    await go('help/#wrap');
+    check('help/#wrap opens the wrapping answer', await page.evaluate(() => document.getElementById('wrap')?.open === true));
+    await go('history/');
+    await page.waitForSelector('[data-ontheway-list] li');
+    await Promise.all([page.waitForURL(/member-card\/.*back=history/), page.click('[data-ontheway-list] a')]);
+    await settle();
+    await page.click(`[data-arrived-step="${mr}"]`);
+    await page.click(`[data-receive="${mr}"]`);
+    await page.waitForURL(/\/(history|wish-granted)\//);
+    check('Mark received from My History returns to My History', /\/history\//.test(page.url()));
+    await signOut();
+  }
   // A member who came over without a nickname chooses one right after signing in (Liese's review).
   const nonick = await h.member('nonick');
   await db.query(`UPDATE members SET email = 'sample-nonick@example.test', nickname = NULL WHERE id = $1`, [nonick]);

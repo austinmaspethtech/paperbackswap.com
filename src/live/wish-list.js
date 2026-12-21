@@ -4,6 +4,7 @@ import { me, api, say, esc, when } from '../lib/api.js';
 // "Dec 18, 12:25 PM EST": the member's own time, with the zone named.
 const deadline = (iso) => `${when(iso, true)} ${new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName')?.value || ''}`.trim();
 let rows = new Map();
+let wishData = [];
 
 // Sorting is the member's own view (kept on this device). "Place in line" is nearest first; wishes on hold go last.
 const SORTS = {
@@ -32,14 +33,18 @@ function row(w) {
       <button type="button" class="btn btn-plain" data-remove-wish="${w.id}" aria-label="Remove ${esc(w.title)}">Remove</button></td></tr>`;
 }
 
-async function render() {
-  const r = await api('wishes');
-  if (!r.ok) return false;
-  const list = r.data.slice();
+async function render(refetch = true) {
+  if (refetch) {
+    const r = await api('wishes');
+    if (!r.ok) return false;
+    wishData = r.data;
+  }
+  const list = wishData.slice();
   const sk = sortKey();
   if (SORTS[sk][1]) list.sort(SORTS[sk][1]);
   if (!$('[data-wish-sort]')) $('[data-table]').insertAdjacentHTML('beforebegin', `<p><label for="wish-sort">Sort by </label><select id="wish-sort" data-wish-sort>${Object.entries(SORTS).map(([k, [label]]) => `<option value="${k}">${label}</option>`).join('')}</select></p>`);
   $('[data-wish-sort]').value = sk;
+  $('[data-wish-sort]').closest('p').hidden = list.length < 2;
   rows = new Map(list.filter((w) => w.offer).map((w) => [String(w.offer.id), w]));
   $('[data-count]').textContent = `${list.length} wish${list.length === 1 ? '' : 'es'}.`;
   const offers = list.filter((w) => w.offer).length;
@@ -79,7 +84,7 @@ me().then(async (m) => {
     }
   }, true);
   document.addEventListener('change', async (e) => {
-    if (e.target.matches('[data-wish-sort]')) { localStorage.setItem('pbs-wish-sort', e.target.value); render(); return; }
+    if (e.target.matches('[data-wish-sort]')) { localStorage.setItem('pbs-wish-sort', e.target.value); render(false); return; }
     const a = e.target.closest('[data-auto], [data-hold]');
     if (!a) return;
     const body = a.dataset.auto ? { autoRequest: a.checked } : { onHold: a.checked };

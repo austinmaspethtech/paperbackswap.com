@@ -38,7 +38,7 @@ describe('Personal messages', () => {
     const row = (await h.db.query(`SELECT * FROM email_outbox WHERE template = 'new_message' ORDER BY id DESC LIMIT 1`))[0];
     const mail = await renderRow(h.db, row, {});
     expect(JSON.stringify(mail)).toMatch(/about Sample Swapped Book/);
-    expect(JSON.stringify(mail)).toMatch(/Subject: About the book/);
+    expect(JSON.stringify(mail)).toMatch(/Subject: “About the book”/);
     expect(box.inbox[0]).toMatchObject({ subject: 'About the book', book: 'Sample Swapped Book', from: 'Sample' });
     await msg.markRead(h.db, s, messageId, T0);
     expect((await glance(h.db, s)).unread).toBe(1);

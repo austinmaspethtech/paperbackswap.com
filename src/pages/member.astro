@@ -21,7 +21,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <section class="panel">
       <h2>On their Bookshelf</h2>
       <p class="muted" data-away hidden>Their shelf is paused for now, so these books can’t be requested until they’re back.</p>
-      <p data-shelf-bar hidden></p>
+      <p data-shelf-bar hidden><label for="shelf-sort">Sort by </label><select id="shelf-sort"><option value="title">Title</option><option value="author">Author</option><option value="genre">Genre</option></select> · <span data-shelf-count></span> <span data-shelf-pager hidden><span data-shelf-page role="status"></span> <button type="button" class="btn btn-plain" data-pg="-1">Previous</button> <button type="button" class="btn btn-plain" data-pg="1">Next</button></span></p>
       <ul class="req-list" data-shelf></ul>
     </section>
   </div>
@@ -38,18 +38,20 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   let shelf = [], page = 0, sortBy = 'title';
   const SORT = { title: 'Title', author: 'Author', genre: 'Genre' };
   function showShelf() {
-    const list = [...shelf].sort((a, b) => (a[sortBy] || '').localeCompare(b[sortBy] || '') || a.title.localeCompare(b.title));
+    const list = [...shelf].sort((a, b) => (!a[sortBy] - !b[sortBy]) || (a[sortBy] || '').localeCompare(b[sortBy] || '') || a.title.localeCompare(b.title));
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     page = Math.min(page, pages - 1);
     const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((b) => `<li><a href="${R}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · ${FORMAT[b.format] || ''}${b.genre ? ` · ${esc(b.genre)}` : ''}</span></li>`).join('');
     $('[data-shelf]').innerHTML = rows || '<li>Nothing on the shelf right now.</li>';
-    const bar = $('[data-shelf-bar]');
-    bar.hidden = list.length <= 1;
-    bar.innerHTML = `<label for="shelf-sort">Sort by </label><select id="shelf-sort">${Object.entries(SORT).map(([k, v]) => `<option value="${k}" ${k === sortBy ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      · ${list.length} book${list.length === 1 ? '' : 's'}${pages > 1 ? ` · page ${page + 1} of ${pages} <button type="button" class="btn btn-plain" data-pg="-1" ${page === 0 ? 'disabled' : ''}>Previous</button> <button type="button" class="btn btn-plain" data-pg="1" ${page >= pages - 1 ? 'disabled' : ''}>Next</button>` : ''}`;
+    $('[data-shelf-bar]').hidden = list.length <= 1;
+    $('[data-shelf-count]').textContent = `${list.length} book${list.length === 1 ? '' : 's'}`;
+    $('[data-shelf-pager]').hidden = pages <= 1;
+    $('[data-shelf-page]').textContent = `Page ${page + 1} of ${pages}`;
+    $('[data-pg="-1"]').disabled = page === 0;
+    $('[data-pg="1"]').disabled = page >= pages - 1;
   }
-  document.addEventListener('change', (e) => { if (e.target.id === 'shelf-sort') { sortBy = e.target.value; page = 0; showShelf(); $('#shelf-sort').focus(); } });
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) { page += Number(b.dataset.pg); showShelf(); $('[data-shelf-bar]').scrollIntoView({ block: 'nearest' }); } });
+  document.addEventListener('change', (e) => { if (e.target.id === 'shelf-sort') { sortBy = e.target.value; page = 0; showShelf(); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) { page += Number(b.dataset.pg); showShelf(); if (b.disabled) (b.dataset.pg === '1' ? $('[data-pg="-1"]') : $('[data-pg="1"]')).focus(); } });
   async function load() {
     if (!nick) { $('[data-name]').textContent = 'Which member?'; return; }
     const [r, m] = await Promise.all([api(`members/${encodeURIComponent(nick)}/page`), me()]);

@@ -269,3 +269,4 @@ Review fixes (Fable, round 1): a label can't be voided once it earned an Instant
 
 ## 2026-12-21: staff to-do list
 - Wish List sort is the member's own view and is remembered on that device only. The "red W" on TBR is read as "also on your Wish List" (asked in questions.md). Bulk actions loop over the existing one-book endpoints with a two-step confirm; no new server routes. The member shelf sorts and pages in the browser (shelf is capped at 300). Per-book hold is left out until the hold rule is decided, because it would touch every place a copy is offered.
+- Red W badge on TBR uses #B00020 (white text, about 7.3:1) as a deliberate exception to "no red badges": it copies the old site's red W the staff asked for. Mark received from My History: History now lists books on the way to you with a link to the Member Card, which returns to History afterward.
