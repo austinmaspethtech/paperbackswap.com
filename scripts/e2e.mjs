@@ -499,6 +499,14 @@ try {
     await page.click(`[data-receive="${mr}"]`);
     await page.waitForURL(/\/(history|wish-granted)\//);
     check('Mark received from My History returns to My History', /\/history\//.test(page.url()));
+    await go('tell-a-friend/');
+    await page.fill('#f-email', 'sample-friend@example.test');
+    await page.click('[data-friend-form] button');
+    await page.waitForSelector('[data-msg]:has-text("Sent")');
+    check('Tell a Friend sends an invitation', true);
+    await go('find/?notgenre=Mystery&genre=&q=sample');
+    await page.waitForSelector('[data-results] li');
+    check('Find can leave out a genre', !(await page.innerText('[data-results]')).includes('Sample Zed'));
     await signOut();
   }
   // A member who came over without a nickname chooses one right after signing in (Liese's review).

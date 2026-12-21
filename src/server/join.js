@@ -91,11 +91,12 @@ export async function finishJoin(db, mailer, email, code, body, now = new Date()
     const id = num(m.id);
     await t.query(`INSERT INTO member_addresses (member_id, line1, line2, city, state, zip, military, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [id, f.address.line1, f.address.line2, f.address.city, f.address.state, f.address.zip, f.address.military, now]);
-    await friendJoined(t, id, addr, now);
     return openSession(t, id, now);
   });
   if (out?.already) throw new ClubError('already_member', 409);
   if (!out) throw new ClubError('bad_code');
+  // After the account exists: a problem telling the inviter must never undo the join.
+  await friendJoined(db, out.memberId, addr, now).catch((e) => console.error('friend invite match failed', e.message));
   await mailer.send({ memberId: out.memberId, template: 'welcome', data: { nickname: f.nickname, level: f.level, bonus: NEW_MEMBER_BONUS } });
   return { ...out, level: f.level, payNext: f.level !== 'alacarte' };
 }

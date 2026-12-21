@@ -117,6 +117,7 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 - **#3 Several requests from one member.** Flag at request time (sender sees "3 requests from this member") or only when printing labels? Should the Wrapper or label print combine them into one parcel and one fee?
 - **#9 Mail to a friend (3 parts).** What are the 3 emails (invite, reminder, thank-you when the friend joins)? What does the friend get, and what does the sender get?
 - **#19 PBS Money and gift certificates.** The old list says PBS Money should buy anything in the Kiosk; Liese ruled gift certificates are card only (Dec 17). Which stands?
+- **#9 Tell a Friend, before real invitations go out (Austin, Liese, lawyer).** (a) What do US commercial email rules require for an invitation (a working opt-out link, our postal address)? The opt-out link isn't built yet; real invitations stay off until it is and Austin says go (`TELL_A_FRIEND=yes`). (b) Is it OK to tell the inviter when a friend joins (it says only "a friend you invited")? (c) Should a brand-new member in review be able to invite?
 - **#21 Box-O-Books shelves.** In the old Box-O-Books a Boxer had a bookshelf of books. Here a box is one listing with a description and a book count. Do you want a box to list its books (title, author) so they can be sorted by author then title?
 - **#20 Red W.** Assumed it marks a TBR book that is also on your Wish List. Correct?
 - **#1 Per-book hold.** Should a held copy stay visible but not requestable (like the old site), and should the Wish List skip it too?

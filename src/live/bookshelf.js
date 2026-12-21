@@ -155,7 +155,8 @@ me().then(async (m) => {
       for (const id of [...picked]) { const r = await api(`bookshelf/${id}/remove`, { method: 'POST' }); if (r.ok) { done++; picked.delete(id); } else failed++; }
       out.innerHTML = `<p>Took down ${done} book${done === 1 ? '' : 's'}.${failed ? ` ${failed} couldn’t be taken down (it may have a request now).` : ''}</p>`;
       await render();
-      $('[data-pick-all]').hidden || $('[data-pick-all]').focus();
+      const again = $('[data-pick-all]');
+      if (!$('[data-shelf-bar]').hidden) again.focus(); else { const h2 = $('[data-shelf]').closest('section').querySelector('h2'); h2.tabIndex = -1; h2.focus(); }
     }
   });
   $('[data-shelf]').addEventListener('click', async (e) => {

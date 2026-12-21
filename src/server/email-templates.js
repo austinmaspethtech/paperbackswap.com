@@ -337,7 +337,7 @@ export const TEMPLATES = {
     subject: `${data.from} thinks you’d like PaperBackSwap`,
     lines: [`${data.from} is a member of PaperBackSwap, a book club by mail, and thought of you.`, ...(data.note ? [`Their note: “${data.note}”`] : []),
       'Members post the books they’re done with and request the ones they’d like to read. Mailing a book costs the price of postage, and you earn a Book Credit every time one of yours arrives.',
-      'This is the only email you’ll get from us about this, plus one reminder in a week. Nothing else unless you join.'],
+      'We’ll send one reminder in a week at most, and nothing else about this unless you join.'],
     button: { label: 'See how it works', path: '/first-week/' },
   }),
 
@@ -348,8 +348,8 @@ export const TEMPLATES = {
   }),
 
   friend_joined: ({ data }) => ({
-    subject: `${data.friend} joined PaperBackSwap`,
-    lines: [`${data.friend} joined the club after you told them about it. Thank you for spreading the word.`],
+    subject: 'A friend you invited joined PaperBackSwap',
+    lines: ['Someone you invited to PaperBackSwap has joined the club. Thank you for spreading the word.'],
     button: { label: 'Visit your Member Card', path: '/member-card/' },
   }),
 

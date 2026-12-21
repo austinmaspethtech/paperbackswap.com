@@ -258,6 +258,7 @@ me().then(async (m) => {
         const g = await api(`requests/${id}/granted`);
         if (g.ok && g.data.wished) { location.href = `${R()}wish-granted/index.html?request=${id}`; return; }
       }
+      if (BACK_HISTORY) $('[data-live-msg]').insertAdjacentHTML('afterend', `<p><a href="${R()}history/index.html">Back to My History</a></p>`);
       say2(DONE[body.to](x) + (t?.ok ? ` Your thank-you note is on its way to ${x.from}.` : t ? ` Your note couldn’t be sent: ${say(t)}` : body.greatJob ? ` We’ll let ${x.from} know they did a great job.` : ''));
       if (!thanks && !problem) $('[data-live-msg]').insertAdjacentHTML('afterend', thanksForm(id, x.from));
       return;
