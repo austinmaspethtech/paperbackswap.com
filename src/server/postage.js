@@ -156,12 +156,17 @@ export async function voidLabel(db, memberId, labelId, { env = {}, fetch: fetchF
 }
 
 /** A tracking update (EasyPost tracker webhook, or the test site's "pretend it was scanned"). */
-export async function trackingUpdate(db, tracking, status, now = new Date()) {
+export async function trackingUpdate(db, tracking, status, now = new Date(), scanAt = null) {
   const l = one(await db.query(`SELECT * FROM postage_labels WHERE tracking = $1 AND status <> 'void' ORDER BY id DESC LIMIT 1`, [tracking]));
   if (!l) return { unknown: true };
   const moving = ['in_transit', 'out_for_delivery', 'available_for_pickup', 'delivered'].includes(status);
   if (!moving) return { ignored: status };
   await db.query(`UPDATE postage_labels SET status = $2 WHERE id = $1 AND status IN ('bought', 'in_transit')`, [l.id, status === 'delivered' ? 'delivered' : 'in_transit']);
+  // The first "delivered" scan is kept: the system marks the book received on the system action date if it came before it.
+  if (status === 'delivered') {
+    const at = scanAt && !Number.isNaN(new Date(scanAt).getTime()) ? new Date(scanAt) : now;
+    await db.query(`UPDATE requests SET delivered_scan_at = coalesce(delivered_scan_at, $2) WHERE id = $1 AND status IN ('accepted', 'mailed')`, [l.request_id, at]);
+  }
   const r = one(await db.query(`SELECT status FROM requests WHERE id = $1`, [l.request_id]));
   if (r?.status === 'accepted') {
     await moveRequestTo(db, num(l.member_id), num(l.request_id), 'mailed', now, { tracking });

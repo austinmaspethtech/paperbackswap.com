@@ -28,6 +28,7 @@ The site doesn't need the webhook to work (the Kiosk also asks Stripe directly w
 1. Create the EasyPost account (PBS email).
 2. Account → API Keys → copy the **Test** key (starts with `EZTK`). Add it as secret `EASYPOST_API_KEY`.
 3. Account → Webhooks → add `https://paperbackswap-com.paperbackswap.workers.dev/api/hooks/easypost` with a webhook secret you make up (a long random string). Add the same string as secret `EASYPOST_WEBHOOK_SECRET`.
+   The webhook is what tells us a book was scanned: **mailed** (first USPS scan marks the request mailed) and **delivered** (the system marks the book received on the system action date). Test and production keys have separate webhook lists in EasyPost, so add the endpoint again when you switch to the production key.
 4. Optional, recommended: keep our own copy of each label PDF (EasyPost's link expires). In Cloudflare → R2, create a bucket named `pbs-labels`, then uncomment the `r2_buckets` lines in `wrangler.jsonc` (ask Claude to do it once the bucket exists; deploying with the lines in before the bucket exists fails).
 
 ## Postmark (email), test mode
@@ -55,3 +56,12 @@ To replace it (if it leaks, or at the move to the PBS account): create a new key
 The Staff Desk page "Kiosk payments, refunds and email" (`/staff-money/`) shows which of these are connected, without ever showing a key.
 | `SEARCH_ENGINES` | Variable | Off. `on` opens the public pages and book pages to search engines (robots.txt, sitemaps, index tags). Set **on production only, on launch day** (launch list C33). It never opens the test address or staging, whatever is set. |
 | `READ_ONLY` | Variable | Off. `yes` pauses every change on the site (moving day, or an emergency while the database is being worked on). The Staff Desk has its own switch for everyday use. `READ_ONLY_MESSAGE` sets the banner text. |
+
+## EasyPost scans (USPS delivered scans), what is needed (Dec 21)
+How it is wired: Printable Postage labels are bought through EasyPost (`src/server/postage.js`). EasyPost follows each package and posts every change to `/api/hooks/easypost` (`tracker.updated`). `src/server/hooks.js` checks the signature (`EASYPOST_WEBHOOK_SECRET`) and calls `trackingUpdate`, which marks the request mailed on the first scan and stores the first "delivered" scan time. Verified in tests with a made-up signed webhook; **not yet tried against a real EasyPost account.**
+To receive real scans we need, all in Austin's hands:
+1. An EasyPost account under the PBS email, with the **production** API key (`EZAK…`) as `EASYPOST_API_KEY` and `POSTAGE_LIVE=yes` (until launch the site only takes the test key; test-mode scans are simulated by EasyPost and are not real USPS scans).
+2. The webhook added in EasyPost **while in production mode** (the test-mode list is separate), URL above, with the secret saved as `EASYPOST_WEBHOOK_SECRET`.
+3. Billing and USPS carrier account set up in EasyPost. By my understanding EasyPost's own USPS account needs no USPS contact; a contact at USPS would only be needed if PBS used its own USPS account or USPS's own tracking feed, which the new site does not. To check with EasyPost support before relying on it.
+4. Not covered: books mailed without a PBS label (the sender types a tracking number) have no scans. EasyPost can track any USPS number, so this is a possible later step.
+This is likely what broke on the old site (its feed is the old setup, not ours); Daniel can say what the old feed was.

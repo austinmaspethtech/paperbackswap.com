@@ -39,7 +39,9 @@ export async function handleHook(req, { db, env = {}, now = new Date() }) {
       if (!(await verifyEasypostSignature(raw, req.headers.get('x-hmac-signature'), env.EASYPOST_WEBHOOK_SECRET))) return reply({ error: 'bad_signature' }, 400);
       const ev = JSON.parse(raw);
       if (ev?.description !== 'tracker.updated' || !ev.result?.tracking_code) return reply({ ignored: true });
-      return reply(await trackingUpdate(db, ev.result.tracking_code, ev.result.status, now));
+      // The time of the delivered scan, when EasyPost gives one (tracking_details[].datetime).
+      const scan = (ev.result.tracking_details || []).filter((d) => d?.status === 'delivered').map((d) => d.datetime).filter(Boolean).sort()[0] || null;
+      return reply(await trackingUpdate(db, ev.result.tracking_code, ev.result.status, now, scan));
     }
     if (path === '/api/hooks/postmark') {
       if (!env.POSTMARK_WEBHOOK_TOKEN || !sameText(url.searchParams.get('token') || '', env.POSTMARK_WEBHOOK_TOKEN)) return reply({ error: 'bad_signature' }, 401);
