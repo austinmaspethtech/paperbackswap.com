@@ -25,7 +25,7 @@ const EFFECT = {
   received: 'The sender earns their Book Credit and the swap is finished.',
   received_with_problem: 'The sender still earns their Book Credit, the swap is finished, and a problem report is added to Questions.',
   lost: 'The requester gets their Book Credit back. The sender does not earn one. The book comes off the shelf.',
-  undo_auto_received: 'The request goes back to on its way, the sender’s Book Credit from the receipt is taken back, and the system will not mark it received again. If the sender has already spent that credit their balance goes below zero until the book is settled. Then settle it: received, received with a problem, or lost.',
+  undo_auto_received: 'The request goes back to on its way, the sender’s Book Credit from the receipt is taken back, and the system will not mark it received again. If the sender has already spent that credit their balance goes below zero until staff adjust it or they earn more. Then settle it: received, received with a problem, or lost.',
 };
 const day = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
@@ -91,7 +91,7 @@ async function record(id) {
   $('[data-rec-balances]').innerHTML = `<strong>${d.balances.credits}</strong> Book Credits · <strong>${d.balances.freeSwaps}</strong> Free Swaps · <strong>${money(d.balances.moneyCents)}</strong> PBS Money`;
   $('[data-rec-address]').textContent = d.address ? `Mailing address: ${[d.address.line1, d.address.line2, `${d.address.city}, ${d.address.state} ${d.address.zip}`].filter(Boolean).join(', ')}` : 'No mailing address on file.';
   $('#st-status').value = d.member.status;
-  $('[data-rec-requests] tbody').innerHTML = d.requests.map((q) => `<tr><td>${q.id}</td><td>${esc(q.title)}</td><td>${q.role}</td><td>${esc(STATUS[q.status] || q.status)}${q.autoReceived ? ` <em>(marked received by the system: ${esc(AUTO_WHY[q.autoReceiveReason] || '')})</em>` : ''}</td>
+  $('[data-rec-requests] tbody').innerHTML = d.requests.map((q) => `<tr><td>${q.id}</td><td>${esc(q.title)}</td><td>${q.role}</td><td>${esc(STATUS[q.status] || q.status)}${q.disputed ? ' <em>(disputed: was marked received by the system, settle by hand)</em>' : ''}${q.autoReceived ? ` <em>(marked received by the system: ${esc(AUTO_WHY[q.autoReceiveReason] || '')})</em>` : ''}</td>
     <td>${(q.autoReceived ? ['undo_auto_received'] : (SETTLE[q.status] || [])).map((to) => `<button type="button" class="btn btn-plain" data-settle="${q.id}" data-to="${to}">${LABEL[to]}</button>`).join(' ') || '–'}</td></tr>`).join('') || '<tr><td colspan="5">No requests.</td></tr>';
   $('[data-rec-ledger] tbody').innerHTML = d.ledger.map((l) => `<tr><td>${when(l.at, true)}</td><td>${KIND[l.kind]}</td><td>${l.kind === 'money_cents' ? money(l.amount) : l.amount}</td><td>${esc(REASON[l.reason] || String(l.reason).replace(/_/g, ' '))}${l.requestId ? ` (request ${l.requestId})` : ''}</td></tr>`).join('') || '<tr><td colspan="4">No entries.</td></tr>';
   $('[data-rec-actions]').innerHTML = d.staffActions.map((a) => `<li>${when(a.at, true)} · ${esc(a.by)}: ${esc(actionWords(`${a.action} ${a.target || ''}`))} · “${esc(a.note)}”</li>`).join('') || '<li>None.</li>';

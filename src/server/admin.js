@@ -39,7 +39,7 @@ export async function memberRecord(db, memberId) {
   const addr = one(await db.query(`SELECT line1, line2, city, state, zip FROM member_addresses WHERE member_id = $1`, [memberId]));
   const ledger = await db.query(`SELECT kind, amount, reason, request_id, created_at FROM ledger_entries WHERE member_id = $1 ORDER BY id DESC LIMIT 50`, [memberId]);
   const reqs = await db.query(
-    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.received_by_system, r.auto_receive_reason, r.delivered_scan_at, w.title FROM requests r
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.received_by_system, r.auto_receive_blocked, r.auto_receive_reason, r.delivered_scan_at, w.title FROM requests r
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE r.requester_id = $1 OR r.sender_id = $1 ORDER BY r.id DESC LIMIT 50`, [memberId]);
   const actions = await db.query(`SELECT a.action, a.target, a.note, a.created_at, s.first_name AS by FROM staff_actions a JOIN members s ON s.id = a.staff_id WHERE a.member_id = $1 ORDER BY a.id DESC LIMIT 50`, [memberId]);
@@ -49,7 +49,7 @@ export async function memberRecord(db, memberId) {
     membership: await membershipOf(db, memberId),
     balances: await balances(db, memberId),
     ledger: ledger.map((l) => ({ kind: l.kind, amount: num(l.amount), reason: l.reason, requestId: num(l.request_id), at: iso(l.created_at) })),
-    requests: reqs.map((r) => ({ id: num(r.id), status: r.status, title: r.title, role: num(r.sender_id) === memberId ? 'sender' : 'requester', requestedAt: iso(r.requested_at), autoReceived: r.status === 'received' && !!r.received_by_system, autoReceiveReason: r.status === 'received' && r.received_by_system ? r.auto_receive_reason : null, deliveredScanAt: iso(r.delivered_scan_at) })),
+    requests: reqs.map((r) => ({ id: num(r.id), status: r.status, title: r.title, role: num(r.sender_id) === memberId ? 'sender' : 'requester', requestedAt: iso(r.requested_at), disputed: r.status === 'mailed' && !!r.auto_receive_blocked, autoReceived: r.status === 'received' && !!r.received_by_system, autoReceiveReason: r.status === 'received' && r.received_by_system ? r.auto_receive_reason : null, deliveredScanAt: iso(r.delivered_scan_at) })),
     staffActions: actions.map((a) => ({ action: a.action, target: a.target, note: a.note, by: a.by, at: iso(a.created_at) })),
   };
 }

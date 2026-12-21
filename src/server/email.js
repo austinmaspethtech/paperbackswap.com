@@ -280,7 +280,7 @@ export async function queueNudges(db, now = new Date()) {
     `SELECT r.id, r.requester_id, r.mailed_at, coalesce(m.last_seen_at, m.joined_on::timestamptz) AS seen_at,
             ARRAY(SELECT kind FROM request_nudges n WHERE n.request_id = r.id) AS done
      FROM requests r JOIN members m ON m.id = r.requester_id
-     WHERE r.status = 'mailed' AND r.mailed_at <= $1`, [now]);
+     WHERE r.status = 'mailed' AND NOT r.auto_receive_blocked AND r.mailed_at <= $1`, [now]);
   let didItArrive = 0, loginReminders = 0;
   for (const r of mailed) {
     const step = MAILED_REMINDER_KINDS.slice(0, steps.length).findIndex((k) => !r.done.includes(k));

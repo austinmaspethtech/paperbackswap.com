@@ -4,6 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import { requestCopy, moveRequestTo, sweep, undoAutoReceive } from '../src/server/club.js';
 import { settleRequest } from '../src/server/admin.js';
+import { queueNudges } from '../src/server/email.js';
+import { overview } from '../src/server/admin.js';
 import { handleHook } from '../src/server/hooks.js';
 import * as postage from '../src/server/postage.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
@@ -108,6 +110,7 @@ describe('staff undo an auto-received book', () => {
     expect((await h.db.query(`SELECT removed_at FROM posted_copies pc JOIN requests r ON r.copy_id = pc.id WHERE r.id = $1`, [s.requestId]))[0].removed_at).toBeNull();
     expect(await sweep(h.db, at(A + 2))).toMatchObject({ lost: 0 }); // staff settle it; the sweep leaves it alone
     expect(await status(s.requestId)).toBe('mailed');
+    expect((await overview(h.db)).disputed_auto_receive).toBe(1);
     // staff then settle it by hand
     await settleRequest(h.db, staff, s.requestId, 'lost', 'Sample: confirmed lost', at(A + 2));
     expect(await status(s.requestId)).toBe('lost');
@@ -176,6 +179,8 @@ describe('the switches', () => {
   it('whenInactive off: an away requester\'s book is lost, and no "please log in" email goes out', async () => {
     await flip('whenInactive', async () => {
       const s = await mailed({ label: false }); await seen(s.reader, at(-30));
+      await queueNudges(h.db, at(13.6)); await sweep(h.db, at(A - 1.5)); await queueNudges(h.db, at(24.6));
+      expect(await h.lastMail(s.reader, 'login_reminder')).toBeFalsy();
       await sweep(h.db, at(A + 0.5));
       expect(await status(s.requestId)).toBe('lost');
     });
