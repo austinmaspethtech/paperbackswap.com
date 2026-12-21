@@ -61,12 +61,20 @@ const wants = (x) => (x.wants && (x.wants.wants.length || x.wants.note))
 
 const askedBtn = (x) => `<button type="button" class="btn btn-plain" data-asked-cancel="${x.id}" aria-label="${esc(x.to)} asked me to cancel: ${esc(x.title)}">${esc(x.to)} asked me to cancel this</button>`;
 // Books a member asked for together in the first hour show as one request.
+// Staff to-do #3: the same member asked for several books one at a time, so say so; one parcel and one label saves a fee.
+let askedBy = {};
+const alsoNote = (x) => (askedBy[x.to] > 1 ? `<p class="notice" role="note"><strong>${esc(x.to)} has ${askedBy[x.to]} requests open with you.</strong> If you say yes to more than one, you can mail them in one package and print one label.</p>` : '');
+const senderRow = (x) => senderItem(x).replace(/<\/li>$/, `${alsoNote(x)}</li>`);
 function sendList(toSend) {
+  askedBy = {};
+  const people = {};
+  for (const x of toSend) if (x.status === 'requested' || x.status === 'accepted') (people[x.to] ||= new Set()).add(x.bundleId);
+  for (const [name, ids] of Object.entries(people)) askedBy[name] = ids.size;
   const size = {};
   for (const x of toSend) size[x.bundleId] = (size[x.bundleId] || 0) + 1;
   const done = new Set();
   return toSend.map((x) => {
-    if (size[x.bundleId] < 2) return senderItem(x);
+    if (size[x.bundleId] < 2) return senderRow(x);
     if (done.has(x.bundleId)) return '';
     done.add(x.bundleId);
     const all = toSend.filter((y) => y.bundleId === x.bundleId);

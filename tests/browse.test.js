@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import { genres, browseBooks, saveSearch, mySearches, changeSearch, savedSearchAlerts } from '../src/server/browse.js';
+import { searchBooks } from '../src/server/search.js';
 
 let h;
 beforeEach(async () => { h = await freshDb(); });
@@ -81,5 +82,25 @@ describe('Grant a Special Wish (Austin, Dec 16)', () => {
     const r = await browseBooks(h.db, { sort: 'longwait' });
     expect(r.books.map((x) => x.title)).toEqual(['Sample Old Wish', 'Sample Newer Wish']);
     expect(r.books[0]).toMatchObject({ waitingSince: '2022-03-01', wishers: 2, copies: 0 });
+  });
+});
+
+describe('leave out a genre and match a publisher (staff to-do #12, #13)', () => {
+  it('filters browse and search', async () => {
+    const m1 = await h.work('Sample Mystery One');
+    const r1 = await h.work('Sample Romance One');
+    await h.db.query(`UPDATE works SET genre = 'Mystery' WHERE id = $1`, [m1.workId]);
+    await h.db.query(`UPDATE works SET genre = 'Romance' WHERE id = $1`, [r1.workId]);
+    expect((await browseBooks(h.db, { sort: 'title', notGenre: 'Romance' })).books.map((b) => b.title)).toEqual(['Sample Mystery One']);
+    await h.db.query(`INSERT INTO book_metadata (isbn, found, publisher, fetched_at) VALUES ($1, true, 'Sample Penguin House', now()), ($2, true, 'Other Press', now())`, [m1.isbn, r1.isbn]);
+    const titles = async (mode, publisher) => (await browseBooks(h.db, { sort: 'title', publisher, pubMode: mode })).books.map((b) => b.title);
+    expect(await titles('exact', 'sample penguin house')).toEqual(['Sample Mystery One']);
+    expect(await titles('exact', 'penguin')).toEqual([]);
+    expect(await titles('begins', 'sample pen')).toEqual(['Sample Mystery One']);
+    expect(await titles('begins', 'penguin')).toEqual([]);
+    expect(await titles('includes', 'penguin')).toEqual(['Sample Mystery One']);
+    const found = await searchBooks(h.db, 'sample', { notGenre: 'Romance', publisher: 'penguin' });
+    expect(found.map((b) => b.title)).toEqual(['Sample Mystery One']);
+    expect((await searchBooks(h.db, 'sample', { notGenre: 'Mystery' })).map((b) => b.title)).toEqual(['Sample Romance One']);
   });
 });

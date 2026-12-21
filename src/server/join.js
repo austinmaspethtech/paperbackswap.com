@@ -3,6 +3,7 @@
 // Step 2: they type the code with their details (18+, US mailing address, posting agreement,
 //         nickname, password, membership choice) and the account opens, signed in.
 // Paid memberships (Standard, Limited) start once paid in the Kiosk; until then the new member is A la Carte.
+import { friendJoined } from './tell-friend.js';
 import { ClubError, one, num } from './db.js';
 import { AUTH, cleanEmail, cleanCode, newEmailCode, useEmailCode, openSession } from './auth.js';
 import { hashPassword, passwordProblem } from './passwords.js';
@@ -90,6 +91,7 @@ export async function finishJoin(db, mailer, email, code, body, now = new Date()
     const id = num(m.id);
     await t.query(`INSERT INTO member_addresses (member_id, line1, line2, city, state, zip, military, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [id, f.address.line1, f.address.line2, f.address.city, f.address.state, f.address.zip, f.address.military, now]);
+    await friendJoined(t, id, addr, now);
     return openSession(t, id, now);
   });
   if (out?.already) throw new ClubError('already_member', 409);

@@ -1,7 +1,7 @@
 // Launch list C22: browse the catalog without typing (by genre, Just Posted, most wished, A to Z),
 // and saved searches that email a member when a matching book is posted.
 import { ClubError, num, one } from './db.js';
-import { searchBooks } from './search.js';
+import { searchBooks, extraFilters } from './search.js';
 import { sendEmail } from './email.js';
 
 const FORMATS = ['paperback', 'hardcover', 'audio_cd', 'other'];
@@ -16,13 +16,14 @@ export async function genres(db) {
 }
 
 /** Browse with no search words. sort: 'new' (Just Posted), 'wished' (most wished), 'longwait' (Grant a Special Wish: longest-waiting wishes nobody can fill yet), 'title' (Title A to Z), 'author' (Author A to Z, by last name). */
-export async function browseBooks(db, { genre = null, format = null, available = false, sort = 'new', page = 1 } = {}) {
+export async function browseBooks(db, { genre = null, format = null, available = false, sort = 'new', page = 1, notGenre = null, publisher = null, pubMode = 'includes' } = {}) {
   const p = Math.max(1, Math.min(Number(page) || 1, 200));
   const params = [];
   const add = (v) => { params.push(v); return `$${params.length}`; };
   const where = [];
   if (genre) where.push(`w.genre = ${add(String(genre).slice(0, 60))}`);
   if (format && FORMATS.includes(format)) where.push(`EXISTS (SELECT 1 FROM editions f WHERE f.work_id = w.id AND f.format = ${add(format)}::book_format)`);
+  where.push(...extraFilters({ notGenre, publisher, pubMode }, add, 'w.genre', 'w.id'));
   const copies = `(SELECT count(*)::int FROM posted_copies pc JOIN editions e ON e.isbn = pc.isbn WHERE e.work_id = w.id AND ${COPIES_OK})`;
   let from, order;
   if (sort === 'new') {

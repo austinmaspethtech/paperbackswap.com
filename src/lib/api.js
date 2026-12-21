@@ -135,6 +135,7 @@ export const SAY = {
   bad_request: 'Something in that form wasn’t quite right. Please check it and try again.',
   not_a_member: 'Your account isn’t active right now. Please ask the team on the Help page.',
   no_such_member: 'We couldn’t find a member with that nickname. Check the spelling, or message them from a swap on your Member Card.',
+  too_many_invites: 'You’ve invited a lot of friends lately. Please try again tomorrow.',
   too_many_messages: 'You’ve sent a lot of messages this hour. Please wait a little, then try again.',
   no_address: 'That member hasn’t added a mailing address yet.',
   which_member: 'More than one member’s nickname starts that way. Pick one from the list as you type.',
