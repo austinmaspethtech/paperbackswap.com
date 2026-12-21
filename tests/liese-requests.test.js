@@ -181,9 +181,9 @@ describe('a mailed book nobody marks received', () => {
 
   it('an away requester who missed every scheduled email gets one last notice 2 days before the decision', async () => {
     const s = await mailed();
-    await seen(s.reader, at(9.9)); // away only from day 24, after the day-21 step and before the day-25 one
+    await seen(s.reader, at(9.9)); // unseen for 14 days by the action date, after the day-21 step and before the day-25 one
     await nudge(13.6); await nudge(20.6); // both normal: they were still around
-    expect((await sweep(h.db, at(A - 1.9))).loginReminders ?? 0).toBe(0); // not away yet
+    expect((await sweep(h.db, at(A - 2.1))).loginReminders ?? 0).toBe(0); // more than 2 days before the action date
     expect((await sweep(h.db, at(A - 1.4))).loginReminders).toBe(1);
     expect((await sweep(h.db, at(A + 0.5))).receivedBySystem).toBe(1);
   });

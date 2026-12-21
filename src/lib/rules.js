@@ -25,10 +25,14 @@ export const PRICES = {
 // Liese, Dec 17 (second email): a new request reaches the sender after an hour, so the requester can change their
 // mind; a personal message about it skips the wait.
 export const REQUEST_DELAY_MINUTES = 60;
-// A book nobody marks received: lost, no credit, unless the requester has stopped logging in. Then the "please log in"
-// emails (see MAILED_REMINDERS) go out in place of the normal question and, if they still haven't logged in, the system
-// marks it received on the decision day.
-export const INACTIVE_REQUESTER = { noLoginDays: 14, minNoticeBeforeDecision: 1.5 }; // the day counts are the builder's guesses: docs/questions.md
+// A book nobody marks received is lost, no credit, except in two cases where the system marks it received on the system
+// action date (Liese, Dec 21): (1) the requester has not logged in within the 14 days before that date, or (2) USPS scanned
+// the book delivered before that date (PBS Printable Postage; the scan arrives by the EasyPost tracker webhook). A member
+// who disputes either is handled by staff, who can undo the auto-receive (Staff Desk, "Undo auto-received").
+// The "please log in" and "Did it arrive?" emails (see MAILED_REMINDERS) are interchangeable and don't gate either case.
+export const INACTIVE_REQUESTER = { noLoginDays: 14 };
+// Switches for the two cases above. Change a value here and nothing else.
+export const AUTO_RECEIVE = { whenInactive: true, whenDeliveredScan: true };
 
 // Reminder emails to the requester about a mailed book. Days are counted like the lost-book rule: the day it was marked
 // mailed is day 1 and a step goes out at the start (UTC) of its day, on the next daily run.

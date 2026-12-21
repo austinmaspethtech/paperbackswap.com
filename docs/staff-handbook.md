@@ -50,6 +50,7 @@ For moving day or an emergency. While it's on, every page shows a banner, member
 | A member says… | Do this |
 |---|---|
 | "My book never arrived" | Find the request. If it's still "mailed", the system marks it lost after 26 days and gives the credit back automatically. Earlier, ask the sender by message; settle by hand only when both agree. |
+| "It shows received but never came" | The system marks a book received if USPS scanned it delivered or the requester was away 14 days. Open the member record, find the request (it says "marked received by the system"), and press **Undo auto-received** with a reason. The sender's credit is taken back (their balance can go below zero if they spent it) and the request returns to "mailed", counted on the staff home as "Auto-received, disputed, to settle". Then settle it by hand: received, received with a problem, or lost. The system leaves it alone until you do. |
 | "It arrived damaged" | They mark "arrived with a problem"; it lands in Questions. Reply, and give 1 credit back if it's fair. The sender keeps their credit (club rule, to confirm). |
 | "I was charged but got nothing" | Kiosk payments: find it. If it says paid, check their Ledger; if it's missing there, tell Austin (don't adjust by hand). |
 | "I can't sign in" | Check the email on their record and its status (Frozen?). Tell them to use an emailed code. Never read out a code. |

@@ -1,6 +1,6 @@
 # Mark received from tracking
 
-**Status: Proposed, not approved.**
+**Status: Built Dec 21 (Liese's rule), see decisions.md 2026-12-21.**
 
 **What it would do:** When tracking shows a book delivered, mark it received (or prompt the requester) so the sender gets credit.
 

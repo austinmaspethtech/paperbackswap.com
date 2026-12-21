@@ -11,7 +11,7 @@ const PAID = `('received', 'received_with_problem')`;
 const PER_REQUEST = `
   SELECT r.id, r.status, r.credits_held,
          COALESCE(SUM(-l.amount) FILTER (WHERE l.reason = 'request_hold'), 0)   AS held,
-         COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'mailed_credit'), 0)   AS paid,
+         COALESCE(SUM(l.amount) FILTER (WHERE l.reason IN ('mailed_credit', 'auto_receive_undone')), 0)   AS paid, -- staff taking back an auto-received credit nets it out
          COALESCE(SUM(l.amount) FILTER (WHERE l.reason = 'instant_credit'), 0)  AS instant, -- paid when marked mailed, kept even if the book is lost
          COALESCE(SUM(l.amount) FILTER (WHERE l.reason IN ('request_return', 'late_arrival')), 0) AS returned, -- a late arrival takes the returned credit back
          count(*) FILTER (WHERE l.reason = 'request_hold') AS holds
@@ -49,7 +49,8 @@ export const CHECKS = [
     about: 'The same request has the same kind of entry twice for one member',
     sql: `SELECT DISTINCT request_id AS id FROM ledger_entries
           WHERE request_id IS NOT NULL AND reason IN ('request_hold', 'mailed_credit', 'instant_credit', 'request_return', 'late_arrival', 'free_swap_used', 'swap_fee')
-          GROUP BY request_id, member_id, kind, reason HAVING count(*) > 1`,
+          GROUP BY request_id, member_id, kind, reason
+          HAVING count(*) > 1 AND NOT (reason = 'mailed_credit' AND count(*) = 1 + (SELECT count(*) FROM ledger_entries u WHERE u.request_id = ledger_entries.request_id AND u.reason = 'auto_receive_undone'))`,
   },
 ];
 

@@ -2,7 +2,7 @@
 // the member's row is locked, balances are read from the ledger, the pure rules in
 // src/lib/ledger.js decide, and the new rows and ledger entries are written together.
 import { openRequest, moveRequest, overdue, systemActionDate } from '../lib/ledger.js';
-import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER, DIRECTED_DELIVERY } from '../lib/rules.js';
+import { DEADLINES, MEMBERSHIPS, REQUEST_DELAY_MINUTES, INACTIVE_REQUESTER, AUTO_RECEIVE, DIRECTED_DELIVERY } from '../lib/rules.js';
 import { sendingRecords, directedOrder } from './senders.js';
 import { ClubError, one, num } from './db.js';
 import { maybeGiveWelcomeCredits } from './rewards.js';
@@ -144,7 +144,7 @@ export async function moveRequestTo(db, actor, requestId, to, now = new Date(), 
     const set = { status: to };
     if (askedCancel) set.canceled_at_requester_ask = true;
     if (to === 'accepted') { set.accepted_at = now; set.mail_by = dayStr(addDays(now, DEADLINES.mailByDaysAfterAccept)); }
-    if (to === 'received' && extra.systemReceived) set.received_by_system = true;
+    if (to === 'received' && extra.systemReceived) { set.received_by_system = true; set.auto_receive_reason = extra.autoReceiveReason === 'delivered_scan' ? 'delivered_scan' : 'inactive'; }
     if (to === 'mailed') { set.mailed_at = now; if (extra.tracking) set.tracking = String(extra.tracking).slice(0, 64); if (cleanNote(extra.note)) set.mail_note = cleanNote(extra.note); }
     if (!OPEN.includes(to)) set.closed_at = now;
     const cols = Object.keys(set);
@@ -386,7 +386,7 @@ export async function answerOffer(db, memberId, offerId, action, now = new Date(
 export async function sweep(db, now = new Date()) {
   const out = { expiredRequests: 0, lost: 0, expiredOffers: 0 };
   const open = await db.query(
-    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices, r.last_notice_at,
+    `SELECT r.id, r.status, r.requested_at, r.mail_by, r.mailed_at, r.requester_id, r.login_notices, r.delivered_scan_at, r.auto_receive_blocked,
             coalesce(rq.last_seen_at, rq.joined_on::timestamptz) AS seen_at,
             (a1.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a1.military OR a2.state IN ('AK','HI','PR','GU','VI','AS','MP') OR a2.military) AS outside
      FROM requests r JOIN members rq ON rq.id = r.requester_id
@@ -394,16 +394,18 @@ export async function sweep(db, now = new Date()) {
      WHERE r.status IN ${OPEN_SQL}`);
   for (const r of open) {
     const to = overdue({ status: r.status, requestedAt: r.requested_at, mailBy: r.mail_by && (typeof r.mail_by === 'string' ? r.mail_by : dayStr(new Date(r.mail_by))), mailedAt: r.mailed_at, outsideContiguous: !!r.outside }, now);
-    // A book on its way to a requester who has stopped logging in (Liese, Dec 17): the "please log in" emails go out on the
-    // MAILED_REMINDERS schedule (queueNudges, daily). If they still haven't logged in on the decision day, the system marks
-    // it received.
-    const away = !r.seen_at || (now - new Date(r.seen_at)) / 864e5 >= INACTIVE_REQUESTER.noLoginDays;
-    if (r.status === 'mailed' && away) {
-      const sinceNotice = r.last_notice_at ? (now - new Date(r.last_notice_at)) / 864e5 : Infinity;
-      // Last chance: an away requester who never got a scheduled login email (they only drifted away after the last
-      // step) is told 2 days before the decision day, so the system never marks a book received without a warning.
+    // The system action date (Liese, Dec 21): a mailed book is marked received for the requester if USPS scanned it delivered
+    // before that date, or the requester has not logged in within the 14 days before it. Otherwise it is lost. Staff can undo
+    // an auto-receive (undoAutoReceive), which also stops the system doing it again for that request.
+    // Staff undid an auto-receive: it is a disputed book they settle by hand, so the sweep leaves it alone.
+    if (r.status === 'mailed' && r.auto_receive_blocked) continue;
+    if (r.status === 'mailed') {
       const limit = r.outside ? DEADLINES.lostAfterDaysOutside : DEADLINES.lostAfterDaysContiguous;
-      if (!to && r.login_notices === 0 && (systemActionDate(r.mailed_at, limit) - now) / 864e5 <= 2) {
+      const action = systemActionDate(r.mailed_at, limit);
+      const away = AUTO_RECEIVE.whenInactive && (!r.seen_at || new Date(r.seen_at) < new Date(action.getTime() - INACTIVE_REQUESTER.noLoginDays * 864e5));
+      // Last chance: an away requester who never got a scheduled login email (they only drifted away after the last
+      // step) is told 2 days before the system action date.
+      if (away && !to && r.login_notices === 0 && (action - now) / 864e5 <= 2) {
         const sent = await db.tx(async (t) => {
           const u = one(await t.query(`UPDATE requests SET login_notices = login_notices + 1, last_notice_at = $2 WHERE id = $1 AND login_notices = 0 RETURNING id`, [r.id, now]));
           if (!u) return false;
@@ -412,11 +414,15 @@ export async function sweep(db, now = new Date()) {
         });
         if (sent) out.loginReminders = (out.loginReminders || 0) + 1;
       }
-      // Marked received for them only if a reminder went out a real while before the decision day.
-      if (to === 'lost' && r.login_notices > 0 && (r.login_notices >= 2 || sinceNotice >= INACTIVE_REQUESTER.minNoticeBeforeDecision)) {
-        await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true });
-        out.receivedBySystem = (out.receivedBySystem || 0) + 1;
-        continue;
+      if (to === 'lost') {
+        const scanned = AUTO_RECEIVE.whenDeliveredScan && r.delivered_scan_at && new Date(r.delivered_scan_at) < action;
+        const reason = scanned ? 'delivered_scan' : away ? 'inactive' : null;
+        if (reason) {
+          await moveRequestTo(db, 'system', num(r.id), 'received', now, { systemReceived: true, autoReceiveReason: reason });
+          out.receivedBySystem = (out.receivedBySystem || 0) + 1;
+          out[reason === 'delivered_scan' ? 'receivedByScan' : 'receivedInactive'] = (out[reason === 'delivered_scan' ? 'receivedByScan' : 'receivedInactive'] || 0) + 1;
+          continue;
+        }
       }
     }
     if (!to) continue;
@@ -454,6 +460,31 @@ export async function sweep(db, now = new Date()) {
   for (const s of stale) await offerCopy(db, num(s.copy_id), now);
   for (const x of passed) await offerCopy(db, num(x.copy_id), now);
   return out;
+}
+
+/**
+ * Staff undo an auto-received book (the requester says it never came, even if USPS scanned it delivered). The request goes
+ * back to "mailed", the sender's Book Credit from the receipt is taken back, the copy is back on record, and the system never
+ * auto-receives it again. Staff then settle it by hand (received, received with problem, or lost). Only a request the
+ * system marked received can be undone. A Welcome Credit the sender may have earned from the receipt is not taken back.
+ */
+export async function undoAutoReceive(db, requestId, now = new Date()) {
+  return db.tx(async (t) => {
+    const r = one(await t.query(`SELECT * FROM requests WHERE id = $1 FOR UPDATE`, [requestId]));
+    if (!r) throw new ClubError('not_found', 404);
+    if (r.status !== 'received' || !r.received_by_system) throw new ClubError('bad_status', 409);
+    const open = one(await t.query(`SELECT 1 AS x FROM requests WHERE copy_id = $1 AND id <> $2 AND status IN ${OPEN_SQL}`, [r.copy_id, r.id]));
+    if (open) throw new ClubError('bad_status', 409);
+    // Take back exactly the credit the receipt gave (none if Instant Credit paid it earlier and stays).
+    const paid = one(await t.query(`SELECT sum(amount)::int AS n FROM ledger_entries WHERE request_id = $1 AND member_id = $2 AND reason = 'mailed_credit'`, [r.id, r.sender_id]));
+    const back = one(await t.query(`SELECT sum(amount)::int AS n FROM ledger_entries WHERE request_id = $1 AND member_id = $2 AND reason = 'auto_receive_undone'`, [r.id, r.sender_id]));
+    const owed = (paid?.n || 0) + (back?.n || 0);
+    if (owed > 0) await t.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason, request_id) VALUES ($1, 'credit', $2, 'auto_receive_undone', $3)`, [r.sender_id, -owed, r.id]);
+    await t.query(`SELECT set_config('pbs.no_email', 'on', true)`); // the move back to mailed must not tell the requester "it's on its way"
+    await t.query(`UPDATE requests SET status = 'mailed', closed_at = NULL, received_by_system = false, auto_receive_blocked = true, great_job = false WHERE id = $1`, [r.id]);
+    await t.query(`UPDATE posted_copies SET removed_at = NULL WHERE id = $1`, [r.copy_id]);
+    return { status: 'mailed' };
+  });
 }
 
 /** The sender opens (or prints) the mailing address. From here the requester can no longer cancel (Liese, Dec 17). */

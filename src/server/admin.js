@@ -2,7 +2,7 @@
 // and a reason. Lookups show only what staff need; addresses appear only on a member's own record.
 import { ClubError, one, num } from './db.js';
 import { checkNickname } from './account.js';
-import { balances, membershipOf, moveRequestTo } from './club.js';
+import { balances, membershipOf, moveRequestTo, undoAutoReceive } from './club.js';
 
 // A date column comes back as a Date (pg) or a string (PGlite): always YYYY-MM-DD.
 export const dayOf = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
@@ -39,7 +39,7 @@ export async function memberRecord(db, memberId) {
   const addr = one(await db.query(`SELECT line1, line2, city, state, zip FROM member_addresses WHERE member_id = $1`, [memberId]));
   const ledger = await db.query(`SELECT kind, amount, reason, request_id, created_at FROM ledger_entries WHERE member_id = $1 ORDER BY id DESC LIMIT 50`, [memberId]);
   const reqs = await db.query(
-    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, w.title FROM requests r
+    `SELECT r.id, r.status, r.requester_id, r.sender_id, r.requested_at, r.received_by_system, r.auto_receive_blocked, r.auto_receive_reason, r.delivered_scan_at, w.title FROM requests r
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE r.requester_id = $1 OR r.sender_id = $1 ORDER BY r.id DESC LIMIT 50`, [memberId]);
   const actions = await db.query(`SELECT a.action, a.target, a.note, a.created_at, s.first_name AS by FROM staff_actions a JOIN members s ON s.id = a.staff_id WHERE a.member_id = $1 ORDER BY a.id DESC LIMIT 50`, [memberId]);
@@ -49,7 +49,7 @@ export async function memberRecord(db, memberId) {
     membership: await membershipOf(db, memberId),
     balances: await balances(db, memberId),
     ledger: ledger.map((l) => ({ kind: l.kind, amount: num(l.amount), reason: l.reason, requestId: num(l.request_id), at: iso(l.created_at) })),
-    requests: reqs.map((r) => ({ id: num(r.id), status: r.status, title: r.title, role: num(r.sender_id) === memberId ? 'sender' : 'requester', requestedAt: iso(r.requested_at) })),
+    requests: reqs.map((r) => ({ id: num(r.id), status: r.status, title: r.title, role: num(r.sender_id) === memberId ? 'sender' : 'requester', requestedAt: iso(r.requested_at), disputed: r.status === 'mailed' && !!r.auto_receive_blocked, autoReceived: r.status === 'received' && !!r.received_by_system, autoReceiveReason: r.status === 'received' && r.received_by_system ? r.auto_receive_reason : null, deliveredScanAt: iso(r.delivered_scan_at) })),
     staffActions: actions.map((a) => ({ action: a.action, target: a.target, note: a.note, by: a.by, at: iso(a.created_at) })),
   };
 }
@@ -106,6 +106,13 @@ export async function setMemberStatus(db, staffId, memberId, status, note) {
 /** Settle a request for members: cancel it, mark it received or lost. Credits move as the rules say. */
 export async function settleRequest(db, staffId, requestId, to, note, now = new Date()) {
   const n = needNote(note);
+  if (to === 'undo_auto_received') {
+    const q = one(await db.query(`SELECT requester_id FROM requests WHERE id = $1`, [requestId]));
+    if (!q) throw new ClubError('not_found', 404);
+    await undoAutoReceive(db, requestId, now);
+    await log(db, staffId, 'undo_auto_received', num(q.requester_id), `request ${requestId}: received by the system -> mailed`, n);
+    return { status: 'mailed' };
+  }
   if (!['canceled_by_sender', 'canceled_by_requester', 'received', 'received_with_problem', 'lost', 'expired'].includes(to)) throw new ClubError('bad_status');
   const r = one(await db.query(`SELECT requester_id, sender_id, status FROM requests WHERE id = $1`, [requestId]));
   if (!r) throw new ClubError('not_found', 404);
@@ -165,6 +172,7 @@ export async function overview(db) {
             (SELECT count(*)::int FROM requests WHERE status = 'requested') AS awaiting_answer,
             (SELECT count(*)::int FROM requests WHERE status = 'accepted') AS awaiting_mail,
             (SELECT count(*)::int FROM requests WHERE status = 'mailed') AS in_the_mail,
+            (SELECT count(*)::int FROM requests WHERE status = 'mailed' AND auto_receive_blocked) AS disputed_auto_receive,
             (SELECT count(*)::int FROM wish_offers WHERE status = 'open') AS open_offers,
             (SELECT count(*)::int FROM support_tickets WHERE status = 'open') AS open_questions,
             (SELECT coalesce(sum(amount), 0)::bigint FROM ledger_entries WHERE kind = 'money_cents') AS pbs_money_cents`));
