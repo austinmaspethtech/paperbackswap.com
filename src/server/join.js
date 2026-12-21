@@ -3,6 +3,7 @@
 // Step 2: they type the code with their details (18+, US mailing address, posting agreement,
 //         nickname, password, membership choice) and the account opens, signed in.
 // Paid memberships (Standard, Limited) start once paid in the Kiosk; until then the new member is A la Carte.
+import { friendJoined } from './tell-friend.js';
 import { ClubError, one, num } from './db.js';
 import { AUTH, cleanEmail, cleanCode, newEmailCode, useEmailCode, openSession } from './auth.js';
 import { hashPassword, passwordProblem } from './passwords.js';
@@ -94,6 +95,8 @@ export async function finishJoin(db, mailer, email, code, body, now = new Date()
   });
   if (out?.already) throw new ClubError('already_member', 409);
   if (!out) throw new ClubError('bad_code');
+  // After the account exists: a problem telling the inviter must never undo the join.
+  await friendJoined(db, out.memberId, addr, now).catch((e) => console.error('friend invite match failed', e.message));
   await mailer.send({ memberId: out.memberId, template: 'welcome', data: { nickname: f.nickname, level: f.level, bonus: NEW_MEMBER_BONUS } });
   return { ...out, level: f.level, payNext: f.level !== 'alacarte' };
 }

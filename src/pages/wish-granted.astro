@@ -33,7 +33,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
       <div class="granted-facts" data-g-facts></div>
       <div data-g-map style="text-align:left"></div>
       <div data-g-thanks style="text-align:left"></div>
-      <p><a class="btn btn-primary" href={L(`/member-card/`)} data-g-card>See it on your Member Card</a></p>
+      <p><a class="btn btn-primary" href={L(`/member-card/`)} data-g-card>See it on your Member Card</a> <a class="btn btn-plain" href={L(`/history/`)} data-g-back hidden>Back to My History</a></p>
     </div>
   </div>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
@@ -57,6 +57,7 @@ const sampleStates = ['MT', 'KS', 'OH'];
     }
   }
 
+  if (new URLSearchParams(location.search).get('back') === 'history') document.querySelector('[data-g-back]').hidden = false;
   if (!isLive()) {
     const books = JSON.parse(document.getElementById('catalog').textContent);
     const p = new URLSearchParams(location.search);

@@ -31,7 +31,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     {HELP.map(([topic, items], i) => (
       <section data-topic>
         <h2 id={`topic-${i}`}>{topic}</h2>
-        {items.map(([q, a, words]) => <details class="panel" data-text={(q + ' ' + a + ' ' + words).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
+        {items.map(([q, a, words]) => <details class="panel" id={q.startsWith('How should I wrap') ? 'wrap' : undefined} data-text={(q + ' ' + a + ' ' + words).toLowerCase()}><summary><strong>{q}</strong></summary><p style="margin-top:8px">{a}</p></details>)}
       </section>
     ))}
   </div>
@@ -60,6 +60,9 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <p class="muted">These answers follow the club rules as confirmed on Dec 16, 2026. Liese’s answers of Dec 17 are built in. Directed Delivery and requesting several copies of a book aren’t built yet.</p>
 </Base>
 <script>
+  // A link like help/#wrap opens that answer.
+  const target = location.hash && document.querySelector(`details#${CSS.escape(location.hash.slice(1))}`);
+  if (target) { target.open = true; target.scrollIntoView(); }
   // The troubleshooter: show the answer for the chosen problem (also from #trouble-<id> links).
   {
     const show = (id) => document.querySelectorAll('[data-trouble-answer]').forEach((d) => { d.hidden = d.dataset.troubleAnswer !== id; });

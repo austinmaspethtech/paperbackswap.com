@@ -221,7 +221,12 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
      FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.closed_at IS NOT NULL
      ORDER BY r.closed_at DESC LIMIT 200`, [memberId]);
+  // Books mailed to you that haven't been marked received yet, so you can mark them from here.
+  const onTheWay = await db.query(
+    `SELECT r.id, r.mailed_at, w.title, w.author FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+     WHERE r.requester_id = $1 AND r.status = 'mailed' ORDER BY r.mailed_at DESC LIMIT 50`, [memberId]);
   return {
+    onTheWay: onTheWay.map((s) => ({ id: num(s.id), title: s.title, author: s.author, mailedOn: day(s.mailed_at) })),
     entries: rows.map((l) => ({ id: num(l.id), kind: l.kind, amount: num(l.amount), what: REASON[l.reason] || l.reason, title: l.title || null, at: iso(l.created_at) })),
     more: rows.length === lim ? num(rows[rows.length - 1].id) : null,
     swaps: swaps.map((s) => ({

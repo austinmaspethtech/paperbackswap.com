@@ -17,7 +17,24 @@ const likeEsc = (s) => s.replace(/[%_\\]/g, '\\$&');
  * A book matches when every typed word appears in its title or author (partial words count),
  * or the whole query matches with the spaces taken out, or it is a close spelling.
  */
-export async function searchBooks(db, q, { available = false, limit = 24, format = null } = {}) {
+/**
+ * Extra filters for Find and Advanced Search (staff to-do #12, #13). `notGenre` leaves out one genre;
+ * `publisher` matches the saved publisher of any edition, as `exact`, `includes` (default) or `begins`.
+ * `add(value)` pushes a query parameter and returns its $n; `genreCol` and `idCol` name the work's genre and id in the caller's query.
+ */
+export function extraFilters({ notGenre = null, publisher = null, pubMode = 'includes' } = {}, add, genreCol, idCol) {
+  const out = [];
+  if (notGenre) out.push(`${genreCol} IS DISTINCT FROM ${add(String(notGenre).slice(0, 60))}`);
+  const pub = String(publisher || '').trim().toLowerCase().slice(0, 80);
+  if (pub) {
+    const esc = likeEsc(pub);
+    const test = pubMode === 'exact' ? `lower(m.publisher) = ${add(pub)}` : pubMode === 'begins' ? `lower(m.publisher) LIKE ${add(`${esc}%`)}` : `lower(m.publisher) LIKE ${add(`%${esc}%`)}`;
+    out.push(`EXISTS (SELECT 1 FROM editions pe JOIN book_metadata m ON m.isbn = pe.isbn WHERE pe.work_id = ${idCol} AND ${test})`);
+  }
+  return out;
+}
+
+export async function searchBooks(db, q, { available = false, limit = 24, format = null, notGenre = null, publisher = null, pubMode = 'includes' } = {}) {
   const lim = Math.min(Math.max(Number(limit) || 24, 1), 50);
   const isbn = toIsbn13(String(q || '').replace(/[\s-]/g, ''));
   const avail = available ? 'AND copies > 0' : '';
@@ -38,6 +55,7 @@ export async function searchBooks(db, q, { available = false, limit = 24, format
     const params = [text, `%${likeEsc(squashed)}%`];
     const each = words.map((w) => { params.push(`%${likeEsc(w)}%`); return `w.search_text LIKE $${params.length}`; });
     const allWords = each.length ? `(${each.join(' AND ')})` : 'false';
+    const extra = extraFilters({ notGenre, publisher, pubMode }, (v) => { params.push(v); return `$${params.length}`; }, 'x.genre', 'x.id');
     params.push(lim);
     // Settings for this search only (a transaction, so they never leak to other queries on a pooled
     // connection): typo tolerance looser than the default 0.6 ("tolkein" finds "Tolkien"), and use the
@@ -60,7 +78,7 @@ export async function searchBooks(db, q, { available = false, limit = 24, format
        )
        SELECT * FROM (
          ${base}, cand.score, cand.strong FROM cand JOIN works w ON w.id = cand.id
-       ) x WHERE true ${avail}
+       ) x WHERE true ${avail} ${extra.map((e) => `AND ${e}`).join(' ')}
        ORDER BY score DESC, copies DESC, title
        LIMIT $${params.length}`, params);
     });

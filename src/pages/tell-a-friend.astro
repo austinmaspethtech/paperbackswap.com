@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import { rootFor, linkFrom } from '../lib/link.js';
+const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
+---
+<Base title="Tell a Friend" current="/">
+  <h1>Tell a Friend</h1>
+  <p class="lead">Know someone who’d like PaperBackSwap? Give us their email and we’ll send them a short note with your nickname on it.</p>
+  <ul>
+    <li>They get one email now and one reminder in a week. Nothing more unless they join.</li>
+    <li>When they join, we’ll tell you.</li>
+    <li>We use a friend’s address only for these emails and drop it from our invitation list after 90 days. You can invite 5 friends a day and 20 a month.</li>
+  </ul>
+  <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to tell a friend.</p>
+  <form class="panel" data-friend-form hidden>
+    <p><label for="f-email">Your friend’s email</label><br /><input id="f-email" type="email" required maxlength="254" autocomplete="off" style="width:100%" /></p>
+    <p><label for="f-note">A note from you (optional)</label><br /><textarea id="f-note" rows="3" maxlength="300" style="width:100%"></textarea></p>
+    <p><button class="btn btn-primary" type="submit">Send the invitation</button></p>
+  </form>
+  <p data-msg aria-live="polite" role="status"></p>
+</Base>
+<script>
+  import { me, api, say } from '../lib/api.js';
+  const $ = (s) => document.querySelector(s);
+  me().then((m) => {
+    if (!m) return;
+    $('[data-gate]').hidden = true;
+    $('[data-friend-form]').hidden = false;
+    $('[data-friend-form]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('tell-a-friend', { method: 'POST', body: { email: $('#f-email').value, note: $('#f-note').value } });
+      $('[data-msg]').textContent = r.ok ? 'Sent. We’ll tell you if they join.' : say(r);
+      if (r.ok) { $('#f-email').value = ''; $('#f-note').value = ''; $('#f-email').focus(); }
+    });
+  });
+</script>

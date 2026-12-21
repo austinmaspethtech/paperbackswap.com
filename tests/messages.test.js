@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from './helpers/pgdb.js';
 import * as msg from '../src/server/messages.js';
+import { renderRow } from '../src/server/email.js';
 import { requestCopy, moveRequestTo, glance } from '../src/server/club.js';
 import { myRequests } from '../src/server/member.js';
 import { newTopic, topic } from '../src/server/community.js';
@@ -33,6 +34,11 @@ describe('Personal messages', () => {
     await expect(msg.sendMessage(h.db, x, { requestId, subject: 'x', body: 'x' }, T0)).rejects.toEqual(err('not_yours'));
     expect((await glance(h.db, s)).unread).toBe(2);
     const box = await msg.mailbox(h.db, s);
+    // The email names the book and subject, and says a thank-you note is a separate email.
+    const row = (await h.db.query(`SELECT * FROM email_outbox WHERE template = 'new_message' ORDER BY id DESC LIMIT 1`))[0];
+    const mail = await renderRow(h.db, row, {});
+    expect(JSON.stringify(mail)).toMatch(/about Sample Swapped Book/);
+    expect(JSON.stringify(mail)).toMatch(/Subject: “About the book”/);
     expect(box.inbox[0]).toMatchObject({ subject: 'About the book', book: 'Sample Swapped Book', from: 'Sample' });
     await msg.markRead(h.db, s, messageId, T0);
     expect((await glance(h.db, s)).unread).toBe(1);

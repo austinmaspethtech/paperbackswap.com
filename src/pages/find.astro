@@ -15,6 +15,9 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
         <span><label for="genre">Genre</label><br /><select id="genre" name="genre"><option value="">Any genre</option>{genres.map((g) => <option>{g}</option>)}</select></span>
         <span><label for="format">Format</label><br /><select id="format" name="format"><option value="">Any format</option>{formats.map((f) => <option value={f}>{f === 'Audio CD' ? 'Audiobook on CD' : f}</option>)}</select></span>
         <span><label for="sort">Show</label><br /><select id="sort" name="sort"><option value="">Best match</option><option value="new">Just Posted</option><option value="wished">Most wished for</option><option value="longwait">Grant a Special Wish</option><option value="title">Title A–Z</option><option value="author">Author A–Z</option></select></span>
+        <span><label for="notgenre">Leave out this genre</label><br /><select id="notgenre" name="notgenre"><option value="">None</option>{genres.map((g) => <option>{g}</option>)}</select></span>
+        <span><label for="publisher">Publisher</label><br /><input id="publisher" name="publisher" maxlength="80" style="width:12em" />
+          <label for="pubmode" class="skip">How to match the publisher</label> <select id="pubmode" name="pubmode"><option value="includes">includes</option><option value="begins">begins with</option><option value="exact">exact</option></select></span>
         <span><br /><input id="available" name="available" type="checkbox" value="1" /> <label for="available">Available now</label></span>
       </p>
     </details>
@@ -81,19 +84,24 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
     const sel = form.elements.genre, keep = sel.value || new URLSearchParams(location.search).get('genre') || '';
     sel.innerHTML = '<option value="">Any genre</option>' + r.data.map((g) => `<option>${esc(g.genre)}</option>`).join('');
     sel.value = keep;
+    const ng = form.elements.notgenre, keepNg = ng.value || new URLSearchParams(location.search).get('notgenre') || '';
+    ng.innerHTML = '<option value="">None</option>' + r.data.map((g) => `<option>${esc(g.genre)}</option>`).join('');
+    ng.value = keepNg;
   });
   async function run(append = false) {
     const q = input.value.trim();
     const genre = form.elements.genre.value, format = form.elements.format.value, available = form.elements.available.checked, sort = form.elements.sort.value;
+    const notGenre = form.elements.notgenre.value, publisher = form.elements.publisher.value.trim(), pubMode = form.elements.pubmode.value;
+    const extra = `${notGenre ? `&notgenre=${encodeURIComponent(notGenre)}` : ''}${publisher ? `&publisher=${encodeURIComponent(publisher)}&pubmode=${pubMode}` : ''}`;
     document.querySelector('[data-special-wish]').hidden = sort !== 'longwait';
     const mine = ++seq;
     if (!append) page = 1;
     let list;
     moreWrap.hidden = true;
     // No words, but a genre, a format or a "Show" choice: browse the real catalog.
-    if (serverWorks && !q && (genre || sort || format || available) && isLive()) {
+    if (serverWorks && !q && (genre || sort || format || available || notGenre || publisher) && isLive()) {
       const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === format);
-      const r = await api(`browse?sort=${sort || 'title'}&page=${page}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}${fcode ? `&format=${fcode}` : ''}${available ? '&available=1' : ''}`);
+      const r = await api(`browse?sort=${sort || 'title'}&page=${page}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}${fcode ? `&format=${fcode}` : ''}${available ? '&available=1' : ''}${extra}`);
       if (mine !== seq) return;
       if (r.ok) {
         const html = r.data.books.map(card).join('');
@@ -109,7 +117,7 @@ const formats = ['Paperback', 'Hardcover', 'Audio CD', 'Other'];
     }
     if (serverWorks && q) {
       const fcode = Object.keys(FORMAT).find((k) => FORMAT[k] === format);
-      const r = await api(`search?q=${encodeURIComponent(q)}${available ? '&available=1' : ''}${fcode ? `&format=${fcode}` : ''}`);
+      const r = await api(`search?q=${encodeURIComponent(q)}${available ? '&available=1' : ''}${fcode ? `&format=${fcode}` : ''}${extra}`);
       if (mine !== seq) return; // a newer search has started
       if (r.offline || !r.ok) serverWorks = false;
       else list = r.data.filter((b) => (!format || FORMAT[b.format] === format) && (!genre || b.genre === genre));

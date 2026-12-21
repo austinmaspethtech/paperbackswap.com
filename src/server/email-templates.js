@@ -19,6 +19,7 @@ export const CATEGORY = {
   reminder_posted: 'reminder_email', saved_search_match: 'reminder_email', edition_posted: 'offer_email',
   new_message: 'message_email', topic_reply: 'message_email',
   daily_digest: 'digest_email',
+  friend_joined: 'swap_email',
 };
 export const CHOICES = {
   offer_email: 'Wish List offers (a copy is waiting for you for 48 hours)',
@@ -187,7 +188,7 @@ export const TEMPLATES = {
 
   new_message: ({ x }) => x.message && ({
     subject: `A message from ${x.message.from}`,
-    lines: [`${x.message.from} sent you a personal message on PaperBackSwap.`, 'To keep your email private, the message itself is on the site.'],
+    lines: [`${x.message.from} sent you a personal message on PaperBackSwap${x.message.title ? ` about ${x.message.title}` : ''}.`, ...(x.message.subject ? [`Subject: “${String(x.message.subject).replace(/\s+/g, ' ').trim().slice(0, 120)}”`] : []), 'To keep your email private, the message itself is on the site.', 'A thank-you for a book you mailed arrives as its own email, “left you a thank-you note”. This one is a personal message.'],
     button: { label: 'Read it', path: '/messages/' },
   }),
 
@@ -330,6 +331,26 @@ export const TEMPLATES = {
     subject: `Postage refund for ${x.label.title}`,
     lines: [`The unused label for ${x.label.title} was voided, and ${money(x.label.postage_cents + x.label.fee_cents)} is back in your PBS Money.`],
     button: { label: 'See your Member Card', path: '/member-card/' },
+  }),
+
+  friend_invite: ({ data }) => ({
+    subject: `${data.from} thinks you’d like PaperBackSwap`,
+    lines: [`${data.from} is a member of PaperBackSwap, a book club by mail, and thought of you.`, ...(data.note ? [`Their note: “${data.note}”`] : []),
+      'Members post the books they’re done with and request the ones they’d like to read. Mailing a book costs the price of postage, and you earn a Book Credit every time one of yours arrives.',
+      'We’ll send one reminder in a week at most, and nothing else about this unless you join.'],
+    button: { label: 'See how it works', path: '/first-week/' },
+  }),
+
+  friend_invite_reminder: ({ data }) => ({
+    subject: `A quick reminder from ${data.from}: PaperBackSwap`,
+    lines: [`${data.from} asked us to send you the details about PaperBackSwap once more. This is the last note about it.`, 'If it isn’t for you, nothing more to do.'],
+    button: { label: 'Take a look', path: '/join/' },
+  }),
+
+  friend_joined: ({ data }) => ({
+    subject: 'A friend you invited joined PaperBackSwap',
+    lines: ['Someone you invited to PaperBackSwap has joined the club. Thank you for spreading the word.'],
+    button: { label: 'Visit your Member Card', path: '/member-card/' },
   }),
 
   daily_digest: ({ data }) => data.items?.length && ({

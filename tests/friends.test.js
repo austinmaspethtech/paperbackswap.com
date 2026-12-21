@@ -36,7 +36,7 @@ describe('community (C26)', () => {
     await expect(setPrefs(h.db, a, { profilePublic: true })).rejects.toThrow('need_nickname');
     await setPrefs(h.db, b, { profilePublic: true });
     const p = await memberPage(h.db, 'SampleBo', null, T0);
-    expect(p).toMatchObject({ nickname: 'SampleBo', private: false, mailed: 0, shelf: [{ title: 'Sample Shelf Book' }] });
+    expect(p).toMatchObject({ nickname: 'SampleBo', private: false, mailed: 0, shelf: [{ title: 'Sample Shelf Book', genre: expect.any(String) }] });
     expect(JSON.stringify(p)).not.toContain('sample-b@example.test');
     expect(JSON.stringify(p)).not.toMatch(/"b"/); // no last name
   });

@@ -3,6 +3,7 @@
 import { Pool } from '@neondatabase/serverless';
 import pg from 'pg';
 import { fromPool } from '../src/server/db.js';
+import { sendInviteReminders } from '../src/server/tell-friend.js';
 import { mailerFor, deliverOutbox, queueDigests, queueNudges, onceToday } from '../src/server/email.js';
 import { ledgerCheck } from '../src/server/ledger-check.js';
 import { readOnlyState } from '../src/server/read-only.js';
@@ -73,7 +74,7 @@ export default {
       // Once a day, after 11:00 UTC (6 AM Eastern): renewals, wish trimming, reminders, the Daily Digest.
       if (now.getUTCHours() >= 11) {
         // Each job on its own: one failing must not stop the others or the email below.
-        const jobs = [['membership', () => membershipDaily(db, now)], ['nudges', () => queueNudges(db, now)], ['digest', () => queueDigests(db, now)], ['ledger_check', () => ledgerCheck(db, now)], ['saved_searches', () => savedSearchAlerts(db, now)]];
+        const jobs = [['membership', () => membershipDaily(db, now)], ['nudges', () => queueNudges(db, now)], ['digest', () => queueDigests(db, now)], ['friend_reminders', () => sendInviteReminders(db, now, env)], ['ledger_check', () => ledgerCheck(db, now)], ['saved_searches', () => savedSearchAlerts(db, now)]];
         for (const [name, fn] of jobs) { try { await onceToday(db, name, now, fn); } catch (e) { console.error(`daily job ${name}`, e); } }
       }
       await deliverOutbox(db, { env, limit: 200 });

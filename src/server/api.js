@@ -19,6 +19,7 @@ import { myRequests, myWishes, changeWish, myShelf, postBook, postWithoutIsbn, s
 import { forums, topics, topic, newTopic, reply, askTeam, myQuestions } from './community.js';
 import * as admin from './admin.js';
 import { searchBooks } from './search.js';
+import * as tellFriend from './tell-friend.js';
 import * as svc from './services.js';
 import * as acct from './account.js';
 import { resetSampleSwaps } from './sample-swaps.js';
@@ -135,7 +136,7 @@ const ROUTES = [
   ['GET', `/api/copies/${ID}/journey`, 'public', async (c) => json(await ed.journey(c.db, num(c.m[1])))],
   ['GET', `/api/works/${ID}/reviews`, 'public', async (c) => json(await reviewsFor(c.db, num(c.m[1])), 200, { 'cache-control': 'private, no-cache' })],
 
-  ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit'), format: ['paperback', 'hardcover', 'audio_cd', 'other'].includes(c.url.searchParams.get('format')) ? c.url.searchParams.get('format') : null }), 200, { 'cache-control': 'public, max-age=60' })],
+  ['GET', '/api/search', 'public', async (c) => json(await searchBooks(c.db, c.url.searchParams.get('q'), { available: c.url.searchParams.get('available') === '1', limit: c.url.searchParams.get('limit'), notGenre: c.url.searchParams.get('notgenre'), publisher: c.url.searchParams.get('publisher'), pubMode: c.url.searchParams.get('pubmode') || 'includes', format: ['paperback', 'hardcover', 'audio_cd', 'other'].includes(c.url.searchParams.get('format')) ? c.url.searchParams.get('format') : null }), 200, { 'cache-control': 'public, max-age=60' })],
 
   // Community and Help (reading is public)
   ['GET', '/api/forums', 'public', async (c) => json(await forums(c.db))],
@@ -184,6 +185,7 @@ const ROUTES = [
   ['POST', '/api/requests', 'member', async (c) => json(await requestCopy(c.db, c.me.id, num(c.body.copyId), c.now, null, { note: c.body?.note }))],
   ['POST', `/api/requests/${ID}`, 'member', async (c) => { await assertSenderMaySee(c.db, c.me.id, num(c.m[1]), c.now); return json(await moveRequestTo(c.db, c.me.id, num(c.m[1]), String(c.body.to), c.now, { tracking: c.body.tracking, problem: c.body.problem, details: c.body.details, note: c.body.note, greatJob: c.body.greatJob })); }],
   ['POST', `/api/requests/${ID}/arrived`, 'member', async (c) => json(await arrivedLate(c.db, c.me.id, num(c.m[1]), c.now, { problem: c.body.problem || null, details: c.body.details, greatJob: c.body.greatJob }))],
+  ['POST', '/api/tell-a-friend', 'member', async (c) => json(await tellFriend.inviteFriend(c.db, c.me.id, c.body, c.now, c.env))],
   ['GET', '/api/wishes', 'member', async (c) => json(await myWishes(c.db, c.me.id, c.now))],
   ['POST', '/api/wishes', 'member', async (c) => json(await addWish(c.db, c.me.id, num(c.body.workId), c.now))],
   ['POST', `/api/wishes/${ID}`, 'member', async (c) => json(await changeWish(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
@@ -246,7 +248,7 @@ const ROUTES = [
   ['GET', '/api/admin/overview', 'staff', async (c) => json(await admin.overview(c.db))],
   ['GET', '/api/health', 'public', async (c) => { const h = await health(c.db, c.now); return json(h, h.ok ? 200 : 503, { 'cache-control': 'no-store' }); }],
   ['GET', '/api/genres', 'public', async (c) => json(await browse.genres(c.db), 200, { 'cache-control': 'public, max-age=3600' })],
-  ['GET', '/api/browse', 'public', async (c) => { const p = c.url.searchParams; return json(await browse.browseBooks(c.db, { genre: p.get('genre'), format: p.get('format'), available: p.get('available') === '1', sort: p.get('sort') || 'new', page: p.get('page') }), 200, { 'cache-control': 'public, max-age=60' }); }],
+  ['GET', '/api/browse', 'public', async (c) => { const p = c.url.searchParams; return json(await browse.browseBooks(c.db, { genre: p.get('genre'), notGenre: p.get('notgenre'), publisher: p.get('publisher'), pubMode: p.get('pubmode') || 'includes', format: p.get('format'), available: p.get('available') === '1', sort: p.get('sort') || 'new', page: p.get('page') }), 200, { 'cache-control': 'public, max-age=60' }); }],
   ['GET', '/api/saved-searches', 'member', async (c) => json(await browse.mySearches(c.db, c.me.id))],
   ['POST', '/api/saved-searches', 'member', async (c) => json(await browse.saveSearch(c.db, c.me.id, c.body, c.now))],
   ['POST', `/api/saved-searches/${ID}`, 'member', async (c) => json(await browse.changeSearch(c.db, c.me.id, num(c.m[1]), c.body))],

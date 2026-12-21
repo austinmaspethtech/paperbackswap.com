@@ -21,11 +21,14 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       <p><button class="btn btn-primary" type="submit">Add it</button> <span class="muted">Or use the buttons on any book’s page.</span></p>
     </form>
     <p data-msg aria-live="polite" role="status"></p>
-    <section class="panel"><h2>Reminder List</h2><ul class="req-list" data-list="reminder"></ul></section>
-    <section class="panel"><h2>TBR Pile</h2><ul class="req-list" data-list="tbr"></ul></section>
-    <section class="panel"><h2>Books I’ve Read</h2><ul class="req-list" data-list="read"></ul></section>
+    <section class="panel"><h2>Reminder List</h2><p data-bar="reminder" hidden><button type="button" class="btn btn-plain" data-all="reminder">Select all</button> <button type="button" class="btn btn-plain" data-bulk="remove" data-for="reminder" disabled>Remove the selected</button></p><ul class="req-list" data-list="reminder"></ul></section>
+    <section class="panel"><h2>TBR Pile</h2><p data-bar="tbr" hidden><button type="button" class="btn btn-plain" data-all="tbr">Select all</button> <button type="button" class="btn btn-plain" data-bulk="read" data-for="tbr" disabled>I’ve read the selected</button> <button type="button" class="btn btn-plain" data-bulk="remove" data-for="tbr" disabled>Remove the selected</button></p><ul class="req-list" data-list="tbr"></ul></section>
+    <section class="panel"><h2>Books I’ve Read</h2><p data-bar="read" hidden><button type="button" class="btn btn-plain" data-all="read">Select all</button> <button type="button" class="btn btn-plain" data-bulk="remove" data-for="read" disabled>Remove the selected</button></p><ul class="req-list" data-list="read"></ul></section>
   </div>
 </Base>
+<style is:global>
+  .wmark { display: inline-block; min-width: 1.4em; text-align: center; font-weight: bold; color: #fff; background: #B00020; border-radius: 3px; padding: 0 3px; }
+</style>
 <script>
   import { me, api, say, esc, when } from '../lib/api.js';
   const $ = (s) => document.querySelector(s);
@@ -34,12 +37,28 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   async function load() {
     const r = await api('lists');
     if (!r.ok) return false;
-    for (const [k, list] of Object.entries(r.data)) {
-      $(`[data-list="${k}"]`).innerHTML = list.map((b) => `<li><a href="${root}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · added ${when(b.addedOn)}${k !== 'read' && b.copies ? ` · <strong>${b.copies} available now</strong>` : ''}${b.onWishList ? ' · on your Wish List' : ''}</span>
+    for (const [k, list0] of Object.entries(r.data)) {
+      // TBR: books you also wished for come first, marked with a red W.
+      const list = k === 'tbr' ? [...list0].sort((a, b) => Number(b.onWishList) - Number(a.onWishList)) : list0;
+      $(`[data-bar="${k}"]`).hidden = list.length < 1;
+      $(`[data-list="${k}"]`).innerHTML = list.map((b) => `<li><input type="checkbox" data-pick="${b.id}" data-in="${k}" data-work="${b.workId}" aria-label="Select ${esc(b.title)}"> ${k === 'tbr' && b.onWishList ? '<span class="wmark" role="img" aria-label="Also on your Wish List" title="Also on your Wish List">W</span> ' : ''}<a href="${root}book/index.html?isbn=${b.isbn}"><em>${esc(b.title)}</em></a> <span class="muted">by ${esc(b.author)} · added ${when(b.addedOn)}${k !== 'read' && b.copies ? ` · <strong>${b.copies} available now</strong>` : ''}${b.onWishList ? ' · on your Wish List' : ''}</span>
         ${k === 'tbr' ? `<button type="button" class="btn btn-plain" data-move="${b.workId}" aria-label="Mark ${esc(b.title)} read">I’ve read it</button>` : ''}
         <button type="button" class="btn btn-plain" data-remove="${b.id}" aria-label="Remove ${esc(b.title)}">Remove</button></li>`).join('') || `<li>${EMPTY[k]}</li>`;
     }
+    for (const k of ['reminder', 'tbr', 'read']) syncBar(k);
     return true;
+  }
+  // Keep each bar's buttons in step with the ticks: labels, disabled state, and cancel any armed confirm.
+  function syncBar(kind) {
+    const n = document.querySelectorAll(`[data-in="${kind}"]:checked`).length;
+    const total = document.querySelectorAll(`[data-in="${kind}"]`).length;
+    const bar = document.querySelector(`[data-bar="${kind}"]`);
+    bar.querySelector('[data-all]').textContent = n && n === total ? 'Clear all' : 'Select all';
+    bar.querySelectorAll('[data-bulk]').forEach((b) => {
+      delete b.dataset.sure;
+      b.disabled = !n;
+      b.textContent = b.dataset.bulk === 'read' ? (n ? `I’ve read the ${n} selected` : 'I’ve read the selected') : (n ? `Remove the ${n} selected` : 'Remove the selected');
+    });
   }
   me().then(async (m) => {
     if (!m || !(await load())) return;
@@ -52,7 +71,41 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       out.textContent = r.ok ? `Added ${r.data.title}.` : say(r);
       if (r.ok) { $('#l-isbn').value = ''; load(); }
     });
+    $('[data-member-area]').addEventListener('change', (e) => { const c = e.target.closest('[data-in]'); if (c) syncBar(c.dataset.in); });
     $('[data-member-area]').addEventListener('click', async (e) => {
+      const all = e.target.closest('[data-all]');
+      const bulk = e.target.closest('[data-bulk]');
+      if (all) {
+        const boxes = [...document.querySelectorAll(`[data-in="${all.dataset.all}"]`)];
+        const on = boxes.some((c) => !c.checked);
+        boxes.forEach((c) => { c.checked = on; });
+        syncBar(all.dataset.all);
+        return;
+      }
+      if (bulk) {
+        const kind = bulk.dataset.for;
+        const boxes = [...document.querySelectorAll(`[data-in="${kind}"]:checked`)];
+        if (!boxes.length) return;
+        const verb = bulk.dataset.bulk === 'read' ? 'move' : 'remove';
+        if (bulk.dataset.sure !== String(boxes.length)) {
+          bulk.dataset.sure = String(boxes.length);
+          bulk.textContent = `Yes, ${verb} ${boxes.length}`;
+          out.textContent = `${verb === 'move' ? 'Move' : 'Remove'} ${boxes.length} book${boxes.length === 1 ? '' : 's'}? Press the button again to confirm. Change your ticks to cancel.`;
+          return;
+        }
+        bulk.disabled = true;
+        let done = 0;
+        for (const c of boxes) {
+          const r = bulk.dataset.bulk === 'read' ? await api('lists', { method: 'POST', body: { list: 'read', workId: c.dataset.work } }) : await api(`lists/${c.dataset.pick}/remove`, { method: 'POST' });
+          if (r.ok) done++;
+        }
+        out.textContent = `${verb === 'move' ? 'Moved' : 'Removed'} ${done} book${done === 1 ? '' : 's'}.${done < boxes.length ? ` ${boxes.length - done} couldn’t be changed.` : ''}`;
+        await load();
+        syncBar(kind);
+        (document.querySelector(`[data-list="${kind}"]`).closest('section').querySelector('h2')).setAttribute('tabindex', '-1');
+        document.querySelector(`[data-list="${kind}"]`).closest('section').querySelector('h2').focus();
+        return;
+      }
       const rm = e.target.closest('[data-remove]');
       const mv = e.target.closest('[data-move]');
       if (!rm && !mv) return;

@@ -61,7 +61,7 @@ async function details(db, row, data) {
        JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id WHERE o.id = $1`, [data.offerId]));
   }
   if (data.messageId) {
-    x.message = one(await db.query(`SELECT ${nameOf('m')} AS from FROM messages g JOIN members m ON m.id = g.from_id WHERE g.id = $1`, [data.messageId]));
+    x.message = one(await db.query(`SELECT ${nameOf('m')} AS from, g.subject, (SELECT w.title FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id WHERE r.id = g.request_id) AS title FROM messages g JOIN members m ON m.id = g.from_id WHERE g.id = $1`, [data.messageId]));
   }
   if (data.paymentId) {
     x.payment = one(await db.query(`SELECT * FROM payments WHERE id = $1`, [data.paymentId]));

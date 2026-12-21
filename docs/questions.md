@@ -110,3 +110,14 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 
 - **Request-flow numbers to confirm (Liese), Dec 18.** (a) Instant Credit: what counts as a "good sending record"? The site uses at least 10 finished sends and 95% arrived with no problem. Is the feature on or off for new senders (the site: on, sender can turn it off on My Bookshelf)? (b) Directed Delivery: how should "closest" and "fastest" be weighed? The site uses nearest ZIP first, then quicker answers, then record. Should it also pick for Wish List offers? (c) Adding books to a request: should the sender answer once for the whole group (the site: each book is answered separately)?
 - Instant Credit risk (Dec 18): a sender can earn a credit for the cost of postage (about $4.55) if the requester never marks the book received. Is that acceptable, or should Instant Credit also need a delivered scan? (Liese/Austin)
+
+## From the staff to-do list (Dec 21)
+- **#17 Problem follow-up.** What should staff track after a "received with a problem" report: open, waiting on sender, waiting on requester, resolved, with who and when? Who is told at each change?
+- **#18 Problem receipt and the Wish List.** When a book arrives with a problem, should the wish go back on the Wish List with its original date (as a lost book does)? Should the requester choose, and does the wish come back even if they keep the book?
+- **#3 Several requests from one member.** Flag at request time (sender sees "3 requests from this member") or only when printing labels? Should the Wrapper or label print combine them into one parcel and one fee?
+- **#9 Mail to a friend (3 parts).** What are the 3 emails (invite, reminder, thank-you when the friend joins)? What does the friend get, and what does the sender get?
+- **#19 PBS Money and gift certificates.** The old list says PBS Money should buy anything in the Kiosk; Liese ruled gift certificates are card only (Dec 17). Which stands?
+- **#9 Tell a Friend, before real invitations go out (Austin, Liese, lawyer).** (a) What do US commercial email rules require for an invitation (a working opt-out link, our postal address)? The opt-out link isn't built yet; real invitations stay off until it is and Austin says go (`TELL_A_FRIEND=yes`). (b) Is it OK to tell the inviter when a friend joins (it says only "a friend you invited")? (c) Should a brand-new member in review be able to invite?
+- **#21 Box-O-Books shelves.** In the old Box-O-Books a Boxer had a bookshelf of books. Here a box is one listing with a description and a book count. Do you want a box to list its books (title, author) so they can be sorted by author then title?
+- **#20 Red W.** Assumed it marks a TBR book that is also on your Wish List. Correct?
+- **#1 Per-book hold.** Should a held copy stay visible but not requestable (like the old site), and should the Wish List skip it too?
