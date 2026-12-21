@@ -51,6 +51,24 @@ describe('tell a friend (staff to-do #9)', () => {
     await expect(inviteFriend(h.db, a, { email: 'late@example.test' }, new Date(T0.getTime() + 4 * 864e5))).rejects.toMatchObject({ code: 'too_many_invites' });
   });
 
+  it('counts +tag and dot variants of one inbox once, and refuses links in the note', async () => {
+    const a = await named('a');
+    const b = await named('b');
+    await inviteFriend(h.db, a, { email: 'victim+1@example.test' }, T0);
+    await inviteFriend(h.db, b, { email: 'v.ictim+2@example.test' }, T0);
+    expect(await sent('friend_invite')).toHaveLength(1);
+    for (const note of ['see bit.ly/abc', 'cheap-pills.shop', 'bob@evil.tv']) await expect(inviteFriend(h.db, a, { email: 'x@example.test', note }, T0)).rejects.toMatchObject({ code: 'bad_note' });
+  });
+
+  it('stops reminders too while real email is not approved', async () => {
+    const a = await named('a');
+    await inviteFriend(h.db, a, { email: 'friend@example.test' }, T0);
+    const later = new Date(T0.getTime() + 8 * 864e5);
+    expect(await sendInviteReminders(h.db, later, { EMAIL_LIVE: 'yes' })).toBe(0);
+    expect(await sent('friend_invite_reminder')).toHaveLength(0);
+    expect(await sendInviteReminders(h.db, later, { EMAIL_LIVE: 'yes', TELL_A_FRIEND: 'yes' })).toBe(1);
+  });
+
   it('stays closed for real email until Austin turns it on', async () => {
     expect(tellFriendOpen({})).toBe(true);
     expect(tellFriendOpen({ EMAIL_LIVE: 'yes' })).toBe(false);

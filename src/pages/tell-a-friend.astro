@@ -9,7 +9,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <ul>
     <li>They get one email now and one reminder in a week. Nothing more unless they join.</li>
     <li>When they join, we’ll tell you.</li>
-    <li>You can invite up to 5 friends a day. We never keep a list of addresses for anything else.</li>
+    <li>We use a friend’s address only for these emails and drop it from our invitation list after 90 days. You can invite 5 friends a day and 20 a month.</li>
   </ul>
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to tell a friend.</p>
   <form class="panel" data-friend-form hidden>

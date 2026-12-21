@@ -55,3 +55,4 @@ To replace it (if it leaks, or at the move to the PBS account): create a new key
 The Staff Desk page "Kiosk payments, refunds and email" (`/staff-money/`) shows which of these are connected, without ever showing a key.
 | `SEARCH_ENGINES` | Variable | Off. `on` opens the public pages and book pages to search engines (robots.txt, sitemaps, index tags). Set **on production only, on launch day** (launch list C33). It never opens the test address or staging, whatever is set. |
 | `READ_ONLY` | Variable | Off. `yes` pauses every change on the site (moving day, or an emergency while the database is being worked on). The Staff Desk has its own switch for everyday use. `READ_ONLY_MESSAGE` sets the banner text. |
+| `TELL_A_FRIEND` | Variable | Off. `yes` lets Tell a Friend send real invitations once `EMAIL_LIVE=yes`. Austin approves first (opt-out link and email rules: questions.md #9). |

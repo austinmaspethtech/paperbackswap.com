@@ -10,7 +10,8 @@ const REMIND_AFTER_DAYS = 7;
 const KEEP_DAYS = 90; // addresses are forgotten after this; a join later than this isn't matched
 const ADDRESS_QUIET_DAYS = 30; // one invite per address per 30 days, whoever sends it
 const EMAIL = /^[^\s@,;<>()"]{1,64}@[^\s@,;<>()"]{1,190}\.[A-Za-z]{2,}$/;
-const LINKISH = /https?:|www\.|[a-z0-9-]+\.(com|net|org|info|biz|xyz|ru|co|io|me|us)\b/i;
+const LINKISH = /https?:|www\.|@|[a-z0-9-]+\.[a-z]{2,}/i;
+const baseAddr = (a) => a.replace(/\+[^@]*(?=@)/, '').replace(/^([^@]*)@/, (m, l) => `${l.replace(/\./g, '')}@`);
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const DAY = 864e5;
 
@@ -29,17 +30,19 @@ export async function inviteFriend(db, memberId, { email, note } = {}, now = new
     if (!me || me.status !== 'active' || !me.nickname) throw new ClubError('not_a_member', 403);
     const n = (since) => t.query(`SELECT count(*)::int AS n FROM friend_invites WHERE member_id = $1 AND created_at > $2`, [memberId, since]).then((r) => one(r).n);
     if ((await n(new Date(now.getTime() - DAY))) >= PER_DAY || (await n(new Date(now.getTime() - 30 * DAY))) >= PER_MONTH) throw new ClubError('too_many_invites', 429);
+    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [baseAddr(addr)]); // two members inviting one address at once
     const isMember = !!one(await t.query(`SELECT 1 FROM members WHERE email = $1`, [addr]));
-    const lately = !!one(await t.query(`SELECT 1 FROM friend_invites WHERE email = $1 AND NOT skipped AND created_at > $2`, [addr, new Date(now.getTime() - ADDRESS_QUIET_DAYS * DAY)]));
+    const lately = !!one(await t.query(`SELECT 1 FROM friend_invites WHERE base_email = $1 AND NOT skipped AND created_at > $2`, [baseAddr(addr), new Date(now.getTime() - ADDRESS_QUIET_DAYS * DAY)]));
     const skip = isMember || lately;
-    await t.query(`INSERT INTO friend_invites (member_id, email, note, created_at, skipped) VALUES ($1, $2, $3, $4, $5)`, [memberId, addr, text || null, now, skip]);
+    await t.query(`INSERT INTO friend_invites (member_id, email, base_email, note, created_at, skipped) VALUES ($1, $2, $3, $4, $5, $6)`, [memberId, addr, baseAddr(addr), text || null, now, skip]);
     if (!skip) await sendEmail(t, { to: addr, template: 'friend_invite', data: { from: me.nickname, note: text || null } });
     return { sent: true };
   });
 }
 
 /** Daily: one reminder to friends who haven't joined after a week; forget addresses after 90 days. */
-export async function sendInviteReminders(db, now = new Date()) {
+export async function sendInviteReminders(db, now = new Date(), env = {}) {
+  if (!tellFriendOpen(env)) return 0; // off means off: no reminders either, and nothing is stamped
   const rows = await db.query(
     `SELECT i.id, i.email, m.nickname FROM friend_invites i JOIN members m ON m.id = i.member_id
      WHERE i.reminded_at IS NULL AND i.joined_at IS NULL AND NOT i.skipped AND i.created_at <= $1 AND i.created_at > $2 AND m.status = 'active'
