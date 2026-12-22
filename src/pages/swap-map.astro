@@ -32,10 +32,10 @@ const fmt = (n) => n.toLocaleString('en-US');
 
   <section class="panel" aria-labelledby="regions-h">
     <h2 id="regions-h">Where our members are <span class="sample" data-sample-only>Sample</span></h2>
-    <p class="lead"><strong data-reg-total>{fmt(sampleRegions.total)}</strong> active members across the club. Deeper shading means more members; the numbers are in the table below the map.</p>
+    <p class="lead" data-reg-lead><strong data-reg-total>{fmt(sampleRegions.total)}</strong> active members across the club. Deeper shading means more members; the numbers are in the table below the map.</p>
     <p data-reg-top>{sampleRegions.mostActive ? <>Most active region this month: <strong>{sampleRegions.mostActive.name}</strong>, with {sampleRegions.mostActive.swaps} books received.</> : 'A quiet month so far.'}</p>
     <div class="map-frame" data-reg-map set:html={regionMapSvg(sampleRegions)}></div>
-    <table class="region-table">
+    <table class="region-table" data-reg-table>
       <caption class="muted">Active members by region. A region with fewer than 25 members isn’t counted here, to protect privacy. The total adds up the regions shown.</caption>
       <thead><tr><th scope="col">Region and states</th><th scope="col">Members</th></tr></thead>
       <tbody data-reg-rows>
@@ -72,14 +72,27 @@ const fmt = (n) => n.toLocaleString('en-US');
         ? d.flows.map((f) => `<li>${esc(placeLabel(f.from))} to ${esc(placeLabel(f.to))}: ${plural(f.books, 'book')} ${f.kind === 'mailed' ? 'on the way' : 'arrived'}</li>`).join('')
         : '<li>A quiet stretch. Strings show here as books are mailed.</li>';
     };
-    api('member-regions').then((r) => {
-      if (!r.ok) { $('[data-reg-total]').textContent = 'Numbers'; $('[data-reg-top]').textContent = 'The member numbers can’t load right now. Please try again soon.'; $('[data-reg-map]').innerHTML = ''; $('[data-reg-rows]').innerHTML = ''; return; }
-      const d = r.data;
-      $('[data-reg-total]').textContent = d.total.toLocaleString('en-US');
+    const regSec = $('[aria-labelledby=regions-h]');
+    const regFail = () => {
+      $('[data-reg-lead]').textContent = 'The member numbers can’t load right now. Please try again soon.';
+      $('[data-reg-top]').hidden = true; $('[data-reg-map]').hidden = true; $('[data-reg-table]').hidden = true;
+      regSec.dataset.regLoaded = 'failed';
+    };
+    const regDraw = (d) => {
+      const none = !d.regions.some((g) => g.shown);
+      $('[data-reg-lead]').innerHTML = none ? 'Not enough members have been active lately to show region numbers yet.'
+        : `<strong data-reg-total>${d.total.toLocaleString('en-US')}</strong> active members across the club. Deeper shading means more members; the numbers are in the table below the map.`;
+      $('[data-reg-top]').hidden = none;
       $('[data-reg-top]').innerHTML = d.mostActive ? `Most active region this month: <strong>${esc(d.mostActive.name)}</strong>, with ${plural(d.mostActive.swaps, 'book')} received.` : 'A quiet month so far.';
+      $('[data-reg-map]').hidden = false; $('[data-reg-table]').hidden = false;
       $('[data-reg-map]').innerHTML = regionMapSvg(d);
       $('[data-reg-rows]').innerHTML = d.regions.map((g) => `<tr><th scope="row">${g.id}. ${esc(g.name)}<span class="muted region-states">${g.states.length ? esc(g.states.join(', ')) : 'Territories, military mail and other'}</span></th><td>${g.shown ? g.members.toLocaleString('en-US') : 'Not shown'}</td></tr>`).join('');
-    });
+      regSec.dataset.regLoaded = 'yes';
+    };
+    // Hide the made-up sample numbers until the real ones arrive.
+    ['[data-reg-top]', '[data-reg-map]', '[data-reg-table]'].forEach((q) => { $(q).hidden = true; });
+    $('[data-reg-lead]').textContent = 'Loading…';
+    api('member-regions').then((r) => { if (!r.ok || !Array.isArray(r.data?.regions)) return regFail(); regDraw(r.data); }).catch(regFail);
     draw(24);
     $('[data-hours]').addEventListener('change', (e) => draw(e.target.value));
     api('happy-swaps').then((r) => {

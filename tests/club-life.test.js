@@ -340,7 +340,7 @@ describe('active members by region', () => {
     for (let i = 0; i < 4; i++) ma.push(await mk(`ma${i}`, 'MA', fresh));
     await mk('old', 'MA', stale);
     const tx = await mk('tx', 'TX', fresh);
-    const closed = await mk('closed', 'TX', fresh);
+    const closed = await mk('closed', 'MA', fresh);
     await h.db.query(`UPDATE members SET status = 'closed' WHERE id = $1`, [closed]);
     const hidden = await mk('hid', 'MA', fresh);
     await h.db.query(`UPDATE members SET swap_map_hidden = true WHERE id = $1`, [hidden]);
@@ -348,6 +348,7 @@ describe('active members by region', () => {
     await swap(ma[0], ma[1], { at: day(2) });            // counts
     await swap(ma[2], ma[3], { at: day(3) });            // counts
     await swap(ma[0], hidden, { at: day(2) });           // receiver left the map: leaves out
+    await swap(hidden, ma[0], { at: day(2) });           // sender left the map: leaves out
     await swap(ma[1], ma[2], { at: day(40) });           // last month: leaves out
     await swap(ma[1], ma[3], { at: new Date(T0.getTime() - 3600e3) }); // inside the delay: leaves out
     const r = await life.activeMemberRegions(h.db, T0, { min: 4, minSwaps: 1 });

@@ -376,8 +376,11 @@ try {
   await go('swap-map/');
   await page.waitForFunction(() => document.querySelector('[data-live-list]')?.textContent.length > 0);
   check('the Live Swap Map loads', !!(await page.$('[data-live-map] svg.pin-map')));
-  await page.waitForFunction(() => !document.querySelector('[data-reg-total]')?.textContent.includes('28,478'), null, { timeout: 8000 }).catch(() => {});
-  check('the swap map page shows active members by region', !!(await page.$('[data-reg-map] svg.region-map')) && (await text('[data-reg-rows]')).includes('New England') && !(await text('[data-reg-total]')).includes('28,478') && !(await text('[data-reg-top]')).includes('can’t load') && !/\b(male|female|age)\b/i.test(await text('[data-reg-rows]')));
+  // The few sample members are far under the floor of 25, so the live panel must say there's not enough yet.
+  await page.waitForFunction(() => document.querySelector('[aria-labelledby=regions-h]')?.dataset.regLoaded, null, { timeout: 8000 });
+  check('the swap map page loads active members by region', (await page.getAttribute('[aria-labelledby=regions-h]', 'data-reg-loaded')) === 'yes'
+    && (await text('[data-reg-lead]')).includes('Not enough members') && (await text('[data-reg-rows]')).includes('New England')
+    && (await page.$$('[data-reg-rows] td')).length === 11 && !/\b(male|female|age)\b/i.test(await text('[data-reg-rows]')));
   await go('find/');
   const tip = await page.$('[data-tip]:not([hidden])');
   if (tip) { await page.click('[data-tip-close]'); await go('find/'); }
