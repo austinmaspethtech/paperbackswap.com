@@ -3,6 +3,7 @@
 import { STATE_PATHS, STATE_PINS } from './us-states.js';
 
 export const MIN_SHOWN = 25;
+export const MIN_SWAPS = 5; // a region is named "most active" only with at least this many books finished
 
 export const REGIONS = [
   { id: 1, name: 'New England', states: ['ME', 'VT', 'NH', 'MA', 'RI', 'CT'] },
@@ -25,16 +26,19 @@ export const regionOf = (state) => BY_STATE.get(String(state || '').trim().toUpp
 /**
  * Turns raw counts into what members may see. counts: { [regionId]: activeMembers }; swaps: { [regionId]: books
  * finished this month }. A region under MIN_SHOWN keeps its place on the list but its number is left out, and it
- * can't be the "most active" region. The total is the whole club.
+ * can't be the "most active" region. The total adds up the shown regions only.
  */
-export function regionSummary(counts = {}, swaps = {}) {
+export function regionSummary(counts = {}, swaps = {}, { min = MIN_SHOWN, minSwaps = MIN_SWAPS } = {}) {
   const regions = REGIONS.map((r) => {
     const members = Number(counts[r.id]) || 0;
-    return { id: r.id, name: r.name, states: r.states, shown: members >= MIN_SHOWN, members: members >= MIN_SHOWN ? members : null, swaps: members >= MIN_SHOWN ? Number(swaps[r.id]) || 0 : 0 };
+    const shown = members >= min;
+    return { id: r.id, name: r.name, states: r.states, shown, members: shown ? members : null, _swaps: shown ? Number(swaps[r.id]) || 0 : 0 };
   });
-  const total = Object.values(counts).reduce((a, n) => a + (Number(n) || 0), 0);
-  const top = regions.filter((r) => r.shown && r.swaps > 0).sort((a, b) => b.swaps - a.swaps || a.id - b.id)[0] || null;
-  return { total, regions, mostActive: top ? { id: top.id, name: top.name, swaps: top.swaps } : null };
+  // The total adds up only the regions shown, so subtracting can't reveal a hidden region's count.
+  const total = regions.reduce((a, r) => a + (r.members || 0), 0);
+  const top = regions.filter((r) => r._swaps >= minSwaps).sort((a, b) => b._swaps - a._swaps || a.id - b.id)[0] || null;
+  regions.forEach((r) => delete r._swaps); // per-region swap counts are never published, only the winner
+  return { total, regions, mostActive: top ? { id: top.id, name: top.name, swaps: swaps[top.id] } : null };
 }
 
 // Label spot for each region: the middle of its states on the main map (Alaska and Hawaii sit in the inset).

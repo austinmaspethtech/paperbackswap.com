@@ -318,31 +318,45 @@ describe('active members by region', () => {
     expect(regionOf('OH')).toBe(5); expect(regionOf('TX')).toBe(6); expect(regionOf('MO')).toBe(7); expect(regionOf('CO')).toBe(8);
     expect(regionOf('HI')).toBe(9); expect(regionOf('AK')).toBe(10); expect(regionOf('PR')).toBe(11); expect(regionOf('AE')).toBe(11); expect(regionOf(null)).toBe(11);
   });
-  it('leaves out a count under 25, keeps it in the total, and never makes it the most active', () => {
-    const s = regionSummary({ 1: 24, 2: 25, 3: 100 }, { 1: 50, 2: 3, 3: 2 });
-    expect(s.total).toBe(149);
-    expect(s.regions[0]).toMatchObject({ shown: false, members: null, swaps: 0 });
+  it('leaves out a count under 25, drops it from the total, and never makes it the most active', () => {
+    const s = regionSummary({ 1: 24, 2: 25, 3: 100 }, { 1: 50, 2: 6, 3: 2 });
+    expect(s.total).toBe(125); // the shown regions only: total minus shown can't expose region 1
+    expect(s.regions[0]).toMatchObject({ shown: false, members: null });
     expect(s.regions[1].members).toBe(MIN_SHOWN);
-    expect(s.mostActive).toMatchObject({ id: 2, swaps: 3 });
-    expect(JSON.stringify(s)).not.toMatch(/"members":24/);
+    expect(s.mostActive).toMatchObject({ id: 2, swaps: 6 });
+    expect(JSON.stringify(s)).not.toMatch(/"members":24|swaps":50/);
+    expect(s.regions.every((g) => !('swaps' in g))).toBe(true);
+    expect(regionSummary({ 2: 30 }, { 2: 4 }).mostActive).toBeNull(); // under 5 books: nobody is named
   });
-  it('counts only active, recently seen members, by home state, and has no sex or age', async () => {
-    const mk = async (name, state, seen, o = {}) => {
-      const id = await member(name, o);
+  it('counts active, recently seen members by home state, and swaps up to the delayed hour', async () => {
+    const mk = async (name, state, seen) => {
+      const id = await member(name);
       await h.db.query(`UPDATE member_addresses SET state = $2 WHERE member_id = $1`, [id, state]);
       await h.db.query(`UPDATE members SET last_seen_at = $2 WHERE id = $1`, [id, seen]);
       return id;
     };
     const fresh = new Date(T0.getTime() - 864e5), stale = new Date(T0.getTime() - 200 * 864e5);
-    const a = await mk('ra', 'MA', fresh), b = await mk('rb', 'MA', fresh), c = await mk('rc', 'MA', stale), d = await mk('rd', 'TX', fresh);
-    await h.db.query(`UPDATE members SET status = 'closed' WHERE id = $1`, [d]);
-    await swap(a, b, { at: new Date(T0.getTime() - 2 * 864e5) });
-    const r = await life.activeMemberRegions(h.db, T0);
-    expect(r.total).toBe(2);
-    expect(r.regions.every((g) => !g.shown)).toBe(true); // tiny sample: all under 25
-    expect(r.mostActive).toBeNull();
-    expect(Object.keys(r.regions[0]).join()).not.toMatch(/sex|gender|age/i);
-    void c;
+    const ma = [];
+    for (let i = 0; i < 4; i++) ma.push(await mk(`ma${i}`, 'MA', fresh));
+    await mk('old', 'MA', stale);
+    const tx = await mk('tx', 'TX', fresh);
+    const closed = await mk('closed', 'TX', fresh);
+    await h.db.query(`UPDATE members SET status = 'closed' WHERE id = $1`, [closed]);
+    const hidden = await mk('hid', 'MA', fresh);
+    await h.db.query(`UPDATE members SET swap_map_hidden = true WHERE id = $1`, [hidden]);
+    const day = (n) => new Date(T0.getTime() - n * 864e5);
+    await swap(ma[0], ma[1], { at: day(2) });            // counts
+    await swap(ma[2], ma[3], { at: day(3) });            // counts
+    await swap(ma[0], hidden, { at: day(2) });           // receiver left the map: leaves out
+    await swap(ma[1], ma[2], { at: day(40) });           // last month: leaves out
+    await swap(ma[1], ma[3], { at: new Date(T0.getTime() - 3600e3) }); // inside the delay: leaves out
+    const r = await life.activeMemberRegions(h.db, T0, { min: 4, minSwaps: 1 });
+    expect(r.total).toBe(5); // 5 MA members (4 + hidden), TX has 1 and is under the floor
+    expect(r.regions.find((g) => g.id === 1)).toMatchObject({ shown: true, members: 5 });
+    expect(r.regions.find((g) => g.id === 6)).toMatchObject({ shown: false, members: null });
+    expect(r.mostActive).toMatchObject({ id: 1, swaps: 2 });
+    expect(JSON.stringify(r)).not.toMatch(/sex|gender|\bage\b/i);
+    void tx;
   });
   it('draws the map with a tag for each of the 10 mapped regions', () => {
     const svg = regions.regionMapSvg(regionSummary({ 1: 100, 2: 50 }));

@@ -563,21 +563,23 @@ export async function liveSwapMap(db, now = new Date(), hours = 24) {
 /**
  * Active members by region, for the Live Swap Map page. Active = signed in within LIFE.activeMemberDays (a guess,
  * docs/questions.md). Counts come from the member's home state only; nothing else about a member is read. Swaps this
- * month count books that finished in the region the reader lives in, leaving out members who left the map.
+ * month count books received, by the receiver's region, up to the same delayed hour as the swap map, leaving out
+ * members who left the map. Members with no state on file are left out.
  * Regions under MIN_SHOWN come back without a number (see regionSummary).
  */
-export async function activeMemberRegions(db, now = new Date()) {
+export async function activeMemberRegions(db, now = new Date(), opts = {}) {
   const since = new Date(now.getTime() - LIFE.activeMemberDays * 864e5);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const until = new Date(Math.floor((now.getTime() - LIFE.swapMapDelayHours * 36e5) / 36e5) * 36e5); // same delay as the swap map
   const members = await db.query(
     `SELECT trim(a.state) AS state, count(*)::int AS n FROM members m LEFT JOIN member_addresses a ON a.member_id = m.id
-      WHERE m.status = 'active' AND m.last_seen_at >= $1 GROUP BY 1`, [since]);
+      WHERE m.status = 'active' AND m.last_seen_at >= $1 AND a.state IS NOT NULL GROUP BY 1`, [since]);
   const done = await db.query(
     `SELECT trim(a.state) AS state, count(*)::int AS n FROM requests r JOIN members q ON q.id = r.requester_id
        JOIN members s ON s.id = r.sender_id LEFT JOIN member_addresses a ON a.member_id = r.requester_id
-      WHERE r.status IN ${DONE} AND r.closed_at >= $1 AND r.closed_at < $2 AND NOT q.swap_map_hidden AND NOT s.swap_map_hidden GROUP BY 1`, [monthStart, now]);
+      WHERE r.status IN ${DONE} AND r.closed_at >= $1 AND r.closed_at < $2 AND a.state IS NOT NULL AND NOT q.swap_map_hidden AND NOT s.swap_map_hidden GROUP BY 1`, [monthStart, until]);
   const add = (rows) => rows.reduce((o, r) => { const k = regionOf(r.state); o[k] = (o[k] || 0) + r.n; return o; }, {});
-  return { ...regionSummary(add(members), add(done)), month: monthStart.toISOString().slice(0, 7) };
+  return { ...regionSummary(add(members), add(done), opts), month: monthStart.toISOString().slice(0, 7) };
 }
 export async function swapMapChoice(db, memberId) {
   return { shown: !one(await db.query(`SELECT swap_map_hidden FROM members WHERE id = $1`, [memberId]))?.swap_map_hidden };

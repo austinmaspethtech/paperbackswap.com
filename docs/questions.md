@@ -125,3 +125,4 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 ## Active member regions (Dec 22)
 - **R1. What counts as an "active" member?** Built as: account open and signed in within the last 90 days (`LIFE.activeMemberDays` in `src/lib/club-life.js`). Does the old Member Stat Tracker use the same rule (about 28,900 now)? Tell us and we change the one number.
 - **R2. "Most active region this month"** is built as the region where the most books were finished (received) this month, by the receiver's home state, among regions of 25+ members. Members who left the swap map are left out. Is that what you want, or per member?
+- **R3. Are the 11 regions right?** Taken from Austin's screenshot of the old Member Stat Tracker (Dec 22). Region names are ours (the screenshot has numbers only). Please confirm the groups and names.

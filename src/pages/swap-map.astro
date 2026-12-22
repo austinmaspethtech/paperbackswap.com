@@ -32,11 +32,11 @@ const fmt = (n) => n.toLocaleString('en-US');
 
   <section class="panel" aria-labelledby="regions-h">
     <h2 id="regions-h">Where our members are <span class="sample" data-sample-only>Sample</span></h2>
-    <p class="lead"><strong data-reg-total>{fmt(sampleRegions.total)}</strong> active members across the club. Darker means more members.</p>
-    <p data-reg-top>{sampleRegions.mostActive ? <>Most active region this month: <strong>{sampleRegions.mostActive.name}</strong>, with {sampleRegions.mostActive.swaps} books finished.</> : 'A quiet month so far.'}</p>
+    <p class="lead"><strong data-reg-total>{fmt(sampleRegions.total)}</strong> active members across the club. Deeper shading means more members; the numbers are in the table below the map.</p>
+    <p data-reg-top>{sampleRegions.mostActive ? <>Most active region this month: <strong>{sampleRegions.mostActive.name}</strong>, with {sampleRegions.mostActive.swaps} books received.</> : 'A quiet month so far.'}</p>
     <div class="map-frame" data-reg-map set:html={regionMapSvg(sampleRegions)}></div>
     <table class="region-table">
-      <caption class="muted">Active members by region. A region with fewer than 25 members isn’t counted here, to protect privacy. Everyone is in the total.</caption>
+      <caption class="muted">Active members by region. A region with fewer than 25 members isn’t counted here, to protect privacy. The total adds up the regions shown.</caption>
       <thead><tr><th scope="col">Region and states</th><th scope="col">Members</th></tr></thead>
       <tbody data-reg-rows>
         {sampleRegions.regions.map((r) => <tr><th scope="row">{r.id}. {r.name}<span class="muted region-states">{r.states.length ? r.states.join(', ') : 'Territories, military mail and other'}</span></th><td>{r.shown ? fmt(r.members) : 'Not shown'}</td></tr>)}
@@ -73,10 +73,10 @@ const fmt = (n) => n.toLocaleString('en-US');
         : '<li>A quiet stretch. Strings show here as books are mailed.</li>';
     };
     api('member-regions').then((r) => {
-      if (!r.ok) return;
+      if (!r.ok) { $('[data-reg-total]').textContent = 'Numbers'; $('[data-reg-top]').textContent = 'The member numbers can’t load right now. Please try again soon.'; $('[data-reg-map]').innerHTML = ''; $('[data-reg-rows]').innerHTML = ''; return; }
       const d = r.data;
       $('[data-reg-total]').textContent = d.total.toLocaleString('en-US');
-      $('[data-reg-top]').innerHTML = d.mostActive ? `Most active region this month: <strong>${esc(d.mostActive.name)}</strong>, with ${plural(d.mostActive.swaps, 'book')} finished.` : 'A quiet month so far.';
+      $('[data-reg-top]').innerHTML = d.mostActive ? `Most active region this month: <strong>${esc(d.mostActive.name)}</strong>, with ${plural(d.mostActive.swaps, 'book')} received.` : 'A quiet month so far.';
       $('[data-reg-map]').innerHTML = regionMapSvg(d);
       $('[data-reg-rows]').innerHTML = d.regions.map((g) => `<tr><th scope="row">${g.id}. ${esc(g.name)}<span class="muted region-states">${g.states.length ? esc(g.states.join(', ')) : 'Territories, military mail and other'}</span></th><td>${g.shown ? g.members.toLocaleString('en-US') : 'Not shown'}</td></tr>`).join('');
     });

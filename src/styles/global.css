@@ -355,7 +355,7 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 .region-tag text { fill: var(--ink); font: bold 22px var(--font); }
 .region-table { width: 100%; border-collapse: collapse; margin-top: var(--s3); }
 .region-table th, .region-table td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--border); }
-.region-table td:last-child { text-align: right; white-space: nowrap; }
+.region-table td:last-child, .region-table th:last-child { text-align: right; white-space: nowrap; }
 .region-states { display: block; font-weight: normal; }
 .region-table caption { text-align: left; padding-bottom: var(--s2); }
 .map-tally { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
