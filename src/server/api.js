@@ -391,6 +391,7 @@ const ROUTES = [
   ['POST', `/api/requests/${ID}/photos`, 'member', async (c) => json(await life.addSwapPhoto(c.db, c.me.id, num(c.m[1]), c.body, c.now))],
   ['GET', '/api/happy-swaps', 'public', async (c) => json(await life.happySwaps(c.db), 200, { 'cache-control': 'public, max-age=300' })],
   ['GET', '/api/swap-map', 'public', async (c) => json(await life.liveSwapMap(c.db, c.now, c.url.searchParams.get('hours')), 200, { 'cache-control': 'public, max-age=600' })],
+  ['GET', '/api/member-regions', 'public', async (c) => json(await life.activeMemberRegions(c.db, c.now), 200, { 'cache-control': 'public, max-age=3600' })],
   ['GET', '/api/swap-map/me', 'member', async (c) => json(await life.swapMapChoice(c.db, c.me.id))],
   ['POST', '/api/swap-map/me', 'member', async (c) => json(await life.setSwapMapChoice(c.db, c.me.id, c.body.shown === true))],
   ['GET', '/api/home-extras', 'public', async (c) => json({ ...(await life.homeStats(c.db, c.now)), onThisDay: await life.onThisDay(c.db, c.now), haulOfWeek: await life.haulOfWeek(c.db, c.now), album: (await life.album(c.db, { limit: 8 })) }, 200, { 'cache-control': 'public, max-age=120' })],

@@ -121,3 +121,7 @@ P4. **Stock photos (Austin):** the old site offered stock photos for the press. 
 - **#21 Box-O-Books shelves.** In the old Box-O-Books a Boxer had a bookshelf of books. Here a box is one listing with a description and a book count. Do you want a box to list its books (title, author) so they can be sorted by author then title?
 - **#20 Red W.** Assumed it marks a TBR book that is also on your Wish List. Correct?
 - **#1 Per-book hold.** Should a held copy stay visible but not requestable (like the old site), and should the Wish List skip it too?
+
+## Active member regions (Dec 22)
+- **R1. What counts as an "active" member?** Built as: account open and signed in within the last 90 days (`LIFE.activeMemberDays` in `src/lib/club-life.js`). Does the old Member Stat Tracker use the same rule (about 28,900 now)? Tell us and we change the one number.
+- **R2. "Most active region this month"** is built as the region where the most books were finished (received) this month, by the receiver's home state, among regions of 25+ members. Members who left the swap map are left out. Is that what you want, or per member?

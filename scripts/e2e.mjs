@@ -376,6 +376,7 @@ try {
   await go('swap-map/');
   await page.waitForFunction(() => document.querySelector('[data-live-list]')?.textContent.length > 0);
   check('the Live Swap Map loads', !!(await page.$('[data-live-map] svg.pin-map')));
+  check('the swap map page shows active members by region', !!(await page.$('[data-reg-map] svg.region-map')) && (await text('[data-reg-rows]')).includes('New England') && !/\b(male|female|age)\b/i.test(await text('[data-reg-rows]')));
   await go('find/');
   const tip = await page.$('[data-tip]:not([hidden])');
   if (tip) { await page.click('[data-tip-close]'); await go('find/'); }

@@ -7,6 +7,7 @@ import { myStamps, standingOf } from '../src/server/rewards.js';
 import { addWish, requestCopy } from '../src/server/club.js';
 import { youtubeId, greeting, anniversaryYears, HOME_STATS, TIPS } from '../src/lib/club-life.js';
 import { STANDING_THANKS } from '../src/lib/rewards.js';
+import * as regions from '../src/lib/regions.js';
 
 const T0 = new Date('2026-12-10T15:00:00Z');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -307,5 +308,45 @@ describe('Unique Wish Stamp (Liese, Dec 16)', () => {
     const mine = await myStamps(h.db, sender, T0);
     expect(mine.stats.uniqueWishes).toBe(1);
     expect(mine.stamps.map((s) => s.id)).toContain('unique_wish_1');
+  });
+});
+
+describe('active members by region', () => {
+  const { regionOf, regionSummary, MIN_SHOWN } = regions;
+  it('puts every state in one of the 11 regions', () => {
+    expect(regionOf('ME')).toBe(1); expect(regionOf('NY')).toBe(2); expect(regionOf('DC')).toBe(3); expect(regionOf('FL')).toBe(4);
+    expect(regionOf('OH')).toBe(5); expect(regionOf('TX')).toBe(6); expect(regionOf('MO')).toBe(7); expect(regionOf('CO')).toBe(8);
+    expect(regionOf('HI')).toBe(9); expect(regionOf('AK')).toBe(10); expect(regionOf('PR')).toBe(11); expect(regionOf('AE')).toBe(11); expect(regionOf(null)).toBe(11);
+  });
+  it('leaves out a count under 25, keeps it in the total, and never makes it the most active', () => {
+    const s = regionSummary({ 1: 24, 2: 25, 3: 100 }, { 1: 50, 2: 3, 3: 2 });
+    expect(s.total).toBe(149);
+    expect(s.regions[0]).toMatchObject({ shown: false, members: null, swaps: 0 });
+    expect(s.regions[1].members).toBe(MIN_SHOWN);
+    expect(s.mostActive).toMatchObject({ id: 2, swaps: 3 });
+    expect(JSON.stringify(s)).not.toMatch(/"members":24/);
+  });
+  it('counts only active, recently seen members, by home state, and has no sex or age', async () => {
+    const mk = async (name, state, seen, o = {}) => {
+      const id = await member(name, o);
+      await h.db.query(`UPDATE member_addresses SET state = $2 WHERE member_id = $1`, [id, state]);
+      await h.db.query(`UPDATE members SET last_seen_at = $2 WHERE id = $1`, [id, seen]);
+      return id;
+    };
+    const fresh = new Date(T0.getTime() - 864e5), stale = new Date(T0.getTime() - 200 * 864e5);
+    const a = await mk('ra', 'MA', fresh), b = await mk('rb', 'MA', fresh), c = await mk('rc', 'MA', stale), d = await mk('rd', 'TX', fresh);
+    await h.db.query(`UPDATE members SET status = 'closed' WHERE id = $1`, [d]);
+    await swap(a, b, { at: new Date(T0.getTime() - 2 * 864e5) });
+    const r = await life.activeMemberRegions(h.db, T0);
+    expect(r.total).toBe(2);
+    expect(r.regions.every((g) => !g.shown)).toBe(true); // tiny sample: all under 25
+    expect(r.mostActive).toBeNull();
+    expect(Object.keys(r.regions[0]).join()).not.toMatch(/sex|gender|age/i);
+    void c;
+  });
+  it('draws the map with a tag for each of the 10 mapped regions', () => {
+    const svg = regions.regionMapSvg(regionSummary({ 1: 100, 2: 50 }));
+    expect((svg.match(/class="region-tag"/g) || []).length).toBe(10);
+    expect(svg).toContain('count not shown');
   });
 });

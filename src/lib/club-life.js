@@ -7,6 +7,7 @@ export const LIFE = {
   gatheringMaxDaysAhead: 180,
   hereNowMinutes: 15,            // "members here now" = signed in and active in the last 15 minutes
   seenEveryMinutes: 5,
+  activeMemberDays: 90,          // "active" on the region view = signed in within 90 days (builder's guess: docs/questions.md)
   swapMapDelayHours: 3,          // the Live Swap Map runs at least 3 hours behind, in whole hours
 };
 

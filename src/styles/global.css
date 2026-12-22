@@ -345,6 +345,19 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 }
 @keyframes pin-drop { from { transform: translateY(-24px); opacity: 0; } 70% { transform: translateY(2px); opacity: 1; } to { transform: none; } }
 @keyframes string-in { from { opacity: 0; } to { opacity: .85; } }
+/* Active members by region: one shade per tier, darker = more. Numbered tags keep the picture readable without color. */
+.pin-map .land.region-t0 { fill: var(--map-land); }
+.pin-map .land.region-t1 { fill: color-mix(in srgb, var(--brand-blue) 22%, var(--page-bg)); }
+.pin-map .land.region-t2 { fill: color-mix(in srgb, var(--brand-blue) 42%, var(--page-bg)); }
+.pin-map .land.region-t3 { fill: color-mix(in srgb, var(--brand-blue) 62%, var(--page-bg)); }
+.pin-map .land.region-t4 { fill: color-mix(in srgb, var(--brand-blue) 82%, var(--page-bg)); }
+.region-tag circle { fill: var(--page-bg); stroke: var(--ink); stroke-width: 3; }
+.region-tag text { fill: var(--ink); font: bold 22px var(--font); }
+.region-table { width: 100%; border-collapse: collapse; margin-top: var(--s3); }
+.region-table th, .region-table td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--border); }
+.region-table td:last-child { text-align: right; white-space: nowrap; }
+.region-states { display: block; font-weight: normal; }
+.region-table caption { text-align: left; padding-bottom: var(--s2); }
 .map-tally { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .map-tally p { margin: 0 0 var(--s2); }
 .key { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; }

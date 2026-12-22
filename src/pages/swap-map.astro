@@ -2,9 +2,15 @@
 import Base from '../layouts/Base.astro';
 import { rootFor, linkFrom } from '../lib/link.js';
 import { liveMapSvg } from '../lib/pinmap.js';
+import { regionSummary, regionMapSvg } from '../lib/regions.js';
 const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 const sampleFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT', 'OH', 'arrived', 1], ['FL', 'WA', 'arrived', 2], ['GA', 'ME', 'mailed', 1], ['OR', 'TN', 'arrived', 1], ['IL', 'AZ', 'mailed', 1], ['PA', 'KS', 'arrived', 1]]
   .map(([from, to, kind, books]) => ({ from, to, kind, books }));
+// Sample counts only (made up). Region 10 is under 25 on purpose, to show how a small region is left out.
+const sampleRegions = regionSummary(
+  { 1: 2410, 2: 2150, 3: 4120, 4: 5630, 5: 5890, 6: 3240, 7: 1480, 8: 1190, 9: 2310, 10: 18, 11: 40 },
+  { 1: 55, 2: 41, 3: 96, 4: 128, 5: 133, 6: 74, 7: 31, 8: 22, 9: 59, 10: 0, 11: 1 });
+const fmt = (n) => n.toLocaleString('en-US');
 ---
 <Base title="Live Swap Map" current="/community/">
   <section class="panel">
@@ -24,6 +30,20 @@ const sampleFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT'
     </ul></details>
   </section>
 
+  <section class="panel" aria-labelledby="regions-h">
+    <h2 id="regions-h">Where our members are <span class="sample" data-sample-only>Sample</span></h2>
+    <p class="lead"><strong data-reg-total>{fmt(sampleRegions.total)}</strong> active members across the club. Darker means more members.</p>
+    <p data-reg-top>{sampleRegions.mostActive ? <>Most active region this month: <strong>{sampleRegions.mostActive.name}</strong>, with {sampleRegions.mostActive.swaps} books finished.</> : 'A quiet month so far.'}</p>
+    <div class="map-frame" data-reg-map set:html={regionMapSvg(sampleRegions)}></div>
+    <table class="region-table">
+      <caption class="muted">Active members by region. A region with fewer than 25 members isn’t counted here, to protect privacy. Everyone is in the total.</caption>
+      <thead><tr><th scope="col">Region and states</th><th scope="col">Members</th></tr></thead>
+      <tbody data-reg-rows>
+        {sampleRegions.regions.map((r) => <tr><th scope="row">{r.id}. {r.name}<span class="muted region-states">{r.states.length ? r.states.join(', ') : 'Territories, military mail and other'}</span></th><td>{r.shown ? fmt(r.members) : 'Not shown'}</td></tr>)}
+      </tbody>
+    </table>
+  </section>
+
   <section aria-labelledby="happy-h">
     <h2 id="happy-h">Happy swaps</h2>
     <p>“It arrived!” photos from readers, and “dropping it off” photos from senders, when both chose to share. Add yours from <a href={L('/history/')}>My History</a> or your <a href={L('/member-card/')}>Member Card</a>.</p>
@@ -36,6 +56,7 @@ const sampleFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT'
 <script>
   import { isLive, api, esc, plural } from '../lib/api.js';
   import { liveMapSvg, placeLabel } from '../lib/pinmap.js';
+  import { regionMapSvg } from '../lib/regions.js';
   if (isLive()) {
     const $ = (s) => document.querySelector(s);
     const root = document.documentElement.dataset.root;
@@ -51,6 +72,14 @@ const sampleFlows = [['NC', 'NY', 'mailed', 3], ['TX', 'CA', 'mailed', 2], ['MT'
         ? d.flows.map((f) => `<li>${esc(placeLabel(f.from))} to ${esc(placeLabel(f.to))}: ${plural(f.books, 'book')} ${f.kind === 'mailed' ? 'on the way' : 'arrived'}</li>`).join('')
         : '<li>A quiet stretch. Strings show here as books are mailed.</li>';
     };
+    api('member-regions').then((r) => {
+      if (!r.ok) return;
+      const d = r.data;
+      $('[data-reg-total]').textContent = d.total.toLocaleString('en-US');
+      $('[data-reg-top]').innerHTML = d.mostActive ? `Most active region this month: <strong>${esc(d.mostActive.name)}</strong>, with ${plural(d.mostActive.swaps, 'book')} finished.` : 'A quiet month so far.';
+      $('[data-reg-map]').innerHTML = regionMapSvg(d);
+      $('[data-reg-rows]').innerHTML = d.regions.map((g) => `<tr><th scope="row">${g.id}. ${esc(g.name)}<span class="muted region-states">${g.states.length ? esc(g.states.join(', ')) : 'Territories, military mail and other'}</span></th><td>${g.shown ? g.members.toLocaleString('en-US') : 'Not shown'}</td></tr>`).join('');
+    });
     draw(24);
     $('[data-hours]').addEventListener('change', (e) => draw(e.target.value));
     api('happy-swaps').then((r) => {
