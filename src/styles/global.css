@@ -347,12 +347,14 @@ legend { font-weight: bold; padding: 0 var(--s1); }
 @keyframes string-in { from { opacity: 0; } to { opacity: .85; } }
 /* Active members by region: one shade per tier, darker = more. Numbered tags keep the picture readable without color. */
 .pin-map .land.region-t0 { fill: var(--map-land); }
-.pin-map .land.region-t1 { fill: color-mix(in srgb, var(--brand-blue) 22%, var(--page-bg)); }
-.pin-map .land.region-t2 { fill: color-mix(in srgb, var(--brand-blue) 42%, var(--page-bg)); }
-.pin-map .land.region-t3 { fill: color-mix(in srgb, var(--brand-blue) 62%, var(--page-bg)); }
-.pin-map .land.region-t4 { fill: color-mix(in srgb, var(--brand-blue) 82%, var(--page-bg)); }
+.pin-map .land.region-t1 { fill: var(--brand-blue); fill-opacity: .22; }
+.pin-map .land.region-t2 { fill: var(--brand-blue); fill-opacity: .42; }
+.pin-map .land.region-t3 { fill: var(--brand-blue); fill-opacity: .62; }
+.pin-map .land.region-t4 { fill: var(--brand-blue); fill-opacity: .82; }
 .region-tag circle { fill: var(--page-bg); stroke: var(--ink); stroke-width: 3; }
 .region-tag text { fill: var(--ink); font: bold 22px var(--font); }
+html[data-live="true"] [aria-labelledby="regions-h"]:not([data-reg-loaded]) :is([data-reg-top], [data-reg-map], [data-reg-table]) { display: none !important; }
+@media (max-width: 640px) { .region-tag circle { r: 30px; } .region-tag text { font-size: 40px; transform: translateY(8px); } }
 .region-table { width: 100%; border-collapse: collapse; margin-top: var(--s3); }
 .region-table th, .region-table td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--border); }
 .region-table td:last-child, .region-table th:last-child { text-align: right; white-space: nowrap; }
