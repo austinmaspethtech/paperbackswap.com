@@ -9,7 +9,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your history.</p>
   <div data-member-area hidden>
     <p class="lead" data-totals></p>
-    <p><label for="hsort">Sort by</label> <select id="hsort" data-sort><option value="date">Date, newest first</option><option value="person">Person (A to Z)</option><option value="title">Book title (A to Z)</option></select> <span class="muted">Applies to both lists below.</span></p>
+    <p><label for="hsort">Sort by</label> <select id="hsort" data-sort><option value="date">Date, newest first</option><option value="person">Person (A to Z)</option><option value="title">Book title (A to Z)</option></select> <span class="muted">Applies to both lists below, for the lines shown (use Show older to add more).</span></p>
     <section class="panel">
       <h2>Credits and PBS Money</h2>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Credits and PBS Money">
@@ -27,6 +27,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
 <script>
   import { me, api, esc, when, say } from '../lib/api.js';
   import { REASON } from '../lib/words.js';
+  import { historyOrder } from '../lib/sort-words.js';
   const $ = (s) => document.querySelector(s);
   const STATUS = {
     received: 'arrived', received_with_problem: 'arrived with a problem', declined: 'declined', expired: 'expired (no answer in time)',
@@ -41,9 +42,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   let before = null;
   let swaps = [];
   let entries = [];
-  const key = (t) => (t || '').replace(/^(the|a|an)\s+/i, '').toLowerCase();
-  const order = (by) => (a, b) => by === 'person' ? (a.person || '\uffff').toLowerCase().localeCompare((b.person || '\uffff').toLowerCase()) || key(a.title).localeCompare(key(b.title))
-    : by === 'title' ? key(a.title || '\uffff').localeCompare(key(b.title || '\uffff')) : 0;
+  const order = historyOrder;
   const swapHtml = (s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span>${s.person ? ` · with ${esc(s.person)}` : ''}<br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}${s.arrivedLate ? ' · arrived after all' : ''}${s.side === 'received' && ['received', 'received_with_problem'].includes(s.status) && Date.now() - new Date(s.closedOn) <= 60 * 864e5 ? `<br><a href="${document.documentElement.dataset.root}wish-granted/index.html?request=${s.id}">Say thank you, and see where this copy has been</a>` : ''}${['received', 'received_with_problem', 'mailed'].includes(s.status) && !(s.side === 'sent' && s.status === 'requested') ? ` · <a href="${document.documentElement.dataset.root}swap-photos/index.html?request=${s.id}">Swap photos</a>` : ''}${s.canMarkArrived ? `<br><button type="button" class="btn btn-plain" data-arrived="${s.id}" data-credits="${s.credits}" aria-label="It arrived after all: ${esc(s.title)}">It arrived after all</button>` : ''}</li>`;
   const drawLedger = () => {
     const by = $('[data-sort]').value;

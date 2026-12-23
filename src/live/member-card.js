@@ -133,8 +133,8 @@ async function render(m) {
     if (!el || !f.ok || f.data.kind === 'none') return;
     const per = f.data.kind === 'month' ? 'month' : 'quarter';
     el.textContent = f.data.available
-      ? `Your free label for this ${per} is ready. Choose “Printable Postage” on any book below and the Printable Postage fee is waived. You still pay the postage.`
-      : `You’ve used your free label for this ${per}. The next one is yours on ${when(f.data.renewsOn)}.`;
+      ? `Your no-fee label for this ${per} is ready. On a book you’ve said you can mail, choose “Printable Postage”: the printing fee is waived. You still pay the postage itself.`
+      : `You’ve used your no-fee label for this ${per}. The next one is yours on ${when(f.data.renewsOn)}.`;
     el.hidden = false;
   });
   rows = new Map([...toSend, ...toMe].map((x) => [String(x.id), x]));

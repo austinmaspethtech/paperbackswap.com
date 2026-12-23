@@ -127,7 +127,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       const el = $('[data-free-label]');
       if (!f.ok || f.data.kind === 'none') return;
       const per = f.data.kind === 'month' ? 'month' : 'quarter';
-      el.textContent = f.data.available ? `Your free label for this ${per} is ready. It’s applied automatically on your next label: the Printable Postage fee is waived, and you pay only the postage.` : `You’ve used your free label for this ${per}. The next is yours on ${when(f.data.renewsOn)}.`;
+      el.textContent = f.data.available ? `Your no-fee label for this ${per} is ready. It’s applied automatically on your next label: the Printable Postage fee is waived, and you pay only the postage.` : `You’ve used your no-fee label for this ${per}. The next is yours on ${when(f.data.renewsOn)}.`;
       el.hidden = false;
     });
   });

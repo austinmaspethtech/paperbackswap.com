@@ -364,7 +364,14 @@ describe('Printable Postage (stand-in)', () => {
     await postage.buyLabel(h.db, sender, requestId, { ounces: 8, rateId: q.rates[0].rateId }, opts);
     const used = await postage.freeLabelStatus(h.db, sender, opts.now);
     expect(used).toMatchObject({ kind: 'month', available: false });
-    expect(used.renewsOn).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(used.renewsOn).toBe('2027-01-01');
+  });
+
+  it('free label status: Limited is per quarter, A la Carte has none', async () => {
+    const lim = await accepted();
+    expect(await postage.freeLabelStatus(h.db, lim.sender, T0)).toEqual({ level: 'limited', kind: 'quarter', available: true, renewsOn: '2027-01-01' });
+    const alc = await h.member('alc', { level: 'alacarte' });
+    expect(await postage.freeLabelStatus(h.db, alc, T0)).toMatchObject({ kind: 'none', available: false });
   });
 
   it('charges the 55c fee once the courtesy fee is used, and Standard earns no Free Swap', async () => {

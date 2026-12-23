@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-22. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
+Updated 2026-12-23. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
 ## Dec 23: three member wishes
 Free-label notice (Member Card, Printable Postage, Help), My History sort by date/person/title, Bookshelf A to Z with page numbers and guide words. Details in `decisions.md` (2026-12-23). Tests in `account.test.js` and `kiosk.test.js`.

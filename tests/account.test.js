@@ -72,7 +72,8 @@ describe('Transaction history', () => {
     expect(r.swaps[0]).toMatchObject({ side: 'received', status: 'received' });
     expect((await acct.history(h.db, sender)).totals.sent).toBe(1);
     // Each swap names the other person, so the page can sort by person.
-    expect(r.swaps[0].person).toEqual(expect.any(String));
+    expect(r.swaps[0].person).toMatch(/^(Sender|Sample|sender)|\w\.$|^\w+$/);
+    expect(r.swaps[0].person).not.toMatch(/\s\w{2,}$/); // never a full last name
     expect(r.entries[0].person).toEqual(expect.any(String));
     expect((await acct.history(h.db, sender)).swaps[0].person).not.toBe(r.swaps[0].person);
   });
@@ -242,5 +243,16 @@ describe('Favorite genres and the one-time email offer (Liese, Dec 17)', () => {
     await h.db.query(`INSERT INTO messages (from_id, to_id, subject, body) VALUES ($1, $2, 'Hi', 'hello')`, [poster, reader]);
     expect(await email.queueDigests(h.db, new Date(T0.getTime() + 3600e3))).toBe(1);
     expect((await h.lastMail(reader, 'daily_digest')).items).toEqual(['1 unread message', '1 new book posted in your favorite genres']);
+  });
+
+  it('hides a request canceled inside the sender’s one-hour hidden window', async () => {
+    const sender = await h.member('sender2');
+    const reader = await h.member('reader2', { credits: 1 });
+    const { isbn } = await h.work('Sample Hidden Cancel');
+    const copy = await h.post(sender, isbn);
+    const { requestId } = await requestCopy(h.db, reader, copy, T0);
+    await h.db.query(`UPDATE requests SET sender_sees_at = $2, status = 'canceled_by_requester', closed_at = $3 WHERE id = $1`, [requestId, new Date(T0.getTime() + 36e5), new Date(T0.getTime() + 6e4)]);
+    expect((await acct.history(h.db, sender)).swaps).toHaveLength(0);
+    expect((await acct.history(h.db, reader)).swaps).toHaveLength(1);
   });
 });

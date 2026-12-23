@@ -55,7 +55,7 @@ import { NEW_MEMBER_BONUS, DEADLINES } from '../lib/rules.js';
     <p class="muted">Print your postage with PBS and mark the book mailed, and your Book Credit arrives right then, even if the book is lost in the mail later. It is for senders with a good sending record. (For the test site: at least 10 books sent and 95 out of 100 arrived with no trouble; the club will confirm the real numbers.)</p>
     <p><button type="button" class="btn btn-plain" data-instant-toggle></button></p>
   </section>
-  <section class="panel"><h2>On your shelf</h2><p data-shelf-bar hidden><button type="button" class="btn btn-plain" data-pick-all>Select all</button> <button type="button" class="btn btn-plain" data-take-selected disabled>Take down selected</button> <span class="muted" data-pick-count role="status"></span></p><div data-shelf-pages hidden></div><ul class="req-list" data-shelf></ul></section>
+  <section class="panel"><h2>On your shelf</h2><p data-shelf-bar hidden><button type="button" class="btn btn-plain" data-pick-all>Select all</button> <button type="button" class="btn btn-plain" data-take-selected disabled>Take down selected</button> <span class="muted" data-pick-count role="status"></span></p><nav aria-label="Shelf pages" data-shelf-pages hidden></nav><ul class="req-list" data-shelf></ul></section>
   <script id="catalog" type="application/json" set:html={JSON.stringify(books)}></script>
 </Base>
 <script>

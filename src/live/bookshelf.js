@@ -1,6 +1,7 @@
 // My Bookshelf on the live site: post books by ISBN and take them down.
 import { me, api, say, esc, when } from '../lib/api.js';
 import { isbnMessage } from '../lib/rules.js';
+import { sortKey, guideWord } from '../lib/sort-words.js';
 
 const $ = (s) => document.querySelector(s);
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -8,6 +9,7 @@ const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st',
 // Tick books to act on several at once (take down); "Select all" ticks every book that isn't in a request.
 const picked = new Set();
 let openBooks = [];
+let pageOpen = [];
 function bar() {
   const b = $('[data-shelf-bar]');
   b.hidden = !openBooks.length;
@@ -16,7 +18,7 @@ function bar() {
   go.disabled = !n;
   delete go.dataset.sure;
   go.textContent = n ? `Take down ${n} selected` : 'Take down selected';
-  $('[data-pick-all]').textContent = n && n === openBooks.length ? 'Clear all' : 'Select all';
+  $('[data-pick-all]').textContent = pageOpen.length && pageOpen.every((c) => picked.has(c.id)) ? 'Clear this page' : 'Select all on this page';
   $('[data-pick-count]').textContent = `${n} of ${openBooks.length} selected. Books in a request can’t be taken down here.`;
 }
 
@@ -24,8 +26,7 @@ function bar() {
 // first and last words it covers, like the guide words at the top of a dictionary page.
 const PER_PAGE = 25;
 let pageNo = 1;
-const sortKey = (t) => t.replace(/^(the|a|an)\s+/i, '').trim().toLowerCase();
-const guide = (t) => { const k = sortKey(t).replace(/^[^a-z0-9]+/, ''); return k.slice(0, 3).replace(/^./, (c) => c.toUpperCase()) || '#'; };
+const guide = guideWord;
 
 async function render() {
   const r = await api('bookshelf');
@@ -34,17 +35,18 @@ async function render() {
   const pages = Math.max(1, Math.ceil(r.data.length / PER_PAGE));
   pageNo = Math.min(pageNo, pages);
   const slice = (n) => r.data.slice((n - 1) * PER_PAGE, n * PER_PAGE);
-  const range = (n) => { const x = slice(n); return x.length ? `${guide(x[0].title)}–${guide(x[x.length - 1].title)}` : ''; };
+  const range = (n) => { const x = slice(n); return x.length ? esc(`${guide(x[0].title)}–${guide(x[x.length - 1].title)}`) : ''; };
   const mine = slice(pageNo);
   const nav = $('[data-shelf-pages]');
   if (nav) {
     nav.hidden = pages < 2;
-    nav.innerHTML = pages < 2 ? '' : `<p><strong>Page ${pageNo} of ${pages}</strong> · ${r.data.length} books · this page runs ${range(pageNo)}</p>
+    nav.innerHTML = pages < 2 ? '' : `<p role="status" tabindex="-1" data-shelf-status><strong>Page ${pageNo} of ${pages}</strong> · ${r.data.length} books · this page runs ${range(pageNo)}</p>
       <p>${Array.from({ length: pages }, (_, i) => i + 1).map((n) => n === pageNo ? `<span class="tag" aria-current="page">${n}: ${range(n)}</span>` : `<button type="button" class="btn btn-plain" data-shelf-page="${n}" aria-label="Page ${n}, ${range(n)}">${n}: ${range(n)}</button>`).join(' ')}</p>`;
   }
   const open = r.data.filter((c) => !c.requested);
   for (const id of [...picked]) if (!open.some((c) => c.id === id)) picked.delete(id);
   openBooks = open;
+  pageOpen = mine.filter((c) => !c.requested);
   bar();
   $('[data-shelf]').innerHTML = mine.length ? mine.map((c) => `<li>${c.requested ? '' : `<input type="checkbox" data-pick="${c.id}" ${picked.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.title)}"> `}<em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
     ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''}
@@ -62,7 +64,7 @@ me().then(async (m) => {
     const b = e.target.closest('[data-shelf-page]');
     if (!b) return;
     pageNo = Number(b.dataset.shelfPage);
-    render().then(() => $('[data-shelf-pages] [aria-current]')?.closest('div,p')?.scrollIntoView?.({ block: 'nearest' }));
+    render().then(() => $('[data-shelf-status]')?.focus());
   });
   const form = $('[data-post]');
   const out = $('[data-msg]');
@@ -165,7 +167,7 @@ me().then(async (m) => {
     const all = e.target.closest('[data-pick-all]');
     const go = e.target.closest('[data-take-selected]');
     if (all) {
-      if (openBooks.every((c) => picked.has(c.id))) picked.clear(); else openBooks.forEach((c) => picked.add(c.id));
+      if (pageOpen.every((c) => picked.has(c.id))) pageOpen.forEach((c) => picked.delete(c.id)); else pageOpen.forEach((c) => picked.add(c.id));
       document.querySelectorAll('[data-pick]').forEach((c) => { c.checked = picked.has(Number(c.dataset.pick)); });
       bar();
     } else if (go && !go.disabled) {

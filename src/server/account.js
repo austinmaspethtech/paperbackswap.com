@@ -222,6 +222,7 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
      FROM requests r JOIN members o ON o.id = CASE WHEN r.sender_id = $1 THEN r.requester_id ELSE r.sender_id END
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.closed_at IS NOT NULL
+       AND NOT (r.sender_id = $1 AND r.status = 'canceled_by_requester' AND r.sender_sees_at IS NOT NULL AND r.closed_at < r.sender_sees_at)
      ORDER BY r.closed_at DESC LIMIT 200`, [memberId]);
   // Books mailed to you that haven't been marked received yet, so you can mark them from here.
   const onTheWay = await db.query(
