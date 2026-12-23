@@ -20,6 +20,7 @@ export const KIOSK_ROUTES = (json) => [
   ['POST', '/api/gift/redeem', 'member', async (c) => json(await kiosk.redeemGift(c.db, c.me.id, c.body.code, c.now))],
 
   // Printable Postage
+  ['GET', '/api/postage/free-label', 'member', async (c) => json(await postage.freeLabelStatus(c.db, c.me.id, c.now))],
   ['GET', `/api/postage/requests/${ID}`, 'member', async (c) => json(await postage.labelsFor(c.db, c.me.id, num(c.m[1])))],
   ['POST', `/api/postage/requests/${ID}/quote`, 'member', async (c) => json(await postage.quote(c.db, c.me.id, num(c.m[1]), c.body.ounces, ctx(c)))],
   ['POST', `/api/postage/requests/${ID}/buy`, 'member', async (c) => json(await postage.buyLabel(c.db, c.me.id, num(c.m[1]), c.body, ctx(c)))],

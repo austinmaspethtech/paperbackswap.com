@@ -20,14 +20,33 @@ function bar() {
   $('[data-pick-count]').textContent = `${n} of ${openBooks.length} selected. Books in a request can’t be taken down here.`;
 }
 
+// The shelf is a book: A to Z by title (leading The/A/An ignored), 25 to a page, and each page shows the
+// first and last words it covers, like the guide words at the top of a dictionary page.
+const PER_PAGE = 25;
+let pageNo = 1;
+const sortKey = (t) => t.replace(/^(the|a|an)\s+/i, '').trim().toLowerCase();
+const guide = (t) => { const k = sortKey(t).replace(/^[^a-z0-9]+/, ''); return k.slice(0, 3).replace(/^./, (c) => c.toUpperCase()) || '#'; };
+
 async function render() {
   const r = await api('bookshelf');
   if (!r.ok) return false;
+  r.data.sort((a, b) => sortKey(a.title).localeCompare(sortKey(b.title)) || a.id - b.id);
+  const pages = Math.max(1, Math.ceil(r.data.length / PER_PAGE));
+  pageNo = Math.min(pageNo, pages);
+  const slice = (n) => r.data.slice((n - 1) * PER_PAGE, n * PER_PAGE);
+  const range = (n) => { const x = slice(n); return x.length ? `${guide(x[0].title)}–${guide(x[x.length - 1].title)}` : ''; };
+  const mine = slice(pageNo);
+  const nav = $('[data-shelf-pages]');
+  if (nav) {
+    nav.hidden = pages < 2;
+    nav.innerHTML = pages < 2 ? '' : `<p><strong>Page ${pageNo} of ${pages}</strong> · ${r.data.length} books · this page runs ${range(pageNo)}</p>
+      <p>${Array.from({ length: pages }, (_, i) => i + 1).map((n) => n === pageNo ? `<span class="tag" aria-current="page">${n}: ${range(n)}</span>` : `<button type="button" class="btn btn-plain" data-shelf-page="${n}" aria-label="Page ${n}, ${range(n)}">${n}: ${range(n)}</button>`).join(' ')}</p>`;
+  }
   const open = r.data.filter((c) => !c.requested);
   for (const id of [...picked]) if (!open.some((c) => c.id === id)) picked.delete(id);
   openBooks = open;
   bar();
-  $('[data-shelf]').innerHTML = r.data.length ? r.data.map((c) => `<li>${c.requested ? '' : `<input type="checkbox" data-pick="${c.id}" ${picked.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.title)}"> `}<em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
+  $('[data-shelf]').innerHTML = mine.length ? mine.map((c) => `<li>${c.requested ? '' : `<input type="checkbox" data-pick="${c.id}" ${picked.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.title)}"> `}<em>${esc(c.title)}</em> <span class="muted">by ${esc(c.author)}, posted ${when(c.postedOn)}${c.note ? `, “${esc(c.note)}”` : ''}</span>
     ${c.requested ? `<span class="tag">Requested</span>` : `${c.wishers ? `<span class="muted"> · ${c.wishers} waiting</span>` : ''}
       <br><button type="button" class="btn btn-plain" data-edit-note="${c.id}" aria-label="Edit note for ${esc(c.title)}">Edit note</button>
       <button type="button" class="btn btn-plain" data-take-down="${c.id}" aria-label="Take down ${esc(c.title)}">Take down</button>
@@ -39,6 +58,12 @@ async function render() {
 
 me().then(async (m) => {
   if (!m || !(await render())) return;
+  $('[data-shelf-pages]')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-shelf-page]');
+    if (!b) return;
+    pageNo = Number(b.dataset.shelfPage);
+    render().then(() => $('[data-shelf-pages] [aria-current]')?.closest('div,p')?.scrollIntoView?.({ block: 'nearest' }));
+  });
   const form = $('[data-post]');
   const out = $('[data-msg]');
   $('[data-note-row]').hidden = false;

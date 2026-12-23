@@ -37,6 +37,17 @@ async function courtesyLeft(q, memberId, level, now) {
   return used === 0;
 }
 
+/** What a member sees about their free label: Standard one a month, Limited one a quarter, A la Carte none. */
+export async function freeLabelStatus(db, memberId, now = new Date()) {
+  const level = await membershipOf(db, memberId, now);
+  if (level === 'alacarte' || !level) return { level, kind: 'none', available: false };
+  const m = now.getUTCMonth();
+  const step = level === 'standard' ? 1 : 3;
+  const next = new Date(Date.UTC(now.getUTCFullYear(), m - (m % step) + step, 1));
+  const available = await courtesyLeft(db, memberId, level, now);
+  return { level, kind: level === 'standard' ? 'month' : 'quarter', available, renewsOn: next.toISOString().slice(0, 10) };
+}
+
 const ADDR_SQL = (who) => `SELECT m.first_name || ' ' || m.last_name AS name, a.line1, a.line2, a.city, a.state, a.zip, a.military
   FROM members m LEFT JOIN member_addresses a ON a.member_id = m.id WHERE m.id = ${who}`;
 

@@ -278,3 +278,8 @@ Review fixes (Fable, round 1): a label can't be voided once it earned an Instant
 - Folded into the Live Swap Map page, not Home, so Home stays light. Region shown by shading plus a number tag and a table, so it never depends on color alone.
 - Privacy: only region totals; no sex or age; a region under 25 active members shows no number and can't be "most active"; the total adds up shown regions only (reviewer: subtracting would reveal a hidden count). Swap counts use the map's 3-hour delay and only the winner's count is published. Swaps count only members who haven't left the swap map.
 - "Active" = signed in within 90 days (`LIFE.activeMemberDays`); "most active" = most books received this month (min 5). Both guesses, asked in questions.md R1 and R2.
+
+## 2026-12-23: three member wishes
+- **Free monthly label.** It already existed as the "courtesy" Printable Postage fee (Standard one a month, Limited one a quarter; it waives the 55c fee, postage is still paid). The gap was that members couldn't see it. Added `GET /api/postage/free-label`, a notice on the Member Card and Printable Postage page (ready / used, next date), and a Help entry "How do I get my free label each month?". No rule changed; whether it should also cover postage stays with question 39.
+- **My History sort.** A "Sort by" menu (date, person, book title) applies to the credit list and Finished swaps. The other member's nickname now shows in both. Sorting is on the loaded rows (50 ledger lines at a time via Show older).
+- **Bookshelf pages.** My Bookshelf is now A to Z by title (leading The/A/An ignored), 25 a page, with page numbers and guide words for each page (first three letters of the first and last title, like a dictionary).

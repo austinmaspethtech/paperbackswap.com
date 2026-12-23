@@ -128,6 +128,15 @@ async function render(m) {
   const r = await api('requests');
   if (!r.ok) return false;
   const { toSend, toMe } = r.data;
+  api('postage/free-label').then((f) => {
+    const el = $('[data-free-label]');
+    if (!el || !f.ok || f.data.kind === 'none') return;
+    const per = f.data.kind === 'month' ? 'month' : 'quarter';
+    el.textContent = f.data.available
+      ? `Your free label for this ${per} is ready. Choose “Printable Postage” on any book below and the Printable Postage fee is waived. You still pay the postage.`
+      : `You’ve used your free label for this ${per}. The next one is yours on ${when(f.data.renewsOn)}.`;
+    el.hidden = false;
+  });
   rows = new Map([...toSend, ...toMe].map((x) => [String(x.id), x]));
   $('[data-name]').textContent = m.member.nickname || m.member.firstName;
   const level = MEMBERSHIPS[m.member.level]?.label || 'Member';

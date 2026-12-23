@@ -48,6 +48,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <section class="panel" data-live-requests hidden>
     <h2>Books to mail</h2>
     <p class="muted">Say yes within {DEADLINES.respondDays} days. Once you say “I can mail,” you have {DEADLINES.mailByDaysAfterAccept} days to mail it and {DEADLINES.markMailedGraceDays} more to mark it mailed.</p>
+    <p class="notice" data-free-label hidden></p>
     <ul class="req-list" data-live-tosend></ul>
     <h2>On the way to you</h2>
     <ul class="req-list" data-live-tome></ul>

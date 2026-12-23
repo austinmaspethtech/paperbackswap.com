@@ -208,17 +208,19 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
   let cut = '';
   if (before) { params.push(Number(before)); cut = `AND l.id < $${params.length}`; }
   const rows = await db.query(
-    `SELECT l.id, l.kind, l.amount, l.reason, l.request_id, l.created_at, w.title
+    `SELECT l.id, l.kind, l.amount, l.reason, l.request_id, l.created_at, w.title, coalesce(o.nickname, o.first_name || ' ' || left(o.last_name, 1) || '.') AS person
      FROM ledger_entries l
      LEFT JOIN requests r ON r.id = l.request_id
+     LEFT JOIN members o ON o.id = CASE WHEN r.sender_id = $1 THEN r.requester_id ELSE r.sender_id END
      LEFT JOIN posted_copies pc ON pc.id = r.copy_id
      LEFT JOIN editions e ON e.isbn = pc.isbn
      LEFT JOIN works w ON w.id = e.work_id
      WHERE l.member_id = $1 ${cut} ORDER BY l.id DESC LIMIT $2`, params);
   const swaps = await db.query(
     `SELECT r.id, r.status, r.requested_at, r.mailed_at, r.closed_at, r.accepted_at, r.arrived_late_at, r.credits_held, w.title, w.author,
-            CASE WHEN r.sender_id = $1 THEN 'sent' ELSE 'received' END AS side
-     FROM requests r JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
+            CASE WHEN r.sender_id = $1 THEN 'sent' ELSE 'received' END AS side, coalesce(o.nickname, o.first_name || ' ' || left(o.last_name, 1) || '.') AS person
+     FROM requests r JOIN members o ON o.id = CASE WHEN r.sender_id = $1 THEN r.requester_id ELSE r.sender_id END
+     JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.closed_at IS NOT NULL
      ORDER BY r.closed_at DESC LIMIT 200`, [memberId]);
   // Books mailed to you that haven't been marked received yet, so you can mark them from here.
@@ -227,10 +229,10 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
      WHERE r.requester_id = $1 AND r.status = 'mailed' ORDER BY r.mailed_at DESC LIMIT 50`, [memberId]);
   return {
     onTheWay: onTheWay.map((s) => ({ id: num(s.id), title: s.title, author: s.author, mailedOn: day(s.mailed_at) })),
-    entries: rows.map((l) => ({ id: num(l.id), kind: l.kind, amount: num(l.amount), what: REASON[l.reason] || l.reason, title: l.title || null, at: iso(l.created_at) })),
+    entries: rows.map((l) => ({ id: num(l.id), kind: l.kind, amount: num(l.amount), what: REASON[l.reason] || l.reason, title: l.title || null, person: l.person || null, at: iso(l.created_at) })),
     more: rows.length === lim ? num(rows[rows.length - 1].id) : null,
     swaps: swaps.map((s) => ({
-      id: num(s.id), side: s.side, status: s.status, title: s.title, author: s.author, requestedOn: day(s.requested_at), closedOn: day(s.closed_at),
+      id: num(s.id), side: s.side, status: s.status, title: s.title, author: s.author, person: s.person, requestedOn: day(s.requested_at), closedOn: day(s.closed_at),
       arrivedLate: !!s.arrived_late_at, credits: s.credits_held,
       // C25: the requester can still say it arrived (docs/questions.md 7).
       canMarkArrived: s.side === 'received' && LATE_OK.includes(s.status) && !!s.accepted_at && now - new Date(s.closed_at) <= LATE_DAYS * 864e5,

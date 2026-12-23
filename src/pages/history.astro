@@ -9,10 +9,11 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your history.</p>
   <div data-member-area hidden>
     <p class="lead" data-totals></p>
+    <p><label for="hsort">Sort by</label> <select id="hsort" data-sort><option value="date">Date, newest first</option><option value="person">Person (A to Z)</option><option value="title">Book title (A to Z)</option></select> <span class="muted">Applies to both lists below.</span></p>
     <section class="panel">
       <h2>Credits and PBS Money</h2>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Credits and PBS Money">
-        <table><thead><tr><th scope="col">Date</th><th scope="col">What happened</th><th scope="col">Book</th><th scope="col">Change</th></tr></thead><tbody data-ledger></tbody></table>
+        <table><thead><tr><th scope="col">Date</th><th scope="col">What happened</th><th scope="col">Book</th><th scope="col">Person</th><th scope="col">Change</th></tr></thead><tbody data-ledger></tbody></table>
       </div>
       <p><button type="button" class="btn btn-plain" data-more hidden>Show older</button></p>
     </section>
@@ -38,6 +39,22 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     return `${sign}${n} ${e.kind === 'credit' ? (n === 1 ? 'Book Credit' : 'Book Credits') : (n === 1 ? 'Free Swap' : 'Free Swaps')}`;
   };
   let before = null;
+  let swaps = [];
+  let entries = [];
+  const key = (t) => (t || '').replace(/^(the|a|an)\s+/i, '').toLowerCase();
+  const order = (by) => (a, b) => by === 'person' ? (a.person || '\uffff').toLowerCase().localeCompare((b.person || '\uffff').toLowerCase()) || key(a.title).localeCompare(key(b.title))
+    : by === 'title' ? key(a.title || '\uffff').localeCompare(key(b.title || '\uffff')) : 0;
+  const swapHtml = (s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span>${s.person ? ` · with ${esc(s.person)}` : ''}<br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}${s.arrivedLate ? ' · arrived after all' : ''}${s.side === 'received' && ['received', 'received_with_problem'].includes(s.status) && Date.now() - new Date(s.closedOn) <= 60 * 864e5 ? `<br><a href="${document.documentElement.dataset.root}wish-granted/index.html?request=${s.id}">Say thank you, and see where this copy has been</a>` : ''}${['received', 'received_with_problem', 'mailed'].includes(s.status) && !(s.side === 'sent' && s.status === 'requested') ? ` · <a href="${document.documentElement.dataset.root}swap-photos/index.html?request=${s.id}">Swap photos</a>` : ''}${s.canMarkArrived ? `<br><button type="button" class="btn btn-plain" data-arrived="${s.id}" data-credits="${s.credits}" aria-label="It arrived after all: ${esc(s.title)}">It arrived after all</button>` : ''}</li>`;
+  const drawLedger = () => {
+    const by = $('[data-sort]').value;
+    const rows = by === 'date' ? entries : [...entries].sort(order(by));
+    $('[data-ledger]').innerHTML = rows.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(REASON[e.what] || e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${esc(e.person || '')}</td><td>${change(e)}</td></tr>`).join('') || '<tr><td colspan="5">Nothing yet.</td></tr>';
+  };
+  const drawSwaps = () => {
+    const by = $('[data-sort]').value;
+    const rows = by === 'date' ? swaps : [...swaps].sort(order(by));
+    $('[data-swaps]').innerHTML = rows.map(swapHtml).join('') || '<li>No finished swaps yet.</li>';
+  };
   async function more() {
     const r = await api(`history${before ? `?before=${before}` : ''}`);
     if (!r.ok) return false;
@@ -46,9 +63,10 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       $('[data-totals]').textContent = `You’ve mailed ${d.totals.sent} book${d.totals.sent === 1 ? '' : 's'} and received ${d.totals.received}.`;
       $('[data-ontheway]').hidden = !d.onTheWay.length;
       $('[data-ontheway-list]').innerHTML = d.onTheWay.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)} · mailed ${when(s.mailedOn)}</span><br><a href="${document.documentElement.dataset.root}member-card/index.html?back=history">Mark as received on your Member Card</a></li>`).join('');
-      $('[data-swaps]').innerHTML = d.swaps.map((s) => `<li><strong><em>${esc(s.title)}</em></strong> <span class="muted">by ${esc(s.author)}</span><br>${s.side === 'sent' ? (['received', 'received_with_problem', 'lost'].includes(s.status) ? 'You sent it' : 'Asked of you') : 'You requested it'} · requested ${when(s.requestedOn)} · ${STATUS[s.status] || s.status} ${when(s.closedOn)}${s.arrivedLate ? ' · arrived after all' : ''}${s.side === 'received' && ['received', 'received_with_problem'].includes(s.status) && Date.now() - new Date(s.closedOn) <= 60 * 864e5 ? `<br><a href="${document.documentElement.dataset.root}wish-granted/index.html?request=${s.id}">Say thank you, and see where this copy has been</a>` : ''}${['received', 'received_with_problem', 'mailed'].includes(s.status) && !(s.side === 'sent' && s.status === 'requested') ? ` · <a href="${document.documentElement.dataset.root}swap-photos/index.html?request=${s.id}">Swap photos</a>` : ''}${s.canMarkArrived ? `<br><button type="button" class="btn btn-plain" data-arrived="${s.id}" data-credits="${s.credits}" aria-label="It arrived after all: ${esc(s.title)}">It arrived after all</button>` : ''}</li>`).join('') || '<li>No finished swaps yet.</li>';
+      swaps = d.swaps; drawSwaps();
     }
-    $('[data-ledger]').insertAdjacentHTML('beforeend', d.entries.map((e) => `<tr><td>${when(e.at)}</td><td>${esc(REASON[e.what] || e.what)}</td><td>${e.title ? `<em>${esc(e.title)}</em>` : ''}</td><td>${change(e)}</td></tr>`).join('') || (before ? '' : '<tr><td colspan="4">Nothing yet.</td></tr>'));
+    entries = before ? [...entries, ...d.entries] : d.entries;
+    drawLedger();
     before = d.more;
     $('[data-more]').hidden = !before;
     return true;
@@ -58,6 +76,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     $('[data-gate]').hidden = true;
     $('[data-member-area]').hidden = false;
     $('[data-more]').addEventListener('click', more);
+    $('[data-sort]').addEventListener('change', () => { drawLedger(); drawSwaps(); });
     // A book marked lost or canceled that turned up: the sender earns their credit (C25).
     $('[data-swaps]').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-arrived]');
@@ -77,7 +96,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
       const r = await api(`requests/${y.dataset.arrivedYes}/arrived`, { method: 'POST', body: {} });
       if (!r.ok) { y.disabled = false; y.closest('.confirm').querySelector('[data-arrived-msg]').textContent = say(r); return; }
       before = null;
-      $('[data-ledger]').innerHTML = '';
+      entries = [];
       await more();
       $('[data-totals]').insertAdjacentText('beforeend', ' Thank you: the sender has earned their Book Credit.');
     });

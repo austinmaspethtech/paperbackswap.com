@@ -2,6 +2,9 @@
 
 Updated 2026-12-22. Branch with the work: `rebuild-test-site` (not merged to `main`). Live test address (Cloudflare, noindex, sample data only): https://paperbackswap-com.paperbackswap.workers.dev. Builds deploy automatically from `rebuild-test-site`. Preview artifact: https://claude.ai/artifact/P1j3EG6rkzrwpf9vLJWsXt (private to Austin).
 
+## Dec 23: three member wishes
+Free-label notice (Member Card, Printable Postage, Help), My History sort by date/person/title, Bookshelf A to Z with page numbers and guide words. Details in `decisions.md` (2026-12-23). Tests in `account.test.js` and `kiosk.test.js`.
+
 ## Dec 22: active members by region on the Live Swap Map
 `/swap-map/` has a new "Where our members are" panel: 11 regions (the old Member Stat Tracker's groups, `src/lib/regions.js`), a shaded map of 10 numbered regions, total active members, a "most active region this month" line and a table. Sample numbers in the preview only; the test site shows live numbers ("not enough members yet" until 25+ sample members are active in a region); live numbers from `/api/member-regions`. Never any sex or age breakdown; a region under 25 members shows "Not shown", can't be "most active", and is left out of the total (so subtracting can't reveal it). Swap counts run 3 hours behind like the map and aren't published per region. Active = signed in within 90 days and "most active" = most books received this month, at least 5 (both guesses, questions R1 and R2 in `questions.md`). Tests in `club-life.test.js`.
 

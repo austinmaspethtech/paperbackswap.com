@@ -357,6 +357,16 @@ describe('Printable Postage (stand-in)', () => {
     await expect(postage.buyLabel(h.db, sender, requestId, { ounces: 12, rateId: q.rates[0].rateId }, opts)).rejects.toEqual(err('label_exists'));
   });
 
+  it('tells the member whether their free label is ready, and when the next one comes', async () => {
+    const { sender, requestId } = await accepted({ level: 'standard' });
+    expect(await postage.freeLabelStatus(h.db, sender, T0)).toMatchObject({ kind: 'month', available: true });
+    const q = await postage.quote(h.db, sender, requestId, 8, opts);
+    await postage.buyLabel(h.db, sender, requestId, { ounces: 8, rateId: q.rates[0].rateId }, opts);
+    const used = await postage.freeLabelStatus(h.db, sender, opts.now);
+    expect(used).toMatchObject({ kind: 'month', available: false });
+    expect(used.renewsOn).toMatch(/^\d{4}-\d{2}-01$/);
+  });
+
   it('charges the 55c fee once the courtesy fee is used, and Standard earns no Free Swap', async () => {
     const { sender, reader, requestId } = await accepted({ level: 'standard' });
     await h.db.query(`INSERT INTO ledger_entries (member_id, kind, amount, reason) VALUES ($1, 'credit', 1, 'opening_balance')`, [reader]);

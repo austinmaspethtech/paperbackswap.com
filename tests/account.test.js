@@ -71,6 +71,10 @@ describe('Transaction history', () => {
     expect(r.entries[0]).toMatchObject({ what: 'Requested a book', amount: -1, title: 'Sample History Book' });
     expect(r.swaps[0]).toMatchObject({ side: 'received', status: 'received' });
     expect((await acct.history(h.db, sender)).totals.sent).toBe(1);
+    // Each swap names the other person, so the page can sort by person.
+    expect(r.swaps[0].person).toEqual(expect.any(String));
+    expect(r.entries[0].person).toEqual(expect.any(String));
+    expect((await acct.history(h.db, sender)).swaps[0].person).not.toBe(r.swaps[0].person);
   });
 });
 

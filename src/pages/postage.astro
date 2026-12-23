@@ -9,6 +9,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     <h1>Printable Postage</h1>
     <p class="lead">Print a USPS label at home, paid from your PBS Money. Drop the package in any mailbox or hand it over at the post office. When USPS scans it, we mark it mailed for you.</p>
     <p class="muted">Postage plus a {Math.round(PRICES.postagePrintingFee * 100)}¢ Printable Postage fee. Standard members get one label a month with no fee, Limited members one a quarter. Limited and A la Carte members earn a Free Swap with every label.</p>
+    <p class="notice" data-free-label hidden></p>
     <p data-msg aria-live="polite" role="status" class="notice">Loading…</p>
 
     <section class="panel" data-weigh hidden>
@@ -122,5 +123,12 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
     if (!m) { tell('Please sign in to print postage.'); return; }
     if (!/^\d+$/.test(id || '')) { tell('Open Printable Postage from a book you’re mailing on your Member Card.'); return; }
     load();
+    api('postage/free-label').then((f) => {
+      const el = $('[data-free-label]');
+      if (!f.ok || f.data.kind === 'none') return;
+      const per = f.data.kind === 'month' ? 'month' : 'quarter';
+      el.textContent = f.data.available ? `Your free label for this ${per} is ready. It’s applied automatically on your next label: the Printable Postage fee is waived, and you pay only the postage.` : `You’ve used your free label for this ${per}. The next is yours on ${when(f.data.renewsOn)}.`;
+      el.hidden = false;
+    });
   });
 </script>
