@@ -9,7 +9,7 @@ const L = (p) => linkFrom(rootFor(Astro.url.pathname), p);
   <p data-gate class="notice"><a href={L('/sign-in/')}>Sign in</a> to see your history.</p>
   <div data-member-area hidden>
     <p class="lead" data-totals></p>
-    <p><label for="hsort">Sort by</label> <select id="hsort" data-sort><option value="date">Date, newest first</option><option value="person">Person (A to Z)</option><option value="title">Book title (A to Z)</option></select> <span class="muted">Applies to both lists below, for the lines shown (use Show older to add more).</span></p>
+    <p><label for="hsort">Sort by</label> <select id="hsort" data-sort><option value="date">Date, newest first</option><option value="person">Person (A to Z)</option><option value="title">Book title (A to Z)</option></select> <span class="muted">Applies to both lists below, for the lines shown. “Show older” adds more credit lines; Finished swaps shows your latest 200.</span></p>
     <section class="panel">
       <h2>Credits and PBS Money</h2>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Credits and PBS Money">

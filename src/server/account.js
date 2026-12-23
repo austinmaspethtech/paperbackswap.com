@@ -208,7 +208,7 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
   let cut = '';
   if (before) { params.push(Number(before)); cut = `AND l.id < $${params.length}`; }
   const rows = await db.query(
-    `SELECT l.id, l.kind, l.amount, l.reason, l.request_id, l.created_at, w.title, coalesce(o.nickname, o.first_name || ' ' || left(o.last_name, 1) || '.') AS person
+    `SELECT l.id, l.kind, l.amount, l.reason, l.request_id, l.created_at, w.title, coalesce(o.nickname, o.first_name) AS person
      FROM ledger_entries l
      LEFT JOIN requests r ON r.id = l.request_id
      LEFT JOIN members o ON o.id = CASE WHEN r.sender_id = $1 THEN r.requester_id ELSE r.sender_id END
@@ -218,7 +218,7 @@ export async function history(db, memberId, { before = null, limit = 50, now = n
      WHERE l.member_id = $1 ${cut} ORDER BY l.id DESC LIMIT $2`, params);
   const swaps = await db.query(
     `SELECT r.id, r.status, r.requested_at, r.mailed_at, r.closed_at, r.accepted_at, r.arrived_late_at, r.credits_held, w.title, w.author,
-            CASE WHEN r.sender_id = $1 THEN 'sent' ELSE 'received' END AS side, coalesce(o.nickname, o.first_name || ' ' || left(o.last_name, 1) || '.') AS person
+            CASE WHEN r.sender_id = $1 THEN 'sent' ELSE 'received' END AS side, coalesce(o.nickname, o.first_name) AS person
      FROM requests r JOIN members o ON o.id = CASE WHEN r.sender_id = $1 THEN r.requester_id ELSE r.sender_id END
      JOIN posted_copies pc ON pc.id = r.copy_id JOIN editions e ON e.isbn = pc.isbn JOIN works w ON w.id = e.work_id
      WHERE (r.sender_id = $1 OR r.requester_id = $1) AND r.closed_at IS NOT NULL

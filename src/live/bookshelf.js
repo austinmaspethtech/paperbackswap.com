@@ -18,6 +18,7 @@ function bar() {
   go.disabled = !n;
   delete go.dataset.sure;
   go.textContent = n ? `Take down ${n} selected` : 'Take down selected';
+  $('[data-pick-all]').disabled = !pageOpen.length;
   $('[data-pick-all]').textContent = pageOpen.length && pageOpen.every((c) => picked.has(c.id)) ? 'Clear this page' : 'Select all on this page';
   $('[data-pick-count]').textContent = `${n} of ${openBooks.length} selected. Books in a request can’t be taken down here.`;
 }
